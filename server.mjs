@@ -2,6 +2,8 @@ import express from 'express';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {createGunzip} from 'node:zlib';
 import {randomInt} from 'node:crypto';
 import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, cleanup} from './src/db.mjs';
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
@@ -9,6 +11,7 @@ import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
 import {poll, result, presence, pendingApprovals, decide} from './src/hub.mjs';
 import * as V from './src/views.mjs';
+import * as T from './src/traffic.mjs';
 
 const VERSION = '3.0.0';
 const PORT = Number(process.env.PORT || 18771);
@@ -31,6 +34,7 @@ const cors = (req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 };
+app.use(T.meter);
 app.use(['/mcp', '/.well-known', '/oauth/token', '/oauth/register', '/oauth/revoke'], cors);
 
 app.use('/static', express.static(fileURLToPath(new URL('./public/static', import.meta.url)), {maxAge: '1h'}));
@@ -45,6 +49,26 @@ app.get(['/kukylink/kukylink.mjs', '/drippy/drippy.mjs'], (_q, r) => r.type('tex
 app.get('/.well-known/openai-apps-challenge', (_q, r) => {
   let t = ''; try { t = readFileSync(CHALLENGE_FILE, 'utf8').trim(); } catch {}
   t ? r.type('text/plain').send(t) : r.sendStatus(404);
+});
+// Claude Code marketplace as a read-only git repo (smart HTTP, fetch only):
+//   /plugin marketplace add https://mcp.kuky.solutions/claude.git
+const REPO = fileURLToPath(new URL('./public/claude.git', import.meta.url));
+const pkt = l => (l.length + 4).toString(16).padStart(4, '0') + l;
+app.get('/claude.git/info/refs', (req, res) => {
+  if (req.query.service !== 'git-upload-pack') return res.status(403).send('somente leitura');
+  const v2 = /version=2/.test(req.get('git-protocol') || '');
+  const p = spawn('git', ['upload-pack', '--stateless-rpc', '--advertise-refs', REPO], {env: {...process.env, ...(v2 ? {GIT_PROTOCOL: 'version=2'} : {})}});
+  res.set({'Content-Type': 'application/x-git-upload-pack-advertisement', 'Cache-Control': 'no-cache'});
+  if (!v2) res.write(pkt('# service=git-upload-pack\n') + '0000');
+  p.stdout.pipe(res); p.on('error', () => res.end());
+});
+app.post('/claude.git/git-upload-pack', (req, res) => {
+  const v2 = /version=2/.test(req.get('git-protocol') || '');
+  const p = spawn('git', ['upload-pack', '--stateless-rpc', REPO], {env: {...process.env, ...(v2 ? {GIT_PROTOCOL: 'version=2'} : {})}});
+  res.set({'Content-Type': 'application/x-git-upload-pack-result', 'Cache-Control': 'no-cache'});
+  const body = req.get('content-encoding') === 'gzip' ? req.pipe(createGunzip()) : req;
+  body.on('error', () => p.kill()); body.pipe(p.stdin);
+  p.stdout.pipe(res); p.on('error', () => res.end());
 });
 app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads', import.meta.url)), {
   setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
@@ -267,8 +291,11 @@ function mcpAuth(req, res, next) {
     res.set('WWW-Authenticate', `Bearer resource_metadata="${metadataUrlFor(req.baseUrl + req.path)}", scope="mcp"`);
     return res.status(401).json({error: 'invalid_token', error_description: 'Faça login pelo seu cliente MCP.'});
   }
-  if (limited('mcp:' + u.id, 600, 60e3)) return res.status(429).json({error: 'rate limit'});
-  req.mcpUser = u; next();
+  req.mcpUser = u; // attributes this request's bytes even when it is refused below
+  if (limited('mcp:' + u.id, Number(T.getSetting('rate_per_min')) || 600, 60e3)) { T.noteLimited(u.id); return res.status(429).json({error: 'rate limit'}); }
+  const blocked = T.quotaBlock(u.id);
+  if (blocked) { T.noteLimited(u.id); return res.status(200).json({jsonrpc: '2.0', id: req.body?.id ?? null, error: {code: -32000, message: blocked}}); }
+  next();
 }
 const mcpHandler = advanced => async (req, res) => {
   const server = buildServer(req.mcpUser, {advanced});
@@ -296,6 +323,32 @@ app.post('/admin/convites', requireUser, requireAdmin, checkCsrf, (req, res) => 
   db.prepare('INSERT INTO invites VALUES(?,?,?,?,?,?)').run(code, req.user.id, String(req.body.nota || '').slice(0, 60), uses, now(), now() + 30 * 864e5);
   flashes.set(req.csrf, {invite: code}); res.redirect(303, '/admin');
 });
+app.get('/admin/trafego', requireUser, requireAdmin, (req, res) => {
+  const period = [7, 30, 90].includes(Number(req.query.periodo)) ? Number(req.query.periodo) : 7;
+  const st = stats();
+  res.send(V.trafficPage({user: req.user, csrf: req.csrf, r: T.report(period), online: {on: st.online, total: st.devices}, saved: req.query.ok === '1'}));
+});
+app.get('/admin/trafego.json', requireUser, requireAdmin, (_q, res) => res.json(T.liveStats()));
+app.get('/admin/trafego.csv', requireUser, requireAdmin, (req, res) => {
+  const period = Math.min(Math.max(Number(req.query.periodo) || 30, 1), 400);
+  res.set({'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="kukylink-trafego-${period}d.csv"`}).send(T.csv(period));
+});
+app.post('/admin/trafego/config', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  const b = req.body, num = (v, min, max) => Math.min(Math.max(Number(String(v).replace(',', '.')) || 0, min), max);
+  T.setSetting('mode', b.mode === 'unlimited' ? 'unlimited' : 'limited');
+  T.setSetting('franchise_tb', num(b.franchise_tb, 0.1, 1000));
+  T.setSetting('user_quota_gb', num(b.user_quota_gb, 0, 100000));
+  T.setSetting('alert_pct', num(b.alert_pct, 10, 100));
+  T.setSetting('rate_per_min', Math.round(num(b.rate_per_min, 10, 100000)));
+  T.setSetting('auto_block', b.auto_block === '1' ? '1' : '0');
+  audit(req.user.id, null, 'admin_trafego_config', '', 'ok');
+  res.redirect(303, '/admin/trafego?ok=1');
+});
+app.post('/admin/usuarios/:id/franquia', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  const v = String(req.body.gb ?? '').trim().replace(',', '.');
+  T.setSetting('quota:' + req.params.id, v === '' ? '' : String(Math.max(Number(v) || 0, 0)));
+  res.redirect(303, '/admin/trafego?ok=1');
+});
 app.post('/admin/suporte/:id/resolver', requireUser, requireAdmin, checkCsrf, (req, res) => {
   db.prepare('UPDATE support SET done=1 WHERE id=?').run(Number(req.params.id)); res.redirect(303, '/admin');
 });
@@ -319,5 +372,6 @@ app.use((err, req, res, _next) => {
   console.error(err); if (!res.headersSent) res.status(500).send(V.errorPage('Erro', 'Algo deu errado. Tente de novo.'));
 });
 
-cleanup(); setInterval(cleanup, 3600e3).unref();
+cleanup(); T.cleanupTraffic(); setInterval(() => { cleanup(); T.cleanupTraffic(); }, 3600e3).unref();
+T.startMonitor();
 app.listen(PORT, '127.0.0.1', () => console.log(`kukylink ${VERSION} em 127.0.0.1:${PORT} (${BASE}, cadastro: ${SIGNUP})`));

@@ -50,3 +50,23 @@ if (box) {
   });
   load(); setInterval(load, 3000);
 }
+
+// Traffic monitor: sizes come from data attributes (the CSP forbids inline styles), live tiles poll JSON.
+document.querySelectorAll('[data-w]').forEach(e => e.style.width = e.dataset.w + '%');
+document.querySelectorAll('[data-h]').forEach(e => e.style.height = e.dataset.h + '%');
+document.querySelectorAll('[data-f]').forEach(e => e.style.flexGrow = e.dataset.f);
+const liveBox = document.querySelector('[data-live-src]');
+if (liveBox) {
+  const bytes = n => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return `${n.toFixed(n < 10 && i ? 2 : n < 100 && i ? 1 : 0).replace('.', ',')} ${u[i]}`; };
+  const fmt = {rx_bps: b => b >= 1e6 ? `${(b / 1e6).toFixed(1).replace('.', ',')} Mbps` : `${Math.round(b / 1e3)} kbps`,
+    vps_month: bytes, app_month: bytes, cpu: x => `${(x * 100).toFixed(x < 0.1 ? 1 : 0).replace('.', ',')}%`};
+  fmt.tx_bps = fmt.rx_bps;
+  const tick = async () => {
+    try {
+      const r = await fetch(liveBox.dataset.liveSrc, {cache: 'no-store'}); if (!r.ok) return;
+      const d = await r.json();
+      document.querySelectorAll('[data-live]').forEach(e => { const k = e.dataset.live; if (k in d && fmt[k]) e.textContent = fmt[k](d[k]); });
+    } catch {}
+  };
+  setInterval(tick, 3000);
+}

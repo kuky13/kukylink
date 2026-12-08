@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kukylink": {
+      "type": "http",
+      "url": "https://mcp.kuky.solutions/mcp/avancado"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import {existsSync, statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {fmtBytes, fmtBps, pct} from './traffic.mjs';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const BASE = (process.env.KUKYLINK_BASE_URL || process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
@@ -170,7 +171,7 @@ export function downloadPage(user) {
 }
 
 export function adminPage({user, csrf, users, invites, stats, newInvite, mode, support = []}) {
-  return layout({title: 'Admin', user: {...user, csrf}, wide: true, body: `<h1 class="pagetitle">Administração</h1>
+  return layout({title: 'Admin', user: {...user, csrf}, wide: true, body: `${adminTabs('admin')}<h1 class="pagetitle">Administração</h1>
 <div class="tiles"><div class="tile"><span>Usuários</span><b>${stats.users}</b></div><div class="tile"><span>Computadores</span><b>${stats.devices}</b></div><div class="tile"><span>Online agora</span><b>${stats.online}</b></div><div class="tile"><span>Ações (24h)</span><b>${stats.actions24}</b></div></div>
 <div class="cols"><section class="card"><h2>Convites</h2><p class="muted">Cadastro: <b>${mode === 'open' ? 'aberto' : 'só com convite'}</b>.</p>
 ${newInvite ? `<div class="secret"><p>Link de convite:</p>${copy(BASE + '/criar-conta?convite=' + newInvite)}</div>` : ''}
@@ -209,24 +210,25 @@ export function privacyPage(user) {
 <li><b>Computadores:</b> nome do computador, sistema operacional, versão do agente, nome da pasta compartilhada, permissões e último horário online.</li>
 <li><b>Registro de atividade:</b> data, computador, nome da ação (ex.: "read_file"), o caminho ou texto buscado e se deu certo.</li>
 <li><b>Conexões:</b> nome do aplicativo de IA que você autorizou e tokens de acesso (guardados só como hash).</li>
+<li><b>Uso de rede:</b> quantidade de dados e de pedidos por dia, por conta, computador e endereço IP, para medir consumo, aplicar franquias e evitar abuso. Nunca o conteúdo.</li>
 <li><b>Suporte:</b> nome, e-mail e mensagem que você enviar pelo formulário.</li></ul>
 <h2>O que não guardamos</h2><p>O conteúdo dos seus arquivos e as respostas dos comandos passam pelo servidor só para chegar à IA que pediu e não são gravados. Não guardamos suas conversas com a IA. Não usamos cookies de rastreamento nem ferramentas de análise; o único cookie é o de login.</p>
 <h2>Para que usamos</h2><p>Só para fazer o serviço funcionar: entrar na conta, entregar pedidos ao computador certo, mostrar sua atividade no painel, proteger contra abuso e responder ao suporte. Não vendemos dados e não usamos seus dados para anúncios nem para treinar modelos de IA.</p>
 <h2>Com quem compartilhamos</h2><ul><li><b>O aplicativo de IA que você conectou</b> (por exemplo, OpenAI/ChatGPT ou Anthropic/Claude) recebe o resultado de cada ferramenta que ele chamar, inclusive conteúdo de arquivos que ele pediu para ler. O uso desses dados por eles segue a política de privacidade de cada um.</li>
 <li><b>Provedor de hospedagem</b> do servidor (Hostinger), que armazena o banco de dados.</li>
 <li>Autoridades, só quando a lei exigir.</li></ul>
-<h2>Por quanto tempo</h2><ul><li>Registro de atividade: 90 dias.</li><li>Mensagens de suporte: até 1 ano.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
+<h2>Por quanto tempo</h2><ul><li>Registro de atividade: 90 dias.</li><li>Endereços IP no medidor de uso: 30 dias (depois fica só o total por conta, até 400 dias).</li><li>Mensagens de suporte: até 1 ano.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
 <h2>Seus controles</h2><ul><li>Ver toda a atividade e remover computadores no <a href="/painel">painel</a>.</li><li>Revogar o acesso de qualquer IA conectada no painel.</li><li>Desligar a edição ou desinstalar o agente com um comando.</li><li>Apagar sua conta no painel (<b>Conta e senha → Apagar conta</b>): conta, computadores, tokens e registros são apagados na hora.</li><li>Pedir acesso, correção ou exclusão pelo <a href="/suporte">suporte</a>, conforme a LGPD.</li></ul>
 <h2>Segurança</h2><p>Conexões só por HTTPS, senhas com scrypt, tokens guardados como hash, acesso limitado à pasta escolhida e bloqueio de arquivos de credenciais. Detalhes em <a href="/seguranca">Segurança</a>.</p>
 <h2>Contato</h2><p>Pelo <a href="/suporte">formulário de suporte</a>.</p>
 <hr><h1 id="en">Privacy policy (English)</h1>
 <p class="muted">Kukylink, operated by Kuky Solutions · last updated December 8, 2026</p>
 <p><b>What Kukylink is.</b> Kukylink connects AI assistants (such as ChatGPT and Claude) to one folder you choose on your own computer. An agent program you install on that computer carries out the assistant's requests inside that folder only.</p>
-<p><b>Data we collect.</b> Account: name, email, password (stored only as a scrypt hash). Computers: computer name, operating system, agent version, shared folder name, permissions, last time online. Activity log: time, computer, action name (e.g. "read_file"), the path or search text, and whether it succeeded. Connections: name of each AI app you authorized and access tokens (stored only as hashes). Support: the name, email and message you send through the form.</p>
+<p><b>Data we collect.</b> Account: name, email, password (stored only as a scrypt hash). Computers: computer name, operating system, agent version, shared folder name, permissions, last time online. Activity log: time, computer, action name (e.g. "read_file"), the path or search text, and whether it succeeded. Connections: name of each AI app you authorized and access tokens (stored only as hashes). Network usage: amount of data and number of requests per day, per account, computer and IP address, to measure usage, apply quotas and prevent abuse; never the content. Support: the name, email and message you send through the form.</p>
 <p><b>What we don't store.</b> File contents and command output pass through the server only to reach the AI app that requested them and are not saved. We don't store your AI conversations. No tracking cookies or analytics; the only cookie is the login session.</p>
 <p><b>Purposes.</b> Only to run the service: sign-in, routing requests to the right computer, showing your activity, abuse prevention and support. We don't sell data or use it for ads or AI training.</p>
 <p><b>Recipients.</b> The AI app you connected (e.g. OpenAI/ChatGPT, Anthropic/Claude) receives the result of each tool it calls, including file contents it asked to read; their use is governed by their own privacy policies. Our hosting provider (Hostinger) stores the database. Authorities, only when legally required.</p>
-<p><b>Retention.</b> Activity log: 90 days. Support messages: up to 1 year. Sessions and tokens: until they expire (session 30 days, access token 1 hour, refresh token 60 days) or are revoked. Account and computers: until you delete the account.</p>
+<p><b>Retention.</b> Activity log: 90 days. IP addresses in the usage meter: 30 days (afterwards only per-account totals remain, up to 400 days). Support messages: up to 1 year. Sessions and tokens: until they expire (session 30 days, access token 1 hour, refresh token 60 days) or are revoked. Account and computers: until you delete the account.</p>
 <p><b>Your controls.</b> See all activity and remove computers in the dashboard; revoke any connected AI app; turn editing off or uninstall the agent with one command; delete your account in the dashboard (Account → Delete account), which immediately erases the account, computers, tokens and logs; request access, correction or deletion through <a href="/suporte">support</a>.</p>
 <p><b>Contact.</b> Through the <a href="/suporte">support form</a>.</p></section>`});
 }
@@ -267,4 +269,79 @@ ${sent ? '<p class="flash">Mensagem enviada. Respondemos pelo e-mail informado.<
 <label class="hp" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
 <button class="btn">Enviar</button></form>
 <p class="muted">English is fine. Status do serviço: <a href="/status">/status</a>.</p></section>`});
+}
+
+// ---------- admin: traffic monitor ----------
+const meterBar = (frac, label) => `<div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(frac, 1) * 100)}" aria-label="${esc(label)}"><span data-w="${(Math.min(frac, 1) * 100).toFixed(1)}" class="${frac >= 0.9 ? 'hot' : frac >= 0.75 ? 'warm' : ''}"></span></div>`;
+const ICON = {critical: '⛔', serious: '▲', warning: '⚠'};
+const LEVEL = {critical: 'Crítico', serious: 'Sério', warning: 'Atenção'};
+
+export function adminTabs(active) {
+  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a></nav>`;
+}
+
+export function trafficPage({user, csrf, r, online, saved}) {
+  const L = r.live, s = r.settings, franchise = Number(s.franchise_tb) * 1e12, limitedMode = s.mode === 'limited';
+  const max = Math.max(1, ...r.days.map(d => d.rx + d.tx));
+  const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit', timeZone: 'UTC'});
+  const bars = r.days.map(d => {
+    const tot = d.rx + d.tx;
+    return `<div class="bar" tabindex="0"><div class="stack" data-h="${(tot / max * 100).toFixed(1)}">
+      ${d.tx ? `<i class="s-out" data-f="${d.tx}"></i>` : ''}${d.rx ? `<i class="s-in" data-f="${d.rx}"></i>` : ''}</div>
+      <span class="tip"><b>${dayLabel(d.day)}</b><br>Enviado: ${fmtBytes(d.tx)}<br>Recebido: ${fmtBytes(d.rx)}<br>Kukylink: ${fmtBytes(d.in + d.out)}</span>
+      <small>${r.period <= 7 ? dayLabel(d.day) : (d.day.endsWith('-01') || d === r.days[0] ? dayLabel(d.day) : '')}</small></div>`;
+  }).join('');
+  const userRows = r.users.map(u => {
+    const q = u.quota_gb, frac = q ? u.bytes / (q * 1e9) : 0;
+    return `<tr class="${u.disabled ? 'off' : ''}"><td>${esc(u.name)}<br><span class="muted">${esc(u.email)}</span></td><td class="nr">${fmtBytes(u.bytes)}</td><td class="nr">${u.reqs.toLocaleString('pt-BR')}</td>
+      <td>${q ? `${meterBar(frac, 'franquia de ' + u.email)}<small class="muted">${pct(frac)} de ${q} GB</small>` : '<small class="muted">sem limite</small>'}${u.limited_today ? `<br><small class="st-warning">⚠ ${u.limited_today} barrados hoje</small>` : ''}</td>
+      <td><form method="post" action="/admin/usuarios/${esc(u.id)}/franquia" class="row tight">${csrfField(csrf)}<input name="gb" value="${esc(u.custom)}" placeholder="padrão" title="GB por mês (0 = sem limite, vazio = padrão)" class="nr" inputmode="decimal"><button class="btn sm ghost">Salvar</button></form></td></tr>`;
+  }).join('');
+  return layout({title: 'Monitor de tráfego', user: {...user, csrf}, wide: true, body: `
+${adminTabs('trafego')}
+<div class="cardhead"><h1 class="pagetitle">Monitor de tráfego</h1><span class="muted"><span class="dot on"></span> ao vivo · interface ${esc(L.iface || '?')}</span></div>
+${saved ? '<p class="flash">Configuração salva.</p>' : ''}
+${r.alerts.length ? `<ul class="alerts">${r.alerts.map(a => `<li class="st-${a.level}"><b>${ICON[a.level]} ${LEVEL[a.level]}:</b> ${esc(a.text)}</li>`).join('')}</ul>` : '<p class="muted">✓ Nenhum alerta.</p>'}
+<div class="tiles live" data-live-src="/admin/trafego.json">
+  <div class="tile"><span>Computadores online</span><b>${online.on} <small>/ ${online.total}</small></b></div>
+  <div class="tile"><span>Download agora</span><b data-live="rx_bps">${fmtBps(L.rx_bps)}</b></div>
+  <div class="tile"><span>Upload agora</span><b data-live="tx_bps">${fmtBps(L.tx_bps)}</b></div>
+  <div class="tile"><span>Tráfego da VPS no mês</span><b data-live="vps_month">${fmtBytes(L.vps_month)}</b><small class="muted">desde ${L.vps_since ? esc(dayLabel(L.vps_since)) : 'hoje'}</small></div>
+  <div class="tile"><span>Só o Kukylink no mês</span><b data-live="app_month">${fmtBytes(L.app_month)}</b></div>
+</div>
+<div class="cols">
+<section class="card"><h2>Franquia da VPS</h2>
+${limitedMode ? `<p class="big"><b data-live="vps_month">${fmtBytes(L.vps_month)}</b> <span class="muted">de ${esc(s.franchise_tb)} TB</span></p>${meterBar(L.vps_month / franchise, 'franquia mensal da VPS')}
+<p class="muted">${pct(L.vps_month / franchise)} usados${r.forecast ? ` · previsão para o fim do mês: <b>${fmtBytes(r.forecast)}</b> (${pct(r.forecast / franchise)})` : ' · previsão disponível após algumas horas de medição'}.</p>`
+  : `<p class="big"><b>Tráfego ilimitado</b></p><p class="muted">${r.forecast ? `Previsão para o fim do mês: <b>${fmtBytes(r.forecast)}</b>.` : 'Previsão disponível após algumas horas de medição.'}</p>`}
+</section>
+<section class="card"><h2>Recursos da VPS</h2><dl class="res">
+  <dt>CPU</dt><dd><span data-live="cpu">${pct(L.cpu)}</span> <small class="muted">· carga ${L.load.toFixed(2)} em ${L.cores} núcleos</small>${meterBar(L.cpu, 'CPU')}</dd>
+  <dt>RAM</dt><dd>${fmtBytes(L.mem_used)} / ${fmtBytes(L.mem_total)}${meterBar(L.mem_used / L.mem_total, 'RAM')}</dd>
+  <dt>Disco</dt><dd>${fmtBytes(L.disk_used)} / ${fmtBytes(L.disk_total)}${meterBar(L.disk_used / L.disk_total, 'disco')}</dd>
+</dl></section></div>
+<section class="card"><div class="cardhead"><h2>Tráfego da VPS por dia</h2><nav class="seg">${[7, 30, 90].map(p => `<a href="?periodo=${p}" class="${p === r.period ? 'on' : ''}">${p} dias</a>`).join('')}</nav></div>
+<ul class="legend"><li><i class="s-out"></i>Enviado</li><li><i class="s-in"></i>Recebido</li></ul>
+<div class="chart" role="img" aria-label="Tráfego da VPS por dia, últimos ${r.period} dias. Veja a tabela abaixo.">${bars}</div>
+<details><summary>Ver em tabela</summary><table><tr><th>Dia</th><th class="nr">Enviado</th><th class="nr">Recebido</th><th class="nr">Kukylink</th></tr>${r.days.slice().reverse().map(d => `<tr><td>${dayLabel(d.day)}</td><td class="nr">${fmtBytes(d.tx)}</td><td class="nr">${fmtBytes(d.rx)}</td><td class="nr">${fmtBytes(d.in + d.out)}</td></tr>`).join('')}</table></details>
+<p class="muted">A VPS é medida na placa de rede (inclui tudo: Kukylink, DNS e outros serviços). "Kukylink" é o que passou pelo servidor do Kukylink. <a href="/admin/trafego.csv?periodo=${r.period}">Exportar CSV (${r.period} dias)</a></p></section>
+<section class="card"><h2>Consumo por usuário <small class="muted">· este mês</small></h2>
+<table><tr><th>Usuário</th><th class="nr">Tráfego</th><th class="nr">Pedidos</th><th>Franquia</th><th>Franquia própria (GB)</th></tr>${userRows}</table></section>
+<div class="cols">
+<section class="card"><h2>Por computador <small class="muted">· este mês</small></h2>${r.devices.length ? `<table><tr><th>Computador</th><th class="nr">Tráfego</th><th class="nr">Pedidos</th></tr>${r.devices.map(d => `<tr><td>${esc(d.name)}<br><span class="muted">${esc(d.email)}</span></td><td class="nr">${fmtBytes(d.bytes)}</td><td class="nr">${d.reqs.toLocaleString('pt-BR')}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum computador.</p>'}</section>
+<section class="card"><h2>Por IP <small class="muted">· este mês, top 25</small></h2>${r.ips.length ? `<table><tr><th>IP</th><th>Contas</th><th class="nr">Tráfego</th></tr>${r.ips.map(i => `<tr><td><code>${esc(i.ip || '—')}</code></td><td class="trunc">${esc(i.emails || 'anônimo')}</td><td class="nr">${fmtBytes(i.bytes)}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}
+<p class="muted">IPs ficam guardados 30 dias, só para identificar abuso.</p></section></div>
+<div class="cols">
+<section class="card"><h2>Histórico mensal</h2>${r.months.length ? `<table><tr><th>Mês</th><th class="nr">VPS</th><th class="nr">Kukylink</th></tr>${r.months.map(m => `<tr><td>${esc(m.month)}</td><td class="nr">${fmtBytes(m.vps)}</td><td class="nr">${fmtBytes(m.app)}</td></tr>`).join('')}</table>` : '<p class="muted">Sem dados ainda.</p>'}</section>
+<section class="card"><h2>Configuração de rede</h2>
+<form method="post" action="/admin/trafego/config" class="form">${csrfField(csrf)}
+<fieldset class="choice"><legend>Plano da VPS</legend>
+<label><input type="radio" name="mode" value="limited" ${limitedMode ? 'checked' : ''}> Franquia limitada <small class="muted">(ex.: Hostinger)</small></label>
+<label><input type="radio" name="mode" value="unlimited" ${limitedMode ? '' : 'checked'}> Tráfego ilimitado</label></fieldset>
+<label>Franquia mensal da VPS (TB)<input name="franchise_tb" value="${esc(s.franchise_tb)}" inputmode="decimal" required></label>
+<label>Franquia padrão por usuário (GB/mês, 0 = sem limite)<input name="user_quota_gb" value="${esc(s.user_quota_gb)}" inputmode="decimal" required></label>
+<label>Limite de velocidade (pedidos por minuto por usuário)<input name="rate_per_min" value="${esc(s.rate_per_min)}" inputmode="numeric" required></label>
+<label>Avisar a partir de (% da franquia)<input name="alert_pct" value="${esc(s.alert_pct)}" inputmode="numeric" required></label>
+<label class="check"><input type="checkbox" name="auto_block" value="1" ${s.auto_block === '1' ? 'checked' : ''}> Bloquear automaticamente quem passar da franquia (até o fim do mês)</label>
+<button class="btn">Salvar</button></form></section></div>`});
 }
