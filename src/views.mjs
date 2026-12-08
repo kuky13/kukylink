@@ -28,7 +28,7 @@ export function layout({title, user, body, wide = false}) {
 <form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : `<a href="/baixar">Baixar app</a><a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>`}</nav></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
-<footer class="shell foot${wide ? ' wide' : ''}">Kukylink por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a> · <a href="/cafe">☕ Pague um café</a></footer></body></html>`;
+<footer class="shell foot${wide ? ' wide' : ''}">Kukylink por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a> · <a href="https://github.com/kuky13/kukylink">Código aberto</a> · <a href="/cafe">☕ Pague um café</a></footer></body></html>`;
 }
 
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
