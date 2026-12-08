@@ -90,23 +90,23 @@ async function send(to, {text, card}) {
     const caption = `🔐 *Kukylink · Código de verificação*\n\n${card.purpose || 'Seu código'}.\n\n⏱️ Válido por ${card.ttlMin || 10} minutos\n🚫 Não compartilhe com ninguém\n\n👇 *Toque e segure o código abaixo para copiar*`;
     if ((card.mode || process.env.WA_CARD_MODE || 'button') === 'button') await sendButtonCard(jid, card);
     else {
-      await sock.sendMessage(jid, {text: caption.replace('👇 *Toque e segure o código abaixo para copiar*', (card.pix ? `☕ Que tal agradecer a equipe com um cafezinho? Pix: ${card.pix.key}\n\n` : '') + '👇 *Código (toque e segure para copiar):*')});
+      await sock.sendMessage(jid, {text: caption.replace('👇 *Toque e segure o código abaixo para copiar*', (card.pix ? `Que tal agradecer a equipe com um cafezinho? Pix: ${card.pix.key}\n\n` : '') + '👇 *Código (toque e segure para copiar):*')});
       await sock.sendMessage(jid, {text: String(card.code)});
     }
   } else await sock.sendMessage(jid, {text});
   sentLog.push(now);
 }
 
-// Card like business bots send: image (code + Pix "coffee" QR) on top, text, and native copy buttons.
+// Card like business bots send: image (Pix "coffee" QR) on top, text, and native copy buttons.
 async function sendButtonCard(jid, card) {
   const code = String(card.code);
-  const media = await prepareWAMessageMedia({image: codeCard(card)}, {upload: sock.waUploadToServer});
+  const media = card.pix?.code ? await prepareWAMessageMedia({image: codeCard(card)}, {upload: sock.waUploadToServer}) : null;
   const I = proto.Message.InteractiveMessage;
   const buttons = [{name: 'cta_copy', buttonParamsJson: JSON.stringify({display_text: 'Copiar código', id: 'copy_code', copy_code: code})}];
-  if (card.pix?.code) buttons.push({name: 'cta_copy', buttonParamsJson: JSON.stringify({display_text: '☕ Copiar Pix (cafezinho)', id: 'copy_pix', copy_code: card.pix.code})});
+  if (card.pix?.code) buttons.push({name: 'cta_copy', buttonParamsJson: JSON.stringify({display_text: 'Copiar Pix (cafezinho)', id: 'copy_pix', copy_code: card.pix.code})});
   const content = {interactiveMessage: I.create({
-    header: I.Header.create({title: '🔐 Kukylink · Código de verificação', hasMediaAttachment: true, imageMessage: media.imageMessage}),
-    body: I.Body.create({text: `*${card.purpose || 'Seu código'}*\n\nSeu código é *${code}*. Ele vale por ${card.ttlMin || 10} minutos.\nNão compartilhe com ninguém.${card.pix ? `\n\n☕ *Que tal agradecer a equipe com um cafezinho?* O Kukylink é grátis: um Pix de qualquer valor (até 1 real pro pãozinho 🥖) ajuda a manter tudo no ar.\nChave Pix: ${card.pix.key} · ${card.pix.name}` : ''}`}),
+    header: I.Header.create({title: '🔐 Kukylink · Código de verificação', hasMediaAttachment: !!media, ...(media ? {imageMessage: media.imageMessage} : {})}),
+    body: I.Body.create({text: `*${card.purpose || 'Seu código'}*\n\nSeu código é *${code}*. Ele vale por ${card.ttlMin || 10} minutos.\nNão compartilhe com ninguém.${card.pix ? `\n\n*Que tal agradecer a equipe com um cafezinho?* O Kukylink é grátis: um Pix de qualquer valor (até 1 real pro pãozinho 🥖) ajuda a manter tudo no ar.\nChave Pix: ${card.pix.key} · ${card.pix.name}` : ''}`}),
     footer: I.Footer.create({text: 'Kukylink · mensagem automática de segurança'}),
     nativeFlowMessage: I.NativeFlowMessage.create({buttons, messageVersion: 1})
   })};

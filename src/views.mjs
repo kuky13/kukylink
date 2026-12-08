@@ -34,7 +34,7 @@ export function layout({title, user, body, wide = false}) {
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
 
 // "Pay the team a coffee" — Pix donation ask, shown where it fits.
-export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-txt"><h3>☕ Que tal agradecer a equipe com um cafezinho?</h3>
+export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-txt"><h3>Que tal agradecer a equipe com um cafezinho?</h3>
 <p>${compact ? 'O Kukylink é grátis. Se ele te ajudou, um Pix de qualquer valor ajuda a manter o servidor ligado.' : 'O Kukylink é grátis e feito por uma equipe pequena. Se ele te ajudou, manda um Pix de qualquer valor: um cafezinho, ou 1 real pro pão de amanhã. Já ajuda a manter o servidor ligado. 🥖'}</p>
 <a class="btn sm" href="/cafe">Pagar um cafezinho via Pix</a></div></section>`;
 
