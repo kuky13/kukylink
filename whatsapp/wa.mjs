@@ -4,9 +4,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomBytes, timingSafeEqual} from 'node:crypto';
-import makeWASocket, {useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, proto, generateWAMessageFromContent} from 'baileys';
+import makeWASocket, {useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, proto, prepareWAMessageMedia, generateWAMessageFromContent} from 'baileys';
 import QRCode from 'qrcode';
 import pino from 'pino';
+import {codeCard} from './card.mjs';
 
 const DIR = process.env.WA_DIR || '/var/lib/kukylink-wa';
 const PORT = Number(process.env.WA_PORT || 18790);
@@ -89,22 +90,25 @@ async function send(to, {text, card}) {
     const caption = `🔐 *Kukylink · Código de verificação*\n\n${card.purpose || 'Seu código'}.\n\n⏱️ Válido por ${card.ttlMin || 10} minutos\n🚫 Não compartilhe com ninguém\n\n👇 *Toque e segure o código abaixo para copiar*`;
     if ((card.mode || process.env.WA_CARD_MODE || 'button') === 'button') await sendButtonCard(jid, card);
     else {
-      await sock.sendMessage(jid, {text: caption.replace('👇 *Toque e segure o código abaixo para copiar*', '👇 *Código (toque e segure para copiar):*')});
+      await sock.sendMessage(jid, {text: caption.replace('👇 *Toque e segure o código abaixo para copiar*', (card.pix ? `☕ Que tal agradecer a equipe com um cafezinho? Pix: ${card.pix.key}\n\n` : '') + '👇 *Código (toque e segure para copiar):*')});
       await sock.sendMessage(jid, {text: String(card.code)});
     }
   } else await sock.sendMessage(jid, {text});
   sentLog.push(now);
 }
 
-// Text card with a native "Copiar código" button (no image), the format WhatsApp business bots use.
+// Card like business bots send: image (code + Pix "coffee" QR) on top, text, and native copy buttons.
 async function sendButtonCard(jid, card) {
   const code = String(card.code);
+  const media = await prepareWAMessageMedia({image: codeCard(card)}, {upload: sock.waUploadToServer});
   const I = proto.Message.InteractiveMessage;
+  const buttons = [{name: 'cta_copy', buttonParamsJson: JSON.stringify({display_text: 'Copiar código', id: 'copy_code', copy_code: code})}];
+  if (card.pix?.code) buttons.push({name: 'cta_copy', buttonParamsJson: JSON.stringify({display_text: '☕ Copiar Pix (cafezinho)', id: 'copy_pix', copy_code: card.pix.code})});
   const content = {interactiveMessage: I.create({
-    header: I.Header.create({title: '🔐 Kukylink · Código de verificação', hasMediaAttachment: false}),
-    body: I.Body.create({text: `*${card.purpose || 'Seu código'}*\n\nSeu código é *${code}*. Ele vale por ${card.ttlMin || 10} minutos.\n\nNão compartilhe com ninguém.`}),
+    header: I.Header.create({title: '🔐 Kukylink · Código de verificação', hasMediaAttachment: true, imageMessage: media.imageMessage}),
+    body: I.Body.create({text: `*${card.purpose || 'Seu código'}*\n\nSeu código é *${code}*. Ele vale por ${card.ttlMin || 10} minutos.\nNão compartilhe com ninguém.${card.pix ? `\n\n☕ *Que tal agradecer a equipe com um cafezinho?* O Kukylink é grátis: um Pix de qualquer valor (até 1 real pro pãozinho 🥖) ajuda a manter tudo no ar.\nChave Pix: ${card.pix.key} · ${card.pix.name}` : ''}`}),
     footer: I.Footer.create({text: 'Kukylink · mensagem automática de segurança'}),
-    nativeFlowMessage: I.NativeFlowMessage.create({buttons: [{name: 'cta_copy', buttonParamsJson: JSON.stringify({display_text: 'Copiar código', id: 'copy_code', copy_code: code})}], messageVersion: 1})
+    nativeFlowMessage: I.NativeFlowMessage.create({buttons, messageVersion: 1})
   })};
   const msg = generateWAMessageFromContent(jid, content, {userJid: sock.user.id});
   await sock.relayMessage(jid, msg.message, {messageId: msg.key.id, additionalNodes: [{tag: 'biz', attrs: {}, content: [{tag: 'interactive', attrs: {type: 'native_flow', v: '1'}, content: [{tag: 'native_flow', attrs: {v: '9', name: 'mixed'}}]}]}]});
@@ -128,7 +132,7 @@ http.createServer(async (req, res) => {
       if (phone && !/^\d{10,15}$/.test(phone)) return out(400, {error: 'Número inválido.'});
       await start({phone}); return out(200, {ok: true});
     }
-    if (req.method === 'POST' && req.url === '/send') { const b = await body(req); await send(b.to, {text: String(b.text || '').slice(0, 1000), card: b.card ? {code: String(b.card.code), purpose: String(b.card.purpose || '').slice(0, 60), ttlMin: Number(b.card.ttlMin) || 10, mode: ['button', 'text'].includes(b.card.mode) ? b.card.mode : undefined} : null}); return out(200, {ok: true}); }
+    if (req.method === 'POST' && req.url === '/send') { const b = await body(req); await send(b.to, {text: String(b.text || '').slice(0, 1000), card: b.card ? {code: String(b.card.code), purpose: String(b.card.purpose || '').slice(0, 60), ttlMin: Number(b.card.ttlMin) || 10, pix: b.card.pix && /^[0-9A-Za-z .@*-]{20,300}$/.test(String(b.card.pix.code)) ? {key: String(b.card.pix.key).slice(0, 80), name: String(b.card.pix.name).slice(0, 60), code: String(b.card.pix.code)} : null, mode: ['button', 'text'].includes(b.card.mode) ? b.card.mode : undefined} : null}); return out(200, {ok: true}); }
     if (req.method === 'POST' && req.url === '/logout') { try { await sock?.logout?.(); } catch {} wipe(); stop('idle'); lastError = null; return out(200, {ok: true}); }
     out(404, {error: 'not found'});
   } catch (e) { out(e.status || 500, {error: e.message || String(e)}); }

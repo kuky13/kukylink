@@ -103,3 +103,6 @@ fieldset.choice{border:1px solid var(--line);border-radius:10px;padding:8px 12px
 .badge.err{color:var(--r);border-color:#ff5b5255}button[disabled]{opacity:.45;cursor:not-allowed}
 .paircode{font:700 34px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:6px;color:var(--o);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px;text-align:center}
 .small{font-size:13px}
+.cafe{border-color:#ff6a0055;background:linear-gradient(135deg,#221a14,var(--s1) 60%)}.cafe h3{margin-top:0}.cafe p{margin:6px 0 12px}
+.cafe-page{text-align:center}.cafe-page .copyrow{justify-content:center;max-width:100%}.cafe-page .copyrow code{overflow-wrap:anywhere;font-size:12px}
+.pixinfo{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;max-width:420px;margin:18px auto}.pixinfo dt{color:var(--m)}.pixinfo dd{margin:0}

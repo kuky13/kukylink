@@ -28,10 +28,25 @@ export function layout({title, user, body, wide = false}) {
 <form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : `<a href="/baixar">Baixar app</a><a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>`}</nav></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
-<footer class="shell foot${wide ? ' wide' : ''}">Kukylink por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a></footer></body></html>`;
+<footer class="shell foot${wide ? ' wide' : ''}">Kukylink por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a> · <a href="/cafe">☕ Pague um café</a></footer></body></html>`;
 }
 
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
+
+// "Pay the team a coffee" — Pix donation ask, shown where it fits.
+export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-txt"><h3>☕ Que tal agradecer a equipe com um cafezinho?</h3>
+<p>${compact ? 'O Kukylink é grátis. Se ele te ajudou, um Pix de qualquer valor ajuda a manter o servidor ligado.' : 'O Kukylink é grátis e feito por uma equipe pequena. Se ele te ajudou, manda um Pix de qualquer valor: um cafezinho, ou 1 real pro pão de amanhã. Já ajuda a manter o servidor ligado. 🥖'}</p>
+<a class="btn sm" href="/cafe">Pagar um cafezinho via Pix</a></div></section>`;
+
+export function cafePage(user, {qr, code, pix}) {
+  return layout({title: 'Pague um cafezinho', user, body: `<section class="card narrow cafe-page"><h1>☕ Pague um cafezinho pra equipe</h1>
+<p>O Kukylink é gratuito. Se ele te poupou tempo, que tal retribuir com um cafezinho? Qualquer valor vale — até 1 real pro pãozinho. 🥖</p>
+<div class="qr"><img src="${qr}" alt="QR code Pix para doação" width="220" height="220"></div>
+<p class="muted">Abra o app do seu banco → Pix → <b>Ler QR code</b>, ou use o <b>Pix copia e cola</b>:</p>
+${copy(code, 'copiar')}
+<dl class="pixinfo"><dt>Chave Pix (e-mail)</dt><dd>${copy(pix.key)}</dd><dt>Nome</dt><dd>${esc(pix.name)}</dd><dt>CNPJ</dt><dd>${esc(pix.cnpj)}</dd></dl>
+<p class="muted small">Doação voluntária: não dá acesso a nenhum recurso extra e não tem reembolso. Valeu demais! 🧡</p></section>`});
+}
 
 export function landing(user) {
   return layout({title: 'Sua IA no seu computador', user, body: `
@@ -54,7 +69,8 @@ export function landing(user) {
   <div class="card"><h3>O que a IA consegue fazer</h3><ul class="ticks"><li>Listar, procurar e ler arquivos e imagens</li><li>Buscar texto dentro de documentos</li><li>Criar, editar, mover e renomear arquivos*</li><li>Rodar comandos, aprovados por você no painel**</li></ul><p class="muted">* se a edição estiver ligada no computador · ** só no endereço avançado</p></div>
   <div class="card"><h3>Você no controle</h3><ul class="ticks"><li>Acesso preso a uma única pasta</li><li>Apagar manda para uma lixeira recuperável</li><li>Arquivos de senhas e chaves nunca são lidos</li><li>Registro de tudo que a IA fez</li></ul></div>
   <div class="card"><h3>Funciona com</h3><ul class="ticks"><li>Claude (web, desktop e celular)</li><li>ChatGPT</li><li>Claude Code, Codex, Cursor</li><li>Qualquer cliente MCP com OAuth</li></ul></div>
-</section>`});
+</section>
+${cafeCard()}`});
 }
 
 export function loginPage({next = '/painel', error, note, email = ''} = {}) {
@@ -122,6 +138,7 @@ ${tokens.length ? `<table><tr><th>Nome</th><th>Último uso</th><th></th></tr>${t
 <form method="post" action="/painel/tokens" class="row">${csrfField(csrf)}<input name="nome" placeholder="Nome (ex.: Codex no notebook)" maxlength="60" required><button class="btn sm">Criar token</button></form></section>
 <section class="card"><h2>Atividade recente</h2>${activity.length ? `<table class="log"><tr><th>Quando</th><th>Ação</th><th>Detalhe</th></tr>${activity.map(a => `<tr><td>${date(a.ts)}</td><td><span class="badge ${a.outcome === 'ok' ? '' : 'err'}">${esc(a.action)}</span></td><td class="trunc">${esc(a.device_name ? a.device_name + ': ' : '')}${esc(a.detail || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}</section>
 </div>
+${cafeCard(true)}
 <section class="card"><details><summary><b>Conta e senha</b></summary><p class="muted">${esc(user.email)}</p>
 <form method="post" action="/painel/senha" class="form inline-form">${csrfField(csrf)}<label>Senha atual<input type="password" name="atual" required autocomplete="current-password"></label><label>Nova senha<input type="password" name="nova" minlength="10" required autocomplete="new-password"></label><button class="btn sm">Trocar senha</button></form>
 <h3 class="mt">Apagar conta</h3><p class="muted">Apaga na hora sua conta, computadores, conexões, tokens e registros. Não dá para desfazer. Seus arquivos continuam nos computadores.</p>
@@ -168,7 +185,8 @@ export function downloadPage(user) {
 <p class="muted">Na instalação também dá para usar <code>--pasta CAMINHO</code>, <code>--somente-leitura</code> e <code>--sem-comandos</code>.</p></details>
 <h2 class="mt">Sem Node.js? App com janela</h2>
 <div class="dls">${exe}${mac}${dlItem('drippy-app.zip', 'Windows, Mac e Linux (.zip)', 'app com janela; no Windows o INICIAR.bat instala o Python sozinho')}</div>
-<p class="muted">Esse app antigo ainda usa o nome Drippy. Abra o app, clique em <b>Parear</b>, aprove no navegador, escolha a pasta e clique em <b>Conectar</b>.</p></section>`});
+<p class="muted">Esse app antigo ainda usa o nome Drippy. Abra o app, clique em <b>Parear</b>, aprove no navegador, escolha a pasta e clique em <b>Conectar</b>.</p></section>
+${cafeCard(true)}`});
 }
 
 export function adminPage({user, csrf, users, invites, stats, newInvite, mode, support = []}) {
@@ -270,7 +288,8 @@ ${sent ? '<p class="flash">Mensagem enviada. Respondemos pelo e-mail informado.<
 <label>Mensagem<textarea name="mensagem" required minlength="10" maxlength="4000" rows="6"></textarea></label>
 <label class="hp" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
 <button class="btn">Enviar</button></form>
-<p class="muted">English is fine. Status do serviço: <a href="/status">/status</a>.</p></section>`});
+<p class="muted">English is fine. Status do serviço: <a href="/status">/status</a>.</p></section>
+${cafeCard(true)}`});
 }
 
 // ---------- admin: traffic monitor ----------
