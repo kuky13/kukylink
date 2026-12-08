@@ -15,16 +15,16 @@ const ago = t => {
   if (s < 60) return 'agora'; if (s < 3600) return `há ${Math.round(s / 60)} min`;
   if (s < 86400) return `há ${Math.round(s / 3600)} h`; return `há ${Math.round(s / 86400)} d`;
 };
-const date = t => t ? new Date(t).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short'}) : '—';
-const csrfField = csrf => `<input type="hidden" name="_csrf" value="${esc(csrf)}">`;
-const copy = (value, label = 'copiar') => `<span class="copyrow"><code>${esc(value)}</code><button type="button" class="copy" data-copy="${esc(value)}">${label}</button></span>`;
+export const date = t => t ? new Date(t).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short'}) : '—';
+export const csrfField = csrf => `<input type="hidden" name="_csrf" value="${esc(csrf)}">`;
+export const copy = (value, label = 'copiar') => `<span class="copyrow"><code>${esc(value)}</code><button type="button" class="copy" data-copy="${esc(value)}">${label}</button></span>`;
 
 export function layout({title, user, body, wide = false}) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · Kukylink</title><meta name="description" content="Kukylink conecta ChatGPT, Claude e outras IAs às pastas que você escolher no seu computador.">
 <link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script></head>
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
-<nav>${user ? `<a href="/painel">Painel</a><a href="/baixar">Baixar app</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}
+<nav>${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}
 <form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : `<a href="/baixar">Baixar app</a><a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>`}</nav></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
@@ -62,7 +62,7 @@ export function loginPage({next = '/painel', error, note, email = ''} = {}) {
 <form method="post" action="/entrar" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
 <label>E-mail<input name="email" type="email" autocomplete="username" required value="${esc(email)}" autofocus></label>
 <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
-<button class="btn">Entrar</button></form><p class="muted">Não tem conta? <a href="/criar-conta?voltar=${encodeURIComponent(next)}">Criar conta</a></p></section>`});
+<button class="btn">Entrar</button></form><p class="muted"><a href="/esqueci-senha">Esqueci minha senha</a></p><p class="muted">Não tem conta? <a href="/criar-conta?voltar=${encodeURIComponent(next)}">Criar conta</a></p></section>`});
 }
 
 export function signupPage({error, invite = '', name = '', email = '', next = '/painel', mode = 'invite'} = {}) {
@@ -97,7 +97,7 @@ function connectBlock() {
 </div>`;
 }
 
-export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash}) {
+export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}}) {
   const u = {...user, csrf};
   const dev = devices.map(d => `<li class="dev"><div class="devhead"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'online' : 'offline'}"></span>
     <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app ' + esc(d.agent) : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
@@ -107,6 +107,7 @@ export function dashboard({user, csrf, devices, conns, tokens, activity, newToke
     <form method="post" action="/painel/dispositivos/${d.id}/remover" data-confirm="Remover ${esc(d.name)}? O app desse computador vai precisar ser pareado de novo.">${csrfField(csrf)}<button class="btn sm danger">Remover computador</button></form></details></li>`).join('');
   return layout({title: 'Painel', user: u, wide: true, body: `
 ${flash ? `<p class="flash">${esc(flash)}</p>` : ''}
+${!sec.mfa || !sec.recovery ? `<p class="nudge">🔒 <b>Proteja sua conta:</b> ${!sec.mfa ? 'ative a verificação em 2 etapas' : ''}${!sec.mfa && !sec.recovery ? ' e ' : ''}${!sec.recovery ? 'cadastre um e-mail de recuperação ou telefone' : ''}. <a href="/painel/seguranca">Fazer agora</a></p>` : ''}
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
 <div class="cols">
 <section class="card"><div class="cardhead"><h2>Computadores</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
@@ -177,7 +178,7 @@ export function adminPage({user, csrf, users, invites, stats, newInvite, mode, s
 ${newInvite ? `<div class="secret"><p>Link de convite:</p>${copy(BASE + '/criar-conta?convite=' + newInvite)}</div>` : ''}
 <form method="post" action="/admin/convites" class="row">${csrfField(csrf)}<input name="nota" placeholder="Para quem? (opcional)" maxlength="60"><input name="usos" type="number" min="1" max="100" value="1" title="Usos" class="num"><button class="btn sm">Gerar convite</button></form>
 ${invites.length ? `<table><tr><th>Código</th><th>Nota</th><th>Usos</th><th></th></tr>${invites.map(i => `<tr><td><code>${esc(i.code)}</code></td><td>${esc(i.note || '')}</td><td>${i.uses_left}</td><td><form method="post" action="/admin/convites/${esc(i.code)}/apagar">${csrfField(csrf)}<button class="btn sm ghost">Apagar</button></form></td></tr>`).join('')}</table>` : ''}</section>
-<section class="card"><h2>Usuários</h2><table><tr><th>Nome</th><th>E-mail</th><th>PCs</th><th>Desde</th><th></th></tr>${users.map(x => `<tr class="${x.disabled ? 'off' : ''}"><td>${esc(x.name)}${x.is_admin ? ' <span class="badge yes">admin</span>' : ''}</td><td>${esc(x.email)}</td><td>${x.devices}</td><td>${date(x.created_at)}</td><td>${x.id === user.id ? '' : `<form method="post" action="/admin/usuarios/${x.id}/${x.disabled ? 'ativar' : 'desativar'}">${csrfField(csrf)}<button class="btn sm ${x.disabled ? '' : 'ghost'}">${x.disabled ? 'Reativar' : 'Desativar'}</button></form>`}</td></tr>`).join('')}</table></section></div>
+<section class="card"><h2>Usuários</h2><table><tr><th>Nome</th><th>E-mail</th><th>PCs</th><th>2 etapas</th><th>Desde</th><th></th></tr>${users.map(x => `<tr class="${x.disabled ? 'off' : ''}"><td>${esc(x.name)}${x.is_admin ? ' <span class="badge yes">admin</span>' : ''}</td><td>${esc(x.email)}</td><td>${x.devices}</td><td>${x.totp_enabled ? `<span class="badge yes">sim</span><form method="post" action="/admin/usuarios/${x.id}/remover-2fa" data-confirm="Remover a verificação em 2 etapas de ${esc(x.email)}? Faça isso só depois de confirmar a identidade da pessoa.">${csrfField(csrf)}<button class="link">remover</button></form>` : '<span class="muted">não</span>'}</td><td>${date(x.created_at)}</td><td>${x.id === user.id ? '' : `<form method="post" action="/admin/usuarios/${x.id}/${x.disabled ? 'ativar' : 'desativar'}">${csrfField(csrf)}<button class="btn sm ${x.disabled ? '' : 'ghost'}">${x.disabled ? 'Reativar' : 'Desativar'}</button></form>`}</td></tr>`).join('')}</table></section></div>
 <section class="card"><h2>Suporte</h2>${support.length ? `<table><tr><th>Quando</th><th>De</th><th>Mensagem</th><th></th></tr>${support.map(m => `<tr class="${m.done ? 'off' : ''}"><td>${date(m.ts)}</td><td>${esc(m.name || '')}<br><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td class="pre">${esc(m.message)}</td><td>${m.done ? '' : `<form method="post" action="/admin/suporte/${m.id}/resolver">${csrfField(csrf)}<button class="btn sm ghost">Resolvido</button></form>`}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma mensagem.</p>'}</section>`});
 }
 
@@ -210,6 +211,7 @@ export function privacyPage(user) {
 <li><b>Computadores:</b> nome do computador, sistema operacional, versão do agente, nome da pasta compartilhada, permissões e último horário online.</li>
 <li><b>Registro de atividade:</b> data, computador, nome da ação (ex.: "read_file"), o caminho ou texto buscado e se deu certo.</li>
 <li><b>Conexões:</b> nome do aplicativo de IA que você autorizou e tokens de acesso (guardados só como hash).</li>
+<li><b>Segurança da conta (opcional):</b> e-mail de recuperação e telefone que você cadastrar, a chave da verificação em 2 etapas (guardada criptografada) e os códigos de recuperação (só o hash). Usamos esses dados apenas para confirmar que é você, recuperar o acesso e enviar avisos de segurança — nunca para marketing. Os e-mails saem por um serviço de envio (SMTP) e os SMS por um provedor de SMS, que recebem só o destino e a mensagem.</li>
 <li><b>Uso de rede:</b> quantidade de dados e de pedidos por dia, por conta, computador e endereço IP, para medir consumo, aplicar franquias e evitar abuso. Nunca o conteúdo.</li>
 <li><b>Suporte:</b> nome, e-mail e mensagem que você enviar pelo formulário.</li></ul>
 <h2>O que não guardamos</h2><p>O conteúdo dos seus arquivos e as respostas dos comandos passam pelo servidor só para chegar à IA que pediu e não são gravados. Não guardamos suas conversas com a IA. Não usamos cookies de rastreamento nem ferramentas de análise; o único cookie é o de login.</p>
@@ -217,18 +219,18 @@ export function privacyPage(user) {
 <h2>Com quem compartilhamos</h2><ul><li><b>O aplicativo de IA que você conectou</b> (por exemplo, OpenAI/ChatGPT ou Anthropic/Claude) recebe o resultado de cada ferramenta que ele chamar, inclusive conteúdo de arquivos que ele pediu para ler. O uso desses dados por eles segue a política de privacidade de cada um.</li>
 <li><b>Provedor de hospedagem</b> do servidor (Hostinger), que armazena o banco de dados.</li>
 <li>Autoridades, só quando a lei exigir.</li></ul>
-<h2>Por quanto tempo</h2><ul><li>Registro de atividade: 90 dias.</li><li>Endereços IP no medidor de uso: 30 dias (depois fica só o total por conta, até 400 dias).</li><li>Mensagens de suporte: até 1 ano.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
+<h2>Por quanto tempo</h2><ul><li>Registro de atividade: 90 dias.</li><li>Endereços IP no medidor de uso: 30 dias (depois fica só o total por conta, até 400 dias).</li><li>Mensagens de suporte: até 1 ano.</li><li>Códigos enviados por e-mail/SMS: expiram em 10 minutos e são apagados em 1 dia; o registro de envios (sem o código) fica 30 dias.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
 <h2>Seus controles</h2><ul><li>Ver toda a atividade e remover computadores no <a href="/painel">painel</a>.</li><li>Revogar o acesso de qualquer IA conectada no painel.</li><li>Desligar a edição ou desinstalar o agente com um comando.</li><li>Apagar sua conta no painel (<b>Conta e senha → Apagar conta</b>): conta, computadores, tokens e registros são apagados na hora.</li><li>Pedir acesso, correção ou exclusão pelo <a href="/suporte">suporte</a>, conforme a LGPD.</li></ul>
 <h2>Segurança</h2><p>Conexões só por HTTPS, senhas com scrypt, tokens guardados como hash, acesso limitado à pasta escolhida e bloqueio de arquivos de credenciais. Detalhes em <a href="/seguranca">Segurança</a>.</p>
 <h2>Contato</h2><p>Pelo <a href="/suporte">formulário de suporte</a>.</p>
 <hr><h1 id="en">Privacy policy (English)</h1>
 <p class="muted">Kukylink, operated by Kuky Solutions · last updated December 8, 2026</p>
 <p><b>What Kukylink is.</b> Kukylink connects AI assistants (such as ChatGPT and Claude) to one folder you choose on your own computer. An agent program you install on that computer carries out the assistant's requests inside that folder only.</p>
-<p><b>Data we collect.</b> Account: name, email, password (stored only as a scrypt hash). Computers: computer name, operating system, agent version, shared folder name, permissions, last time online. Activity log: time, computer, action name (e.g. "read_file"), the path or search text, and whether it succeeded. Connections: name of each AI app you authorized and access tokens (stored only as hashes). Network usage: amount of data and number of requests per day, per account, computer and IP address, to measure usage, apply quotas and prevent abuse; never the content. Support: the name, email and message you send through the form.</p>
+<p><b>Data we collect.</b> Account: name, email, password (stored only as a scrypt hash). Computers: computer name, operating system, agent version, shared folder name, permissions, last time online. Activity log: time, computer, action name (e.g. "read_file"), the path or search text, and whether it succeeded. Connections: name of each AI app you authorized and access tokens (stored only as hashes). Account security (optional): the recovery email and phone number you add, the two-step verification key (stored encrypted) and recovery codes (hashes only), used only to confirm it is you, recover access and send security notices, never for marketing; emails go through an SMTP delivery service and texts through an SMS provider, which receive only the recipient and the message. Network usage: amount of data and number of requests per day, per account, computer and IP address, to measure usage, apply quotas and prevent abuse; never the content. Support: the name, email and message you send through the form.</p>
 <p><b>What we don't store.</b> File contents and command output pass through the server only to reach the AI app that requested them and are not saved. We don't store your AI conversations. No tracking cookies or analytics; the only cookie is the login session.</p>
 <p><b>Purposes.</b> Only to run the service: sign-in, routing requests to the right computer, showing your activity, abuse prevention and support. We don't sell data or use it for ads or AI training.</p>
 <p><b>Recipients.</b> The AI app you connected (e.g. OpenAI/ChatGPT, Anthropic/Claude) receives the result of each tool it calls, including file contents it asked to read; their use is governed by their own privacy policies. Our hosting provider (Hostinger) stores the database. Authorities, only when legally required.</p>
-<p><b>Retention.</b> Activity log: 90 days. IP addresses in the usage meter: 30 days (afterwards only per-account totals remain, up to 400 days). Support messages: up to 1 year. Sessions and tokens: until they expire (session 30 days, access token 1 hour, refresh token 60 days) or are revoked. Account and computers: until you delete the account.</p>
+<p><b>Retention.</b> Activity log: 90 days. IP addresses in the usage meter: 30 days (afterwards only per-account totals remain, up to 400 days). Support messages: up to 1 year. Codes sent by email/SMS: expire in 10 minutes and are deleted after 1 day; the delivery log (without the code) is kept 30 days. Sessions and tokens: until they expire (session 30 days, access token 1 hour, refresh token 60 days) or are revoked. Account and computers: until you delete the account.</p>
 <p><b>Your controls.</b> See all activity and remove computers in the dashboard; revoke any connected AI app; turn editing off or uninstall the agent with one command; delete your account in the dashboard (Account → Delete account), which immediately erases the account, computers, tokens and logs; request access, correction or deletion through <a href="/suporte">support</a>.</p>
 <p><b>Contact.</b> Through the <a href="/suporte">support form</a>.</p></section>`});
 }
@@ -277,7 +279,7 @@ const ICON = {critical: '⛔', serious: '▲', warning: '⚠'};
 const LEVEL = {critical: 'Crítico', serious: 'Sério', warning: 'Atenção'};
 
 export function adminTabs(active) {
-  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a></nav>`;
+  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">E-mail e SMS</a></nav>`;
 }
 
 export function trafficPage({user, csrf, r, online, saved}) {

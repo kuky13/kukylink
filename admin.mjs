@@ -16,7 +16,7 @@ const code = () => { let s = ''; for (let i = 0; i < 8; i++) s += ALPH[randomInt
 
 if (cmd === 'create-admin' && a && b) {
   const pw = secret(12);
-  db.prepare('INSERT INTO users VALUES(?,?,?,?,1,0,?)').run(randomUUID(), a.toLowerCase(), b, hashPassword(pw), now());
+  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,1,0,?)').run(randomUUID(), a.toLowerCase(), b, hashPassword(pw), now());
   console.log(JSON.stringify({email: a.toLowerCase(), password: pw}));
 } else if (cmd === 'set-password' && a) {
   const pw = secret(12);
@@ -45,7 +45,7 @@ if (cmd === 'create-admin' && a && b) {
 } else if (cmd === 'create-demo' && a && b && c) {
   // Reviewer/demo account: no invite, no email step, already has one computer.
   const pw = secret(12), uid = randomUUID(), token = secret(), did = randomUUID();
-  db.prepare('INSERT INTO users VALUES(?,?,?,?,0,0,?)').run(uid, a.toLowerCase(), b, hashPassword(pw), now());
+  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,0,0,?)').run(uid, a.toLowerCase(), b, hashPassword(pw), now());
   db.prepare('INSERT INTO devices VALUES(?,?,?,?,?,?,NULL,NULL,0)').run(did, uid, c, 'Linux (demo)', hash(token), now());
   console.log(JSON.stringify({email: a.toLowerCase(), password: pw, device: c, device_token: token}));
 } else if (cmd === 'list') {

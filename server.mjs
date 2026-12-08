@@ -12,6 +12,8 @@ import {buildServer} from './src/mcp.mjs';
 import {poll, result, presence, pendingApprovals, decide} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
+import {mountAccount, afterPassword, welcome, securityStatus} from './src/account.mjs';
+import {cleanupSecurity} from './src/security.mjs';
 
 const VERSION = '3.0.0';
 const PORT = Number(process.env.PORT || 18771);
@@ -122,6 +124,7 @@ app.post('/entrar', (req, res) => {
   const u = db.prepare('SELECT id, pass, disabled FROM users WHERE email=?').get(email);
   if (!u || u.disabled || !checkPassword(String(req.body.senha || ''), u.pass))
     return res.status(401).send(V.loginPage({next, email, error: 'E-mail ou senha incorretos.'}));
+  if (afterPassword(req, res, u.id, next)) return; // two-step login: asks for the authenticator code
   startSession(res, u.id);
   res.redirect(303, next);
 });
@@ -143,10 +146,12 @@ app.post('/criar-conta', (req, res) => {
     db.prepare('UPDATE invites SET uses_left=uses_left-1 WHERE code=?').run(code);
   }
   const id = randomUUID();
-  db.prepare('INSERT INTO users VALUES(?,?,?,?,0,0,?)').run(id, email, name, hashPassword(pw), now());
+  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,0,0,?)').run(id, email, name, hashPassword(pw), now());
   audit(id, null, 'conta_criada', code ? 'convite ' + code : '', 'ok');
   startSession(res, id);
-  res.redirect(303, next);
+  welcome(id);
+  // New accounts go to the Security page first, unless they came from an AI app's login.
+  res.redirect(303, next === '/painel' ? '/painel/seguranca?m=novo' : next);
 });
 
 // ---------- dashboard ----------
@@ -165,7 +170,7 @@ const flash = (req, msg) => flashes.set(req.csrf, msg);
 app.get('/painel', requireUser, (req, res) => {
   const f = flashes.get(req.csrf); flashes.delete(req.csrf);
   const newToken = typeof f === 'object' ? f.token : null;
-  res.send(V.dashboard({user: req.user, csrf: req.csrf, ...dashData(req.user), newToken, flash: typeof f === 'string' ? f : null}));
+  res.send(V.dashboard({user: req.user, csrf: req.csrf, ...dashData(req.user), sec: securityStatus(req.user.id), newToken, flash: typeof f === 'string' ? f : null}));
 });
 app.get('/painel/dispositivos.json', requireUser, (req, res) => res.json(dashData(req.user).devices.map(d => ({id: d.id, online: d.online}))));
 
@@ -206,6 +211,7 @@ app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
   if (!checkPassword(String(req.body.senha || ''), u.pass)) { flash(req, 'Senha incorreta. A conta não foi apagada.'); return res.redirect(303, '/painel'); }
   db.prepare('DELETE FROM audit WHERE user_id=?').run(req.user.id);
   db.prepare('DELETE FROM support WHERE user_id=?').run(req.user.id);
+  db.prepare(`DELETE FROM outbox WHERE target IN (SELECT email FROM users WHERE id=? UNION SELECT recovery_email FROM users WHERE id=? UNION SELECT phone FROM users WHERE id=?)`).run(req.user.id, req.user.id, req.user.id);
   db.prepare('DELETE FROM users WHERE id=?').run(req.user.id); // cascades to sessions, devices, tokens
   endSession(req, res);
   res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados. Para remover o agente de um computador, rode nele o comando de instalação com "desinstalar".'));
@@ -311,6 +317,7 @@ app.post('/mcp/avancado', mcpAuth, mcpHandler(true));
 app.all(['/mcp', '/mcp/avancado'], mcpAuth, (_q, r) => r.status(405).set('Allow', 'POST').json({jsonrpc: '2.0', id: null, error: {code: -32000, message: 'Use POST'}}));
 
 mountOAuth(app);
+mountAccount(app);
 
 // ---------- admin ----------
 app.get('/admin', requireUser, requireAdmin, (req, res) => {
@@ -374,6 +381,6 @@ app.use((err, req, res, _next) => {
   console.error(err); if (!res.headersSent) res.status(500).send(V.errorPage('Erro', 'Algo deu errado. Tente de novo.'));
 });
 
-cleanup(); T.cleanupTraffic(); setInterval(() => { cleanup(); T.cleanupTraffic(); }, 3600e3).unref();
+cleanup(); T.cleanupTraffic(); cleanupSecurity(); setInterval(() => { cleanup(); T.cleanupTraffic(); cleanupSecurity(); }, 3600e3).unref();
 T.startMonitor();
 app.listen(PORT, '127.0.0.1', () => console.log(`kukylink ${VERSION} em 127.0.0.1:${PORT} (${BASE}, cadastro: ${SIGNUP})`));
