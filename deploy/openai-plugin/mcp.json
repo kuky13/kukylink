@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "kukylink": {
+      "type": "streamable-http",
+      "url": "https://mcp.kuky.solutions/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://mcp.kuky.solutions/oauth/authorize",
+            "tokenUrl": "https://mcp.kuky.solutions/oauth/token",
+            "registrationUrl": "https://mcp.kuky.solutions/oauth/register",
+            "client": { "mode": "dcr" },
+            "baseScopes": ["mcp"],
+            "defaultScopes": ["mcp"],
+            "resource": "https://mcp.kuky.solutions/mcp"
+          }
+        }
+      }
+    }
+  }
+}
