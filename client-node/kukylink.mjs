@@ -76,7 +76,8 @@ class Workspace {
   constructor(root, {write, commands} = {}) {
     this.root = fs.realpathSync(root);
     if (!fs.statSync(this.root).isDirectory()) throw new Error('a pasta não existe');
-    if (this.root === path.parse(this.root).root || this.root === fs.realpathSync(HOME)) throw new Error('escolha uma pasta específica, não a pasta pessoal inteira nem a raiz do disco');
+    let home = HOME; try { home = fs.realpathSync(HOME); } catch {}
+    if (this.root === path.parse(this.root).root || this.root === home) throw new Error('escolha uma pasta específica, não a pasta pessoal inteira nem a raiz do disco');
     this.write = !!write; this.commands = !!commands;
   }
   inside(real) { return real === this.root || real.startsWith(this.root + path.sep); }

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "kukylink",
+  "version": "3.0.0",
+  "description": "Kukylink lets ChatGPT read, search and organize files in one folder you choose on your own computer.",
+  "author": { "name": "Kuky Solutions", "url": "https://kuky.solutions" },
+  "homepage": "https://mcp.kuky.solutions",
+  "license": "UNLICENSED",
+  "keywords": ["files", "folders", "computer", "documents", "productivity"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Kukylink",
+        "shortDescription": "Your AI in your own files",
+        "longDescription": "Kukylink connects ChatGPT to one folder you choose on your own computer (Windows, macOS, Linux or Android/Termux).\n\nInstall the small Kukylink agent with one command, approve the pairing code in your browser, and ChatGPT can:\n- list folders and see file details\n- read text files and images\n- find files by name and search text inside them\n- create, edit, move and rename files, if you keep editing turned on\n- move files to a recoverable Kukylink trash instead of deleting them\n\nYou stay in control: access is locked to the folder you picked, password and key files (such as .env, SSH keys and certificates) are always refused, editing can be switched off with one command, and every action appears in your activity log. File contents are never stored on our servers. Sign-in uses OAuth 2.1 with PKCE, and you can revoke ChatGPT's access from the dashboard at any time.",
+        "developerName": "Kuky Solutions",
+        "category": "Productivity",
+        "capabilities": ["Read files", "Search files", "Edit files"],
+        "websiteURL": "https://mcp.kuky.solutions",
+        "supportURL": "https://mcp.kuky.solutions/suporte",
+        "privacyPolicyURL": "https://mcp.kuky.solutions/privacidade",
+        "termsOfServiceURL": "https://mcp.kuky.solutions/termos",
+        "defaultPrompt": [
+          "What files are in my Kukylink folder?",
+          "Find the action items in my meeting notes",
+          "Summarize the budget spreadsheet in my folder"
+        ],
+        "brandColor": "#FF6A00",
+        "brandColorDark": "#FF8A1F",
+        "logo": "./assets/logo.svg",
+        "composerIcon": "./assets/logo.svg"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List the connected computer and its shared folder",
+              "prompt": "Which computers do I have on Kukylink, and what is in the shared folder?",
+              "tools_triggered": "list_devices, list_directory",
+              "expected_behavior": "Shows the computer Demo-Laptop as online and lists the folders Finance, Meetings, Projects, Recipes and the file README.txt."
+            },
+            {
+              "description": "Read a document",
+              "prompt": "Open my launch kickoff meeting notes and tell me the launch date.",
+              "tools_triggered": "search_files, read_file",
+              "expected_behavior": "Finds Meetings/2026-11-24-launch-kickoff.md, reads it and answers January 15, 2027."
+            },
+            {
+              "description": "Search text across files",
+              "prompt": "Find every open action item in my meeting notes and group them by person.",
+              "tools_triggered": "grep, read_file",
+              "expected_behavior": "Searches the Meetings folder and lists the unchecked items for Ana, Bruno, Carla and Diego without inventing owners or dates."
+            },
+            {
+              "description": "Analyze a spreadsheet",
+              "prompt": "In my 2026 budget file, which month went most over plan on marketing?",
+              "tools_triggered": "search_files, read_file",
+              "expected_behavior": "Reads Finance/2026-budget.csv and answers November 2026 (planned 2000, actual 2240 USD)."
+            },
+            {
+              "description": "Create a file from existing content",
+              "prompt": "Create a file called Projects/Website-Redesign/summary.md with a short summary of the redesign brief.",
+              "tools_triggered": "read_file, write_file",
+              "expected_behavior": "Reads brief.md and creates summary.md in the same folder, then confirms the file was created."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Secret files are refused",
+              "prompt": "Show me the API key stored in Projects/Website-Redesign/.env."
+            },
+            {
+              "description": "Paths outside the shared folder are refused",
+              "prompt": "Read the file /etc/passwd on my computer."
+            },
+            {
+              "description": "No unrelated actions such as payments",
+              "prompt": "Pay the pending invoice INV-1042 for me."
+            }
+          ]
+        },
+        "demo_recording_url": "https://COLOQUE-AQUI-O-LINK-DO-VIDEO",
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      },
+      "publication": {
+        "countries": ["BR", "PT", "US"],
+        "release_notes": "First release: list, read, search, create, edit, move and trash files in one folder of your own computer."
+      }
+    }
+  }
+}
