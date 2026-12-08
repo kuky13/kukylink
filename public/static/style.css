@@ -106,3 +106,30 @@ fieldset.choice{border:1px solid var(--line);border-radius:10px;padding:8px 12px
 .cafe{border-color:#ff6a0055;background:linear-gradient(135deg,#221a14,var(--s1) 60%)}.cafe h3{margin-top:0}.cafe p{margin:6px 0 12px}
 .cafe-page{text-align:center}.cafe-page .copyrow{justify-content:center;max-width:100%}.cafe-page .copyrow code{overflow-wrap:anywhere;font-size:12px}
 .pixinfo{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;max-width:420px;margin:18px auto}.pixinfo dt{color:var(--m)}.pixinfo dd{margin:0}
+/* responsive polish */
+.grid3{margin-bottom:18px}
+.step code.cmd{display:block;margin:6px 0 8px;padding:6px 9px;word-break:break-all;font-size:12.5px}
+@media(max-width:900px){.steps{grid-template-columns:1fr}}
+.row input{flex:1 1 150px}.row input.num{flex:0 0 76px;font:inherit;color:var(--t);letter-spacing:0}
+.subnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.subnav::-webkit-scrollbar{display:none}.subnav a{flex:none}
+.cardhead{flex-wrap:wrap}
+@media(max-width:700px){
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  th,td{white-space:nowrap}td.pre,td .trunc{white-space:normal}
+}
+@media(max-width:640px){
+  main{padding:20px 0 16px}
+  .shell,.shell.wide{width:calc(100% - 24px)}
+  .top .shell{gap:6px 12px;padding:10px 0}
+  nav{gap:6px 14px;font-size:13.5px}
+  .card{padding:16px;border-radius:14px}
+  .hero{padding:12px 0 24px;gap:24px}
+  .hero h1{letter-spacing:-1.2px}
+  h1{font-size:26px}.pagetitle{font-size:23px}
+  .actions .btn{flex:1 1 auto}
+  .pixinfo{grid-template-columns:1fr;gap:2px}.pixinfo dd{margin-bottom:10px}
+  .tiles{grid-template-columns:repeat(2,1fr)}.tile b{font-size:22px}
+  .code{font-size:24px}.paircode{font-size:28px;letter-spacing:4px}
+  .contact>div:last-child{min-width:0;width:100%}
+}
+@media(max-width:380px){nav{gap:4px 12px;font-size:13px}.brand{font-size:17px}}

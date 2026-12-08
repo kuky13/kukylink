@@ -196,7 +196,7 @@ ${code ? paras.split('</p>')[0] + '</p>' + codeBox + paras.split('</p>').slice(1
 <div style="font:13px/1.6 ${FONT};color:${C.muted}">O Kukylink é grátis. Um Pix de qualquer valor (até 1 real pro pãozinho 🥖) ajuda a manter tudo no ar.<br>
 Chave Pix: <b style="color:${C.text}">${he(PIX.key)}</b> · ${he(PIX.name)}</div>
 <a href="${BASE}/cafe" style="display:inline-block;margin-top:10px;font:600 13px/1 ${FONT};color:${C.accent};text-decoration:none">Ver QR code do Pix →</a></td></tr></table></td></tr>
-<tr><td style="padding:20px 8px 0;font:12px/1.6 ${FONT};color:${C.muted}">Este é um e-mail automático de segurança do Kukylink — não responda.<br>
+<tr><td style="padding:20px 8px 0;font:12px/1.6 ${FONT};color:${C.muted}">Este é um e-mail automático de segurança do Kukylink, não responda.<br>
 Dúvidas? <a href="${BASE}/suporte" style="color:${C.accent}">Fale com o suporte</a> · <a href="${BASE}/privacidade" style="color:${C.muted}">Privacidade</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -205,7 +205,7 @@ Dúvidas? <a href="${BASE}/suporte" style="color:${C.accent}">Fale com o suporte
 export async function sendMail(to, subject, text, {title, code, button} = {}) {
   if (!emailReady()) { logOut('email', to, safeSubject(subject), 'não configurado'); throw new Error('O envio de e-mail ainda não está configurado neste servidor.'); }
   const from = getSetting('smtp_from') || `Kukylink <${getSetting('smtp_user')}>`;
-  const plain = (code ? `Seu código: ${code}\n\n` : '') + text + (button ? `\n\n${button.label}: ${button.url}` : '') + `\n\nCurtiu o Kukylink? Pague um cafezinho pra equipe: Pix ${PIX.key} (${PIX.name}) · ${BASE}/cafe\n\n— Kukylink · ${BASE}\nEste é um e-mail automático de segurança.`;
+  const plain = (code ? `Seu código: ${code}\n\n` : '') + text + (button ? `\n\n${button.label}: ${button.url}` : '') + `\n\nCurtiu o Kukylink? Pague um cafezinho pra equipe: Pix ${PIX.key} (${PIX.name}) · ${BASE}/cafe\n\nKukylink · ${BASE}\nEste é um e-mail automático de segurança.`;
   try {
     await mailer().sendMail({from, to, subject, text: plain, html: renderEmail({title: title || subject, text, code, button})});
     logOut('email', to, safeSubject(subject), 'enviado');
