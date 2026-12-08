@@ -26,3 +26,27 @@ if (list) {
     } catch {}
   }, 8000);
 }
+
+// Pending command approvals (agents without a screen ask here).
+const box = document.getElementById('aprovacoes');
+if (box) {
+  const baseTitle = document.title;
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const render = list => {
+    box.hidden = !list.length;
+    document.title = list.length ? `(${list.length}) Aprovar comando · Drippy` : baseTitle;
+    box.innerHTML = list.map(a => `<div class="approval"><b>⚠ A IA quer executar um comando em "${esc(a.device)}"</b>
+      <span class="muted"> · pasta: ${esc(a.cwd)}</span><pre>${esc(a.command)}</pre>
+      <div class="actions"><button class="btn sm" data-decide="${esc(a.id)}" data-v="aprovar">Aprovar uma vez</button>
+      <button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="recusar">Recusar</button></div></div>`).join('');
+  };
+  const load = async () => { try { const r = await fetch('/painel/aprovacoes.json', {cache: 'no-store'}); if (r.ok) render(await r.json()); } catch {} };
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('[data-decide]'); if (!b) return;
+    b.closest('.approval').querySelectorAll('button').forEach(x => x.disabled = true);
+    await fetch('/painel/aprovacoes/' + encodeURIComponent(b.dataset.decide), {method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({_csrf: box.dataset.csrf, decisao: b.dataset.v})});
+    load();
+  });
+  load(); setInterval(load, 3000);
+}

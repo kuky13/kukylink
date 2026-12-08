@@ -69,3 +69,7 @@ td{padding:8px 8px 8px 0;border-bottom:1px solid #2a2530;vertical-align:middle}t
 .tile span{display:block;font-size:13px;color:var(--m)}.tile b{font-size:26px;font-variant-numeric:tabular-nums}
 details summary{cursor:pointer}
 .foot{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--m);font-size:13px}
+.bigcmd{background:var(--bg);border:1px solid var(--o);border-radius:12px;padding:14px 16px;margin:10px 0 16px}.bigcmd code{font-size:15px;border:0;background:none;padding:0}
+.approvals{position:sticky;top:64px;z-index:4;display:grid;gap:10px;margin-bottom:18px}
+.approval{background:#241a0d;border:1px solid var(--o);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px #000a}
+.approval pre{margin:8px 0;white-space:pre-wrap;word-break:break-all}.approval .actions{margin-top:8px}

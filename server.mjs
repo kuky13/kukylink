@@ -1,12 +1,13 @@
 import express from 'express';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 import {randomInt} from 'node:crypto';
 import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, cleanup} from './src/db.mjs';
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
 import {mountOAuth, bearerUser, resourceMetadataUrl} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
-import {poll, result, presence} from './src/hub.mjs';
+import {poll, result, presence, pendingApprovals, decide} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 
 const VERSION = '2.0.0';
@@ -32,6 +33,11 @@ const cors = (req, res, next) => {
 app.use(['/mcp', '/.well-known', '/oauth/token', '/oauth/register', '/oauth/revoke'], cors);
 
 app.use('/static', express.static(fileURLToPath(new URL('./public/static', import.meta.url)), {maxAge: '1h'}));
+app.get('/drippy.tgz', (req, res) => res.sendFile(fileURLToPath(new URL('./public/downloads/drippy.tgz', import.meta.url)), {headers: {'Content-Type': 'application/gzip', 'Cache-Control': 'public, max-age=60'}}));
+const AGENT = fileURLToPath(new URL('./client-node/drippy.mjs', import.meta.url));
+const agentVersion = () => { try { return JSON.parse(readFileSync(fileURLToPath(new URL('./client-node/package.json', import.meta.url)), 'utf8')).version; } catch { return '0.0.0'; } };
+app.get('/drippy/versao', (_q, r) => r.set('Access-Control-Allow-Origin', '*').json({version: agentVersion()}));
+app.get('/drippy/drippy.mjs', (_q, r) => r.type('text/javascript').sendFile(AGENT));
 app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads', import.meta.url)), {
   setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
 }));
@@ -115,6 +121,11 @@ app.get('/painel', requireUser, (req, res) => {
 });
 app.get('/painel/dispositivos.json', requireUser, (req, res) => res.json(dashData(req.user).devices.map(d => ({id: d.id, online: d.online}))));
 
+app.get('/painel/aprovacoes.json', requireUser, (req, res) => res.json(pendingApprovals(req.user.id)));
+app.post('/painel/aprovacoes/:id', requireUser, checkCsrf, (req, res) => {
+  const ok = decide(req.user.id, req.params.id, req.body.decisao === 'aprovar');
+  res.json({ok});
+});
 app.post('/painel/dispositivos/:id/renomear', requireUser, checkCsrf, (req, res) => {
   const name = String(req.body.nome || '').trim().slice(0, 60);
   if (name) db.prepare('UPDATE devices SET name=? WHERE id=? AND user_id=?').run(name, req.params.id, req.user.id);
