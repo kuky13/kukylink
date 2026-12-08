@@ -10,7 +10,7 @@ const MSG = {
   'email-confirmado': ['ok', 'E-mail confirmado.'], 'recuperacao-confirmada': ['ok', 'E-mail de recuperação confirmado.'],
   'telefone-confirmado': ['ok', 'Telefone confirmado.'], 'removido': ['ok', 'Removido.'], 'sessoes-encerradas': ['ok', 'As outras sessões foram encerradas.'],
   'email-invalido': ['err', 'Informe um e-mail válido e diferente do principal.'], 'telefone-invalido': ['err', 'Telefone inválido. Use DDD + número, ex.: (11) 91234-5678.'],
-  'telefone-salvo-sem-sms': ['ok', 'Telefone salvo. A confirmação por SMS fica disponível assim que o envio de SMS for ligado no servidor.'],
+  'telefone-salvo-sem-whatsapp': ['ok', 'Telefone salvo. A confirmação pelo WhatsApp fica disponível assim que o envio for ligado no servidor.'],
   'muitos-envios': ['err', 'Muitos envios. Espere um pouco antes de pedir outro código.'], 'muitas-tentativas': ['err', 'Muitas tentativas. Espere um pouco.'],
   'recuperado': ['ok', 'Acesso recuperado. A verificação em 2 etapas foi desligada: ative de novo abaixo.'],
   'poucos-codigos': ['err', 'Restam poucos códigos de recuperação. Gere novos abaixo.'],
@@ -27,7 +27,7 @@ ${dead ? '<a class="btn" href="/entrar">Voltar</a>' : `<p>Abra o app autenticado
 <form method="post" action="/entrar/verificar" class="form"><label>Código<input name="codigo" inputmode="numeric" autocomplete="one-time-code" placeholder="123 456" maxlength="14" required autofocus class="codeinput"></label>
 <button class="btn">Entrar</button></form>
 <p class="muted">Sem o celular? Digite um dos seus <b>códigos de recuperação</b> (formato ABCDE-12345) no mesmo campo.<br>
-Perdeu tudo? <a href="/entrar/recuperar">Recuperar acesso por e-mail ou SMS</a>.</p>`}</section>`});
+Perdeu tudo? <a href="/entrar/recuperar">Recuperar acesso por e-mail ou WhatsApp</a>.</p>`}</section>`});
 }
 
 export function recoverPage({channels, both, sent, msg}) {
@@ -35,7 +35,7 @@ export function recoverPage({channels, both, sent, msg}) {
 ${channels.length ? `<p>Vamos enviar códigos para os contatos confirmados da sua conta.${both ? ' Como você tem <b>telefone e e-mail</b> confirmados, os <b>dois</b> códigos são necessários.' : ''} Depois disso a verificação em 2 etapas é desligada e você pode ativar de novo.</p>
 <div class="stack-list">${channels.map(c => `<form method="post" action="/entrar/recuperar/enviar" class="row"><input type="hidden" name="canal" value="${esc(c.id)}"><input type="hidden" name="enviado" value="${esc(sent.join(','))}">
 <span class="grow"><b>${esc(c.label)}</b><br><span class="muted">${esc(c.masked)}</span></span><button class="btn sm ${sent.includes(c.id) ? 'ghost' : ''}">${sent.includes(c.id) ? 'Reenviar' : 'Enviar código'}</button></form>`).join('')}</div>
-${sent.length ? `<form method="post" action="/entrar/recuperar/confirmar" class="form mt">${[...new Map(channels.filter(c => sent.includes(c.id)).map(c => [c.kind === 'phone' ? 'phone' : c.id, c])).entries()].map(([k, c]) => `<label>Código recebido ${c.kind === 'phone' ? 'no celular (WhatsApp/SMS)' : 'por ' + esc(c.label.toLowerCase())}${codeInput('codigo_' + k)}</label>`).join('')}
+${sent.length ? `<form method="post" action="/entrar/recuperar/confirmar" class="form mt">${[...new Map(channels.filter(c => sent.includes(c.id)).map(c => [c.kind === 'phone' ? 'phone' : c.id, c])).entries()].map(([k, c]) => `<label>Código recebido ${c.kind === 'phone' ? 'no WhatsApp' : 'por ' + esc(c.label.toLowerCase())}${codeInput('codigo_' + k)}</label>`).join('')}
 <button class="btn">Recuperar acesso</button></form>` : ''}`
   : `<p>Sua conta não tem e-mail ou telefone confirmados para recuperação, e você não tem o app autenticador nem códigos de recuperação.</p><p>Fale com o <a href="/suporte">suporte</a> pelo mesmo e-mail da conta: vamos confirmar sua identidade antes de liberar o acesso.</p>`}
 <p class="muted"><a href="/entrar/verificar">Voltar e digitar um código do app</a></p></section>`});
@@ -65,9 +65,9 @@ const EVENT = {login_2_etapas: 'Login com 2 etapas', login_codigo_recuperacao: '
   contato_removido: 'Contato removido', outras_sessoes_encerradas: 'Outras sessões encerradas', pedido_redefinir_senha: 'Pedido de nova senha',
   senha_redefinida: 'Senha redefinida', conta_criada: 'Conta criada', conexao_autorizada: 'IA conectada'};
 
-export function securityPage({user, csrf, u, qr, secret, codes, left, others, events, emailReady, smsReady, waReady, msg, sent, mask}) {
-  const phoneReady = smsReady || waReady, how = [waReady && 'WhatsApp', smsReady && 'SMS'].filter(Boolean).join(' ou ');
-  const viaButtons = [waReady && '<button class="btn sm" name="via" value="whatsapp">Enviar código pelo WhatsApp</button>', smsReady && `<button class="btn sm ${waReady ? 'ghost' : ''}" name="via" value="sms">Enviar por SMS</button>`].filter(Boolean).join(' ');
+export function securityPage({user, csrf, u, qr, secret, codes, left, others, events, emailReady, waReady, msg, sent, mask}) {
+  const phoneReady = waReady, how = 'WhatsApp';
+  const viaButtons = '<button class="btn sm">Enviar código pelo WhatsApp</button>';
   const pw = `<label>Sua senha<input type="password" name="senha" required autocomplete="current-password"></label>`;
   const score = [u.totp_enabled, u.email_verified, u.recovery_email_verified || u.phone_verified].filter(Boolean).length;
   const check = (ok, text) => `<li class="${ok ? 'done' : 'todo'}">${ok ? '✓' : '○'} ${text}</li>`;
@@ -103,11 +103,11 @@ ${sent === 'email' ? `<form method="post" action="/painel/seguranca/email/confir
 <details><summary>${u.recovery_email ? 'Trocar' : 'Adicionar'}</summary><form method="post" action="/painel/seguranca/recuperacao" class="form inline-form">${csrfField(csrf)}<label>E-mail de recuperação<input type="email" name="email" required></label>${pw}<button class="btn sm" ${emailReady ? '' : 'disabled'}>Salvar e enviar código</button></form>
 ${u.recovery_email ? `<form method="post" action="/painel/seguranca/remover/recuperacao" class="form inline-form">${csrfField(csrf)}${pw}<button class="btn sm ghost">Remover</button></form>` : ''}</details></div></div>
 
-<div class="contact"><div><b>Celular</b> <small class="muted">${how ? '(' + how + ')' : ''}</small><br>${u.phone ? `${esc(mask.phone(u.phone))} ${u.phone_verified ? '<span class="badge yes">confirmado</span>' : '<span class="badge">não confirmado</span>'}` : '<span class="muted">nenhum</span>'}
-${phoneReady ? '' : '<br><small class="muted">O envio por WhatsApp/SMS ainda não está ligado no servidor; você já pode cadastrar o número.</small>'}</div>
+<div class="contact"><div><b>WhatsApp</b><br>${u.phone ? `${esc(mask.phone(u.phone))} ${u.phone_verified ? '<span class="badge yes">confirmado</span>' : '<span class="badge">não confirmado</span>'}` : '<span class="muted">nenhum</span>'}
+${phoneReady ? '' : '<br><small class="muted">O envio pelo WhatsApp ainda não está ligado no servidor; você já pode cadastrar o número.</small>'}</div>
 <div>${sent === 'phone' && !u.phone_verified ? `<form method="post" action="/painel/seguranca/telefone/confirmar" class="row">${csrfField(csrf)}${codeInput()}<button class="btn sm">Confirmar</button></form>` : ''}
 ${u.phone && !u.phone_verified && phoneReady && sent !== 'phone' ? `<form method="post" action="/painel/seguranca/telefone" class="form inline-form">${csrfField(csrf)}<input type="hidden" name="telefone" value="${esc(u.phone)}">${pw}<div class="row">${viaButtons}</div></form>` : ''}
-<details><summary>${u.phone ? 'Trocar' : 'Adicionar'}</summary><form method="post" action="/painel/seguranca/telefone" class="form inline-form">${csrfField(csrf)}<label>Celular com DDD<input type="tel" name="telefone" placeholder="(11) 91234-5678" required autocomplete="tel"></label>${pw}${phoneReady ? `<div class="row">${viaButtons}</div>` : '<button class="btn sm">Salvar</button>'}</form>
+<details><summary>${u.phone ? 'Trocar' : 'Adicionar'}</summary><form method="post" action="/painel/seguranca/telefone" class="form inline-form">${csrfField(csrf)}<label>Número do WhatsApp com DDD<input type="tel" name="telefone" placeholder="(11) 91234-5678" required autocomplete="tel"></label>${pw}${phoneReady ? `<div class="row">${viaButtons}</div>` : '<button class="btn sm">Salvar</button>'}</form>
 ${u.phone ? `<form method="post" action="/painel/seguranca/remover/telefone" class="form inline-form">${csrfField(csrf)}${pw}<button class="btn sm ghost">Remover</button></form>` : ''}</details></div></div>
 </section>
 
@@ -118,8 +118,8 @@ ${others ? `<form method="post" action="/painel/seguranca/sessoes">${csrfField(c
 }
 
 const WA_STATE = {open: 'conectado', qr: 'aguardando QR', pairing: 'aguardando código', connecting: 'conectando', idle: 'desconectado', logged_out: 'desconectado', offline: 'serviço parado'};
-export function channelsPage({user, csrf, c, emailReady, smsReady, wa = {state: 'offline'}, outbox, msg}) {
-  return layout({title: 'E-mail e SMS', user: {...user, csrf}, wide: true, body: `${adminTabs('canais')}<h1 class="pagetitle">E-mail e SMS</h1>${flash(msg)}
+export function channelsPage({user, csrf, c, emailReady, wa = {state: 'offline'}, outbox, msg}) {
+  return layout({title: 'E-mail e WhatsApp', user: {...user, csrf}, wide: true, body: `${adminTabs('canais')}<h1 class="pagetitle">E-mail e WhatsApp</h1>${flash(msg)}
 <div class="cols"><section class="card"><h2>E-mail (SMTP) ${emailReady ? '<span class="badge yes">ligado</span>' : '<span class="badge err">desligado</span>'}</h2>
 <p class="muted">A VPS não pode enviar e-mail direto (a Hostinger bloqueia a porta 25), então o envio passa por um servidor SMTP. Opções gratuitas: <b>Gmail</b> com senha de app (smtp.gmail.com, porta 587, até 500/dia) ou <b>Brevo</b> (smtp-relay.brevo.com, 300/dia).</p>
 <form method="post" action="/admin/canais" class="form">${csrfField(csrf)}
@@ -130,18 +130,7 @@ export function channelsPage({user, csrf, c, emailReady, smsReady, wa = {state: 
 <label>Remetente<input name="smtp_from" value="${esc(c.smtp_from)}" placeholder="Kukylink &lt;seu@gmail.com&gt;"></label>
 <button class="btn">Salvar</button></form>
 <form method="post" action="/admin/canais/teste" class="row">${csrfField(csrf)}<input type="hidden" name="tipo" value="email"><button class="btn sm ghost" ${emailReady ? '' : 'disabled'}>Enviar teste para ${esc(user.email)}</button></form></section>
-<section class="card"><h2>SMS ${smsReady ? '<span class="badge yes">ligado</span>' : '<span class="badge err">desligado</span>'}</h2>
-<p class="muted"><b>Grátis:</b> instale o app de código aberto <b>SMS Gateway for Android</b> (sms-gate.app) num Android com chip; ele envia os SMS pelo plano do próprio chip. No app, ligue <b>Cloud server</b> e copie usuário e senha para cá.</p>
-<form method="post" action="/admin/canais" class="form">${csrfField(csrf)}<input type="hidden" name="sms_provider" value="smsgate">
-<label>Usuário (do app)<input name="smsgate_user" value="${esc(c.smsgate_user)}" autocomplete="off"></label>
-<label>Senha (do app)${c.smsgate_pass_set ? ' <small class="muted">(guardada criptografada; deixe vazio para manter)</small>' : ''}<input name="smsgate_pass" type="password" autocomplete="new-password"></label>
-<details><summary>Avançado</summary><label>Endereço da API<input name="smsgate_url" value="${esc(c.smsgate_url)}"><small>Troque só se hospedar o servidor do SMS Gateway por conta própria.</small></label></details>
-<button class="btn">${c.sms_provider === 'smsgate' ? 'Salvar' : 'Usar o celular Android para SMS'}</button></form>
-<details><summary>Usar Twilio (pago) em vez disso</summary><form method="post" action="/admin/canais" class="form">${csrfField(csrf)}<input type="hidden" name="sms_provider" value="twilio">
-<label>Account SID<input name="twilio_sid" value="${esc(c.twilio_sid)}" autocomplete="off"></label>
-<label>Auth Token${c.twilio_token_set ? ' <small class="muted">(guardado)</small>' : ''}<input name="twilio_token" type="password" autocomplete="new-password"></label>
-<label>Número remetente<input name="twilio_from" value="${esc(c.twilio_from)}" placeholder="+15551234567"></label><button class="btn sm">Usar Twilio</button></form></details>
-<form method="post" action="/admin/canais/teste" class="row">${csrfField(csrf)}<input type="hidden" name="tipo" value="sms"><input name="telefone" placeholder="seu celular com DDD"><button class="btn sm ghost" ${smsReady ? '' : 'disabled'}>Enviar teste</button></form></section></div>
+
 <section class="card" id="whatsapp"><h2>WhatsApp <span class="badge ${wa.state === 'open' ? 'yes' : 'err'}" data-wa-badge>${esc(WA_STATE[wa.state] || wa.state)}</span></h2>
 ${wa.error && wa.state !== 'open' ? `<p class="alert">${esc(wa.error)}</p>` : ''}
 ${wa.state === 'offline' ? '<p class="muted">O serviço de WhatsApp (kukylink-whatsapp) não está rodando na VPS.</p>'
@@ -156,7 +145,7 @@ ${wa.state === 'offline' ? '<p class="muted">O serviço de WhatsApp (kukylink-wh
   : `<p class="muted">Use um número só para isso (um chip que você não usa no dia a dia). Ele vira um "dispositivo conectado", como o WhatsApp Web, e envia os códigos de verificação para os usuários.</p>
 <form method="post" action="/admin/canais/whatsapp/conectar">${csrfField(csrf)}<button class="btn">Conectar com QR code</button></form>
 <form method="post" action="/admin/canais/whatsapp/conectar" class="row mt">${csrfField(csrf)}<input type="tel" name="telefone" placeholder="ou: número com DDD para receber um código"><button class="btn sm ghost">Conectar com código</button></form>`}
-<p class="muted small">Funciona pelo WhatsApp Web (biblioteca de código aberto Baileys), sem custo. Não é a API oficial: use só para códigos, em volume baixo, para não arriscar bloqueio do número.</p></section>
+<p class="muted small">Funciona pelo WhatsApp Web (biblioteca de código aberto Baileys), sem custo. Não é a API oficial: use só para códigos, em volume baixo, para não arriscar bloqueio do número.</p></section></div>
 <section class="card"><h2>Últimos envios</h2><p class="muted">Só registramos destino, assunto e resultado; o conteúdo (códigos) nunca é guardado.</p>
 ${outbox.length ? `<table class="log"><tr><th>Quando</th><th>Canal</th><th>Para</th><th>Assunto</th><th>Resultado</th></tr>${outbox.map(o => `<tr><td>${date(o.ts)}</td><td>${esc(o.channel)}</td><td>${esc(o.target)}</td><td>${esc(o.subject)}</td><td><span class="badge ${o.status === 'enviado' ? 'yes' : 'err'}">${esc(o.status)}</span>${o.error ? `<br><small class="muted">${esc(o.error)}</small>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum envio ainda.</p>'}</section>`});
 }

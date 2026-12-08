@@ -7,6 +7,7 @@ import {randomBytes, timingSafeEqual} from 'node:crypto';
 import makeWASocket, {useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers} from 'baileys';
 import QRCode from 'qrcode';
 import pino from 'pino';
+import {codeCard} from './card.mjs';
 
 const DIR = process.env.WA_DIR || '/var/lib/kukylink-wa';
 const PORT = Number(process.env.WA_PORT || 18790);
@@ -68,7 +69,7 @@ function stop(next = 'idle') {
 }
 function wipe() { fs.rmSync(AUTH, {recursive: true, force: true}); me = null; }
 
-async function send(to, text) {
+async function send(to, {text, card}) {
   if (state !== 'open' || !sock) throw Object.assign(new Error('WhatsApp não está conectado.'), {status: 503});
   const now = Date.now();
   while (sentLog.length && sentLog[0] < now - 60e3) sentLog.shift();
@@ -84,7 +85,12 @@ async function send(to, text) {
     if (r?.exists) { jid = r.jid; break; }
   }
   if (!jid) throw Object.assign(new Error('Este número não tem WhatsApp.'), {status: 404});
-  await sock.sendMessage(jid, {text});
+  if (card?.code && /^\d{4,8}$/.test(String(card.code))) {
+    // Branded card with the code, then the code alone so it can be copied with one tap.
+    const caption = `🔐 *Kukylink · Código de verificação*\n\n${card.purpose || 'Seu código'}.\n\n⏱️ Válido por ${card.ttlMin || 10} minutos\n🚫 Não compartilhe com ninguém\n\n👇 *Toque e segure o código abaixo para copiar*`;
+    await sock.sendMessage(jid, {image: codeCard(card), caption});
+    await sock.sendMessage(jid, {text: String(card.code)});
+  } else await sock.sendMessage(jid, {text});
   sentLog.push(now);
 }
 
@@ -106,7 +112,7 @@ http.createServer(async (req, res) => {
       if (phone && !/^\d{10,15}$/.test(phone)) return out(400, {error: 'Número inválido.'});
       await start({phone}); return out(200, {ok: true});
     }
-    if (req.method === 'POST' && req.url === '/send') { const b = await body(req); await send(b.to, String(b.text || '').slice(0, 1000)); return out(200, {ok: true}); }
+    if (req.method === 'POST' && req.url === '/send') { const b = await body(req); await send(b.to, {text: String(b.text || '').slice(0, 1000), card: b.card ? {code: String(b.card.code), purpose: String(b.card.purpose || '').slice(0, 60), ttlMin: Number(b.card.ttlMin) || 10} : null}); return out(200, {ok: true}); }
     if (req.method === 'POST' && req.url === '/logout') { try { await sock?.logout?.(); } catch {} wipe(); stop('idle'); lastError = null; return out(200, {ok: true}); }
     out(404, {error: 'not found'});
   } catch (e) { out(e.status || 500, {error: e.message || String(e)}); }

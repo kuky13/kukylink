@@ -1,5 +1,5 @@
 // Routes for account security: two-step login, lost-authenticator recovery, password reset,
-// the user's Security page and the admin's e-mail/SMS configuration.
+// the user's Security page and the admin's e-mail/WhatsApp configuration.
 import {randomBytes} from 'node:crypto';
 import {db, hash, now, randomUUID, hashPassword, checkPassword} from './db.mjs';
 import {BASE, cookies, startSession, requireUser, requireAdmin, checkCsrf, limited} from './session.mjs';
@@ -42,7 +42,6 @@ function channels(u) {
   if (u.email_verified) out.push({id: 'email', kind: 'email', label: 'E-mail principal', target: u.email});
   if (u.recovery_email && u.recovery_email_verified) out.push({id: 'recovery', kind: 'email', label: 'E-mail de recuperação', target: u.recovery_email});
   if (u.phone && u.phone_verified && S.waReady()) out.push({id: 'whatsapp', kind: 'phone', label: 'WhatsApp', target: u.phone});
-  if (u.phone && u.phone_verified && S.smsReady()) out.push({id: 'sms', kind: 'phone', label: 'SMS', target: u.phone});
   return out;
 }
 
@@ -85,7 +84,7 @@ export function mountAccount(app) {
   });
   // With a verified phone and a verified e-mail, both codes are required; otherwise one is enough.
   const needsTwo = ch => ch.some(c => c.kind === 'phone') && ch.some(c => c.kind === 'email');
-  // WhatsApp and SMS both prove the same phone, so they share one code ("phone").
+  // Codes to the phone go by WhatsApp; the code is stored under "phone".
   const otpKey = c => c.kind === 'phone' ? 'phone' : c.id;
   app.post('/entrar/recuperar/enviar', async (req, res) => {
     const p = pendingOf(req);
@@ -94,7 +93,7 @@ export function mountAccount(app) {
     if (!c) return back(res, '/entrar/recuperar', 'canal-invalido');
     if (limited('recsend:' + u.id, 6, 3600e3)) return back(res, '/entrar/recuperar', 'muitos-envios');
     const sent = new Set(String(req.body.enviado || '').split(',').filter(Boolean));
-    try { await S.sendOtp({userId: u.id, purpose: 'login_recovery', channel: otpKey(c), via: c.id, target: c.target}); sent.add(c.id); }
+    try { await S.sendOtp({userId: u.id, purpose: 'login_recovery', channel: otpKey(c), target: c.target}); sent.add(c.id); }
     catch (e) { return back(res, '/entrar/recuperar', e.message); }
     res.redirect(303, '/entrar/recuperar?enviado=' + [...sent].join(','));
   });
@@ -170,7 +169,7 @@ export function mountAccount(app) {
     const others = db.prepare('SELECT count(*) n FROM sessions WHERE user_id=? AND csrf<>? AND expires_at>?').get(u.id, req.csrf, now()).n;
     const events = db.prepare(`SELECT ts, action, detail FROM audit WHERE user_id=? AND device_id IS NULL ORDER BY ts DESC LIMIT 12`).all(u.id);
     res.send(V.securityPage({user: req.user, csrf: req.csrf, u, qr: pendingQr, secret: pendingQr ? S.unseal(u.totp_secret) : null,
-      left: S.recoveryLeft(u.id), others, events, emailReady: S.emailReady(), smsReady: S.smsReady(), waReady: S.waReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask, ...extra}));
+      left: S.recoveryLeft(u.id), others, events, emailReady: S.emailReady(), waReady: S.waReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask, ...extra}));
   };
   app.get('/painel/seguranca', requireUser, (req, res) => page(req, res));
   const needPassword = (req, u) => checkPassword(String(req.body.senha || ''), u.pass);
@@ -252,10 +251,9 @@ export function mountAccount(app) {
     if (!ph) return back(res, '/painel/seguranca#contatos', 'telefone-invalido');
     db.prepare('UPDATE users SET phone=?, phone_verified=0 WHERE id=?').run(ph, u.id);
     S.auditSec(u.id, 'telefone_definido', S.mask.phone(ph));
-    if (!S.phoneReady()) return back(res, '/painel/seguranca#contatos', 'telefone-salvo-sem-sms');
+    if (!S.phoneReady()) return back(res, '/painel/seguranca#contatos', 'telefone-salvo-sem-whatsapp');
     if (limited('vsend:' + u.id, 8, 3600e3)) return back(res, '/painel/seguranca#contatos', 'muitos-envios');
-    const via = req.body.via === 'sms' && S.smsReady() ? 'sms' : S.waReady() ? 'whatsapp' : 'sms';
-    await sendTo(res, {userId: u.id, purpose: 'verify_phone', channel: 'phone', via, target: ph}, '#contatos');
+    await sendTo(res, {userId: u.id, purpose: 'verify_phone', channel: 'phone', target: ph}, '#contatos');
   });
   app.post('/painel/seguranca/telefone/confirmar', requireUser, checkCsrf, (req, res) => {
     const r = S.checkOtp({userId: req.user.id, purpose: 'verify_phone', channel: 'phone', code: req.body.codigo});
@@ -278,9 +276,9 @@ export function mountAccount(app) {
     back(res, '/painel/seguranca#sessoes', 'sessoes-encerradas');
   });
 
-  // ---------- admin: e-mail and SMS delivery ----------
+  // ---------- admin: e-mail and WhatsApp delivery ----------
   app.get('/admin/canais', requireUser, requireAdmin, async (req, res) => res.send(V.channelsPage({user: req.user, csrf: req.csrf, c: S.channelsConfig(),
-    emailReady: S.emailReady(), smsReady: S.smsReady(), wa: await S.waStatus(), outbox: db.prepare('SELECT * FROM outbox ORDER BY id DESC LIMIT 40').all(), msg: req.query.m})));
+    emailReady: S.emailReady(), wa: await S.waStatus(), outbox: db.prepare('SELECT * FROM outbox ORDER BY id DESC LIMIT 40').all(), msg: req.query.m})));
   app.post('/admin/canais', requireUser, requireAdmin, checkCsrf, (req, res) => {
     S.saveChannels(req.body);
     S.auditSec(req.user.id, 'admin_canais_salvos');
@@ -288,10 +286,9 @@ export function mountAccount(app) {
   });
   app.post('/admin/canais/teste', requireUser, requireAdmin, checkCsrf, async (req, res) => {
     try {
-      if (req.body.tipo === 'sms' || req.body.tipo === 'whatsapp') {
+      if (req.body.tipo === 'whatsapp') {
         const ph = S.normPhone(req.body.telefone); if (!ph) throw new Error('Telefone inválido.');
-        if (req.body.tipo === 'sms') await S.sendSms(ph, 'Kukylink: teste de SMS ok.');
-        else { await S.waStatus(); await S.sendWhatsApp(ph, '✅ *Kukylink*: teste de WhatsApp ok.'); }
+        await S.waStatus(); await S.sendWhatsApp(ph, 'Kukylink: teste.', {code: String(Math.floor(100000 + Math.random() * 900000)), purpose: 'Teste de envio pelo WhatsApp', ttlMin: 10});
       } else await S.sendMail(req.user.email, 'Teste de e-mail do Kukylink', 'Se você está lendo isto, o envio de e-mails está funcionando. Os códigos de verificação vão chegar assim:', {title: 'Tudo certo com o envio', code: '123456'});
       back(res, '/admin/canais', 'teste-enviado');
     } catch (e) { back(res, '/admin/canais', e.message); }

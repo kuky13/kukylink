@@ -151,7 +151,7 @@ s, _, p = req(BASE, u, 'GET', '/painel/seguranca')
 check('e-mail de recuperação confirmado', 'bia.backup@test.local' in p and p.count('confirmado</span>') >= 2)
 s, h, _ = req(BASE, u, 'POST', '/painel/seguranca/telefone', {'_csrf': csrf_of(p), 'telefone': '(11) 91234-5678', 'senha': PW})
 s, _, p = req(BASE, u, 'GET', '/painel/seguranca')
-check('telefone salvo (SMS desligado)', '+551' in p and 'telefone-salvo-sem-sms' in h['Location'], h.get('Location'))
+check('telefone salvo (WhatsApp desligado)', '+551' in p and 'telefone-salvo-sem-whatsapp' in h['Location'], h.get('Location'))
 
 # lost authenticator: codes to the confirmed e-mails, then 2FA is turned off
 x = browser()
