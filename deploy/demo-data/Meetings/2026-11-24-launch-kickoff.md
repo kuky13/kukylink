@@ -1,4 +1,4 @@
-# Launch kickoff — November 24, 2026
+# Launch kickoff: November 24, 2026
 
 Attendees: Ana (product), Bruno (design), Carla (engineering), Diego (marketing)
 

@@ -33,7 +33,7 @@ if (cmd === 'create-admin' && a && b) {
   let t = 0, d = 0;
   for (const acc of old.prepare('SELECT id, name, token FROM accounts').all()) {
     if (!db.prepare('SELECT 1 FROM api_tokens WHERE token=?').get(acc.token)) {
-      db.prepare('INSERT INTO api_tokens VALUES(?,?,?,?,?,NULL)').run(randomUUID(), admin.id, `Token v1 (${acc.name}) – Codex`, acc.token, now()); t++;
+      db.prepare('INSERT INTO api_tokens VALUES(?,?,?,?,?,NULL)').run(randomUUID(), admin.id, `Token v1 (${acc.name}) · Codex`, acc.token, now()); t++;
     }
     for (const dev of old.prepare('SELECT id, name, token FROM devices WHERE owner=?').all(acc.id)) {
       if (!db.prepare('SELECT 1 FROM devices WHERE id=? OR token=?').get(dev.id, dev.token)) {

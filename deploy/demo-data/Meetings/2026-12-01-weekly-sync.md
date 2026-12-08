@@ -1,4 +1,4 @@
-# Weekly sync — December 1, 2026
+# Weekly sync: December 1, 2026
 
 - Bruno delivered the homepage mockups two days early.
 - Payment provider approved the account on November 29. Risk closed.

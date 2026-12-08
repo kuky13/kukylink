@@ -11,7 +11,7 @@ Kukylink tools (`mcp__kukylink__*` or the `kukylink` MCP server) reach a folder 
 2. Paths are always relative to the shared folder. Never use absolute paths.
 3. Prefer `search_files` / `grep` to find things, then `read_file` (use `offset`/`limit` for big files).
 4. `write_file` replaces the whole file; for small changes use `edit_file`. `delete_path` moves to a recoverable trash.
-5. `run_command` waits until the owner approves the exact command at https://mcp.kuky.solutions/painel — tell the user to approve it there.
+5. `run_command` waits until the owner approves the exact command at https://mcp.kuky.solutions/painel. Tell the user to approve it there.
 6. Credential files (.env, SSH keys, certificates) are always refused; don't try to work around it.
 
 ## If the server is not authenticated or has no computers

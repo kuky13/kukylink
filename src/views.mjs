@@ -15,7 +15,7 @@ const ago = t => {
   if (s < 60) return 'agora'; if (s < 3600) return `há ${Math.round(s / 60)} min`;
   if (s < 86400) return `há ${Math.round(s / 3600)} h`; return `há ${Math.round(s / 86400)} d`;
 };
-export const date = t => t ? new Date(t).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short'}) : '—';
+export const date = t => t ? new Date(t).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short'}) : '-';
 export const csrfField = csrf => `<input type="hidden" name="_csrf" value="${esc(csrf)}">`;
 export const copy = (value, label = 'copiar') => `<span class="copyrow"><code>${esc(value)}</code><button type="button" class="copy" data-copy="${esc(value)}">${label}</button></span>`;
 
@@ -33,14 +33,14 @@ export function layout({title, user, body, wide = false}) {
 
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
 
-// "Pay the team a coffee" — Pix donation ask, shown where it fits.
+// "Pay the team a coffee": Pix donation ask, shown where it fits.
 export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-txt"><h3>Que tal agradecer a equipe com um cafezinho?</h3>
 <p>${compact ? 'O Kukylink é grátis. Se ele te ajudou, um Pix de qualquer valor ajuda a manter o servidor ligado.' : 'O Kukylink é grátis e feito por uma equipe pequena. Se ele te ajudou, manda um Pix de qualquer valor: um cafezinho, ou 1 real pro pão de amanhã. Já ajuda a manter o servidor ligado. 🥖'}</p>
 <a class="btn sm" href="/cafe">Pagar um cafezinho via Pix</a></div></section>`;
 
 export function cafePage(user, {qr, code, pix}) {
   return layout({title: 'Pague um cafezinho', user, body: `<section class="card narrow cafe-page"><h1>☕ Pague um cafezinho pra equipe</h1>
-<p>O Kukylink é gratuito. Se ele te poupou tempo, que tal retribuir com um cafezinho? Qualquer valor vale — até 1 real pro pãozinho. 🥖</p>
+<p>O Kukylink é gratuito. Se ele te poupou tempo, que tal retribuir com um cafezinho? Qualquer valor vale, até 1 real pro pãozinho. 🥖</p>
 <div class="qr"><img src="${qr}" alt="QR code Pix para doação" width="220" height="220"></div>
 <p class="muted">Abra o app do seu banco → Pix → <b>Ler QR code</b>, ou use o <b>Pix copia e cola</b>:</p>
 ${copy(code, 'copiar')}
@@ -61,9 +61,9 @@ export function landing(user) {
     <div class="node"><b>▣</b><div><strong>Seu computador</strong><small>só a pasta que você escolheu</small></div></div></div></div>
 </section>
 <section class="steps">
-  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal: <code>${esc(CMD)}</code>. Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
+  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal:<code class="cmd">${esc(CMD)}</code>Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
   <div class="step"><span class="num">02</span><h3>Escolha a pasta</h3><p>Só ela fica acessível (por padrão, a pasta <code>Kukylink</code>). Dá para deixar só leitura com um comando.</p></div>
-  <div class="step"><span class="num">03</span><h3>Conecte sua IA</h3><p>Cole <code>${esc(MCP_URL)}</code> como conector no Claude ou no ChatGPT e faça login.</p></div>
+  <div class="step"><span class="num">03</span><h3>Conecte sua IA</h3><p>Cole<code class="cmd">${esc(MCP_URL)}</code>como conector no Claude ou no ChatGPT e faça login.</p></div>
 </section>
 <section class="grid3">
   <div class="card"><h3>O que a IA consegue fazer</h3><ul class="ticks"><li>Listar, procurar e ler arquivos e imagens</li><li>Buscar texto dentro de documentos</li><li>Criar, editar, mover e renomear arquivos*</li><li>Rodar comandos, aprovados por você no painel**</li></ul><p class="muted">* se a edição estiver ligada no computador · ** só no endereço avançado</p></div>
@@ -229,7 +229,7 @@ export function privacyPage(user) {
 <li><b>Computadores:</b> nome do computador, sistema operacional, versão do agente, nome da pasta compartilhada, permissões e último horário online.</li>
 <li><b>Registro de atividade:</b> data, computador, nome da ação (ex.: "read_file"), o caminho ou texto buscado e se deu certo.</li>
 <li><b>Conexões:</b> nome do aplicativo de IA que você autorizou e tokens de acesso (guardados só como hash).</li>
-<li><b>Segurança da conta (opcional):</b> e-mail de recuperação e telefone que você cadastrar, a chave da verificação em 2 etapas (guardada criptografada) e os códigos de recuperação (só o hash). Usamos esses dados apenas para confirmar que é você, recuperar o acesso e enviar avisos de segurança — nunca para marketing. Os e-mails saem por um serviço de envio (SMTP) e os códigos por celular saem pelo WhatsApp, por um número do próprio Kukylink; esses serviços recebem só o destino e a mensagem.</li>
+<li><b>Segurança da conta (opcional):</b> e-mail de recuperação e telefone que você cadastrar, a chave da verificação em 2 etapas (guardada criptografada) e os códigos de recuperação (só o hash). Usamos esses dados apenas para confirmar que é você, recuperar o acesso e enviar avisos de segurança, nunca para marketing. Os e-mails saem por um serviço de envio (SMTP) e os códigos por celular saem pelo WhatsApp, por um número do próprio Kukylink; esses serviços recebem só o destino e a mensagem.</li>
 <li><b>Uso de rede:</b> quantidade de dados e de pedidos por dia, por conta, computador e endereço IP, para medir consumo, aplicar franquias e evitar abuso. Nunca o conteúdo.</li>
 <li><b>Suporte:</b> nome, e-mail e mensagem que você enviar pelo formulário.</li></ul>
 <h2>O que não guardamos</h2><p>O conteúdo dos seus arquivos e as respostas dos comandos passam pelo servidor só para chegar à IA que pediu e não são gravados. Não guardamos suas conversas com a IA. Não usamos cookies de rastreamento nem ferramentas de análise; o único cookie é o de login.</p>
@@ -350,7 +350,7 @@ ${limitedMode ? `<p class="big"><b data-live="vps_month">${fmtBytes(L.vps_month)
 <table><tr><th>Usuário</th><th class="nr">Tráfego</th><th class="nr">Pedidos</th><th>Franquia</th><th>Franquia própria (GB)</th></tr>${userRows}</table></section>
 <div class="cols">
 <section class="card"><h2>Por computador <small class="muted">· este mês</small></h2>${r.devices.length ? `<table><tr><th>Computador</th><th class="nr">Tráfego</th><th class="nr">Pedidos</th></tr>${r.devices.map(d => `<tr><td>${esc(d.name)}<br><span class="muted">${esc(d.email)}</span></td><td class="nr">${fmtBytes(d.bytes)}</td><td class="nr">${d.reqs.toLocaleString('pt-BR')}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum computador.</p>'}</section>
-<section class="card"><h2>Por IP <small class="muted">· este mês, top 25</small></h2>${r.ips.length ? `<table><tr><th>IP</th><th>Contas</th><th class="nr">Tráfego</th></tr>${r.ips.map(i => `<tr><td><code>${esc(i.ip || '—')}</code></td><td class="trunc">${esc(i.emails || 'anônimo')}</td><td class="nr">${fmtBytes(i.bytes)}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}
+<section class="card"><h2>Por IP <small class="muted">· este mês, top 25</small></h2>${r.ips.length ? `<table><tr><th>IP</th><th>Contas</th><th class="nr">Tráfego</th></tr>${r.ips.map(i => `<tr><td><code>${esc(i.ip || '-')}</code></td><td class="trunc">${esc(i.emails || 'anônimo')}</td><td class="nr">${fmtBytes(i.bytes)}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}
 <p class="muted">IPs ficam guardados 30 dias, só para identificar abuso.</p></section></div>
 <div class="cols">
 <section class="card"><h2>Histórico mensal</h2>${r.months.length ? `<table><tr><th>Mês</th><th class="nr">VPS</th><th class="nr">Kukylink</th></tr>${r.months.map(m => `<tr><td>${esc(m.month)}</td><td class="nr">${fmtBytes(m.vps)}</td><td class="nr">${fmtBytes(m.app)}</td></tr>`).join('')}</table>` : '<p class="muted">Sem dados ainda.</p>'}</section>
