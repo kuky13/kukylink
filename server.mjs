@@ -1,0 +1,274 @@
+import express from 'express';
+import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import {fileURLToPath} from 'node:url';
+import {randomInt} from 'node:crypto';
+import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, cleanup} from './src/db.mjs';
+import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
+import {mountOAuth, bearerUser, resourceMetadataUrl} from './src/oauth.mjs';
+import {buildServer} from './src/mcp.mjs';
+import {poll, result, presence} from './src/hub.mjs';
+import * as V from './src/views.mjs';
+
+const VERSION = '2.0.0';
+const PORT = Number(process.env.PORT || 18771);
+const SIGNUP = process.env.DRIPPY_SIGNUP === 'open' ? 'open' : 'invite';
+const started = now();
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 'loopback');
+
+app.use((req, res, next) => {
+  res.set({'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});
+  next();
+});
+// Public API endpoints (MCP, OAuth metadata/token) are called cross-origin by browser-based clients; they never use cookies.
+const cors = (req, res, next) => {
+  res.set({'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID',
+    'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id', 'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS'});
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+};
+app.use(['/mcp', '/.well-known', '/oauth/token', '/oauth/register', '/oauth/revoke'], cors);
+
+app.use('/static', express.static(fileURLToPath(new URL('./public/static', import.meta.url)), {maxAge: '1h'}));
+app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads', import.meta.url)), {
+  setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
+}));
+app.use('/node/result', express.json({limit: '8mb'}));
+app.use(express.json({limit: '3mb'}));
+app.use(express.urlencoded({extended: false, limit: '64kb'}));
+app.use(loadSession);
+
+app.get('/health', (_q, r) => r.json({service: 'drippy-mcp', version: VERSION, status: 'ok'}));
+app.get('/', (req, res) => res.send(V.landing(req.user)));
+app.get('/baixar', (req, res) => res.send(V.downloadPage(req.user)));
+app.get('/seguranca', (req, res) => res.send(V.securityPage(req.user)));
+app.get('/status', (req, res) => res.send(V.statusPage({user: req.user, s: stats()})));
+
+function stats() {
+  const ids = db.prepare('SELECT id FROM devices').all();
+  const up = (now() - started) / 1000;
+  return {
+    users: db.prepare('SELECT count(*) n FROM users').get().n, devices: ids.length,
+    online: ids.filter(d => presence(d.id).online).length,
+    actions24: db.prepare('SELECT count(*) n FROM audit WHERE ts>? AND device_id IS NOT NULL').get(now() - 864e5).n,
+    uptime: up > 86400 ? `${Math.floor(up / 86400)} d` : up > 3600 ? `${Math.floor(up / 3600)} h` : `${Math.floor(up / 60)} min`, version: VERSION
+  };
+}
+
+// ---------- accounts ----------
+const safeNext = n => (typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : '/painel');
+
+app.get('/entrar', (req, res) => req.user ? res.redirect(303, safeNext(req.query.voltar)) : res.send(V.loginPage({next: safeNext(req.query.voltar)})));
+app.post('/entrar', (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase(), next = safeNext(req.body.voltar);
+  if (limited('login:' + req.ip, 20, 900e3) || limited('login:' + email, 8, 900e3))
+    return res.status(429).send(V.loginPage({next, email, error: 'Muitas tentativas. Espere 15 minutos.'}));
+  const u = db.prepare('SELECT id, pass, disabled FROM users WHERE email=?').get(email);
+  if (!u || u.disabled || !checkPassword(String(req.body.senha || ''), u.pass))
+    return res.status(401).send(V.loginPage({next, email, error: 'E-mail ou senha incorretos.'}));
+  startSession(res, u.id);
+  res.redirect(303, next);
+});
+app.post('/sair', checkCsrf, (req, res) => { endSession(req, res); res.redirect(303, '/'); });
+
+app.get('/criar-conta', (req, res) => req.user ? res.redirect(303, '/painel')
+  : res.send(V.signupPage({invite: req.query.convite || '', next: safeNext(req.query.voltar), mode: SIGNUP})));
+app.post('/criar-conta', (req, res) => {
+  const b = req.body, name = String(b.nome || '').trim().slice(0, 60), email = String(b.email || '').trim().toLowerCase();
+  const pw = String(b.senha || ''), code = String(b.convite || '').trim(), next = safeNext(b.voltar);
+  const again = error => res.status(400).send(V.signupPage({error, invite: code, name, email, next, mode: SIGNUP}));
+  if (limited('signup:' + req.ip, 10, 3600e3)) return again('Muitas tentativas. Tente mais tarde.');
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return again('Preencha nome e um e-mail válido.');
+  if (pw.length < 10) return again('A senha precisa ter pelo menos 10 caracteres.');
+  if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return again('Já existe uma conta com esse e-mail.');
+  if (SIGNUP === 'invite') {
+    const inv = db.prepare('SELECT * FROM invites WHERE code=? AND uses_left>0 AND (expires_at IS NULL OR expires_at>?)').get(code, now());
+    if (!inv) return again('Convite inválido ou já usado.');
+    db.prepare('UPDATE invites SET uses_left=uses_left-1 WHERE code=?').run(code);
+  }
+  const id = randomUUID();
+  db.prepare('INSERT INTO users VALUES(?,?,?,?,0,0,?)').run(id, email, name, hashPassword(pw), now());
+  audit(id, null, 'conta_criada', code ? 'convite ' + code : '', 'ok');
+  startSession(res, id);
+  res.redirect(303, next);
+});
+
+// ---------- dashboard ----------
+function dashData(user) {
+  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, ...presence(d.id)}));
+  const conns = db.prepare(`SELECT c.id client_id, c.name, min(t.created_at) since FROM oauth_tokens t JOIN oauth_clients c ON c.id=t.client_id
+    WHERE t.user_id=? AND t.kind='refresh' GROUP BY c.id ORDER BY since DESC`).all(user.id);
+  const tokens = db.prepare('SELECT id, name, last_used FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
+  const activity = db.prepare(`SELECT a.ts, a.action, a.detail, a.outcome, d.name device_name FROM audit a LEFT JOIN devices d ON d.id=a.device_id
+    WHERE a.user_id=? ORDER BY a.ts DESC LIMIT 40`).all(user.id);
+  return {devices, conns, tokens, activity};
+}
+const flashes = new Map(); // one-shot messages keyed by session csrf
+const flash = (req, msg) => flashes.set(req.csrf, msg);
+
+app.get('/painel', requireUser, (req, res) => {
+  const f = flashes.get(req.csrf); flashes.delete(req.csrf);
+  const newToken = typeof f === 'object' ? f.token : null;
+  res.send(V.dashboard({user: req.user, csrf: req.csrf, ...dashData(req.user), newToken, flash: typeof f === 'string' ? f : null}));
+});
+app.get('/painel/dispositivos.json', requireUser, (req, res) => res.json(dashData(req.user).devices.map(d => ({id: d.id, online: d.online}))));
+
+app.post('/painel/dispositivos/:id/renomear', requireUser, checkCsrf, (req, res) => {
+  const name = String(req.body.nome || '').trim().slice(0, 60);
+  if (name) db.prepare('UPDATE devices SET name=? WHERE id=? AND user_id=?').run(name, req.params.id, req.user.id);
+  res.redirect(303, '/painel');
+});
+app.post('/painel/dispositivos/:id/remover', requireUser, checkCsrf, (req, res) => {
+  const r = db.prepare('DELETE FROM devices WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  if (r.changes) { audit(req.user.id, null, 'computador_removido', req.params.id, 'ok'); flash(req, 'Computador removido.'); }
+  res.redirect(303, '/painel');
+});
+app.post('/painel/conexoes/:client/revogar', requireUser, checkCsrf, (req, res) => {
+  db.prepare('DELETE FROM oauth_tokens WHERE user_id=? AND client_id=?').run(req.user.id, req.params.client);
+  audit(req.user.id, null, 'conexao_revogada', req.params.client, 'ok');
+  flash(req, 'Conexão revogada.'); res.redirect(303, '/painel');
+});
+app.post('/painel/tokens', requireUser, checkCsrf, (req, res) => {
+  const name = String(req.body.nome || '').trim().slice(0, 60) || 'Token';
+  if (db.prepare('SELECT count(*) n FROM api_tokens WHERE user_id=?').get(req.user.id).n >= 20) { flash(req, 'Limite de 20 tokens.'); return res.redirect(303, '/painel'); }
+  const token = 'drp_' + secret();
+  db.prepare('INSERT INTO api_tokens VALUES(?,?,?,?,?,NULL)').run(randomUUID(), req.user.id, name, hash(token), now());
+  audit(req.user.id, null, 'token_criado', name, 'ok');
+  flashes.set(req.csrf, {token}); res.redirect(303, '/painel');
+});
+app.post('/painel/tokens/:id/remover', requireUser, checkCsrf, (req, res) => {
+  db.prepare('DELETE FROM api_tokens WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  flash(req, 'Token apagado.'); res.redirect(303, '/painel');
+});
+app.post('/painel/senha', requireUser, checkCsrf, (req, res) => {
+  const u = db.prepare('SELECT pass FROM users WHERE id=?').get(req.user.id);
+  const nova = String(req.body.nova || '');
+  if (!checkPassword(String(req.body.atual || ''), u.pass)) flash(req, 'Senha atual incorreta.');
+  else if (nova.length < 10) flash(req, 'A nova senha precisa ter 10+ caracteres.');
+  else {
+    db.prepare('UPDATE users SET pass=? WHERE id=?').run(hashPassword(nova), req.user.id);
+    db.prepare('DELETE FROM sessions WHERE user_id=? AND csrf<>?').run(req.user.id, req.csrf);
+    flash(req, 'Senha alterada. Outras sessões foram encerradas.');
+  }
+  res.redirect(303, '/painel');
+});
+
+// ---------- device pairing (RFC 8628-style) ----------
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const userCode = () => { let s = ''; for (let i = 0; i < 8; i++) s += ALPH[randomInt(ALPH.length)]; return s.slice(0, 4) + '-' + s.slice(4); };
+const normCode = c => { const s = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4) : ''; };
+
+app.post('/api/pair/start', (req, res) => {
+  if (limited('pair:' + req.ip, 20, 3600e3)) return res.status(429).json({error: 'Muitas tentativas; espere um pouco.'});
+  const name = String(req.body?.name || 'Computador').trim().slice(0, 60) || 'Computador';
+  const os = String(req.body?.os || '').slice(0, 60);
+  const device_code = secret(), code = userCode();
+  db.prepare('INSERT INTO pairings VALUES(?,?,?,?,?,?,NULL,NULL,NULL)').run(hash(device_code), code, name, os, now(), now() + 600e3);
+  res.json({device_code, user_code: code, verification_uri: BASE + '/parear', verification_uri_complete: BASE + '/parear?codigo=' + code, expires_in: 600, interval: 3});
+});
+app.post('/api/pair/poll', (req, res) => {
+  const h = hash(String(req.body?.device_code || ''));
+  const p = db.prepare('SELECT * FROM pairings WHERE device_code=?').get(h);
+  if (!p || p.expires_at < now()) return res.status(400).json({status: 'expired'});
+  if (p.user_id === 'denied') { db.prepare('DELETE FROM pairings WHERE device_code=?').run(h); return res.json({status: 'denied'}); }
+  if (!p.token) return res.json({status: 'pending'});
+  db.prepare('DELETE FROM pairings WHERE device_code=?').run(h);
+  res.json({status: 'approved', token: p.token, device_id: p.device_id, name: p.name});
+});
+
+app.get('/parear', requireUser, (req, res) => {
+  const code = normCode(req.query.codigo);
+  if (!req.query.codigo) return res.send(V.pairPage({user: req.user, csrf: req.csrf}));
+  const p = code && db.prepare('SELECT * FROM pairings WHERE user_code=? AND expires_at>? AND token IS NULL AND user_id IS NULL').get(code, now());
+  if (!p) return res.send(V.pairPage({user: req.user, csrf: req.csrf, code: req.query.codigo, error: 'Código não encontrado ou expirado. Confira no app (os códigos valem 10 minutos).'}));
+  res.send(V.pairPage({user: req.user, csrf: req.csrf, pending: p}));
+});
+app.post('/parear', requireUser, checkCsrf, (req, res) => {
+  const code = normCode(req.body.codigo);
+  const p = code && db.prepare('SELECT * FROM pairings WHERE user_code=? AND expires_at>? AND token IS NULL AND user_id IS NULL').get(code, now());
+  if (!p) return res.send(V.pairPage({user: req.user, csrf: req.csrf, error: 'Código expirado. Gere um novo no app.'}));
+  if (req.body.acao !== 'aprovar') {
+    db.prepare("UPDATE pairings SET user_id='denied' WHERE device_code=?").run(p.device_code);
+    return res.redirect(303, '/painel');
+  }
+  if (db.prepare('SELECT count(*) n FROM devices WHERE user_id=?').get(req.user.id).n >= 20)
+    return res.send(V.pairPage({user: req.user, csrf: req.csrf, error: 'Limite de 20 computadores por conta. Remova algum no painel.'}));
+  const id = randomUUID(), token = 'drd_' + secret();
+  db.prepare('INSERT INTO devices VALUES(?,?,?,?,?,?,NULL,NULL,0)').run(id, req.user.id, p.name, p.os, hash(token), now());
+  db.prepare('UPDATE pairings SET user_id=?, device_id=?, token=? WHERE device_code=?').run(req.user.id, id, token, p.device_code);
+  audit(req.user.id, id, 'computador_pareado', p.name, 'ok');
+  res.send(V.pairPage({user: req.user, csrf: req.csrf, done: p.name}));
+});
+
+// ---------- device transport ----------
+function deviceAuth(req, res, next) {
+  const m = /^Bearer\s+(\S{20,200})$/i.exec(req.get('authorization') || '');
+  const d = m && db.prepare('SELECT d.id, d.user_id, d.name FROM devices d JOIN users u ON u.id=d.user_id WHERE d.token=? AND u.disabled=0').get(hash(m[1]));
+  if (!d) return res.status(401).json({error: 'unauthorized'});
+  if (limited('dev:' + d.id, 1200, 60e3)) return res.status(429).json({error: 'rate limit'});
+  req.device = d; next();
+}
+app.post('/node/poll', deviceAuth, (req, res) => poll(req.device, req.body, res));
+app.post('/node/result', deviceAuth, (req, res) => {
+  const b = req.body;
+  if (typeof b?.ok !== 'boolean' || typeof b.output !== 'string' || b.output.length > 6_000_000) return res.sendStatus(400);
+  result(req.device, b) ? res.json({ok: true}) : res.sendStatus(404);
+});
+
+// ---------- MCP ----------
+function mcpAuth(req, res, next) {
+  const u = bearerUser(req);
+  if (!u) {
+    res.set('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl}", scope="mcp"`);
+    return res.status(401).json({error: 'invalid_token', error_description: 'Faça login pelo seu cliente MCP.'});
+  }
+  if (limited('mcp:' + u.id, 600, 60e3)) return res.status(429).json({error: 'rate limit'});
+  req.mcpUser = u; next();
+}
+app.post('/mcp', mcpAuth, async (req, res) => {
+  const server = buildServer(req.mcpUser);
+  const transport = new StreamableHTTPServerTransport({sessionIdGenerator: undefined, enableJsonResponse: true});
+  res.on('close', () => { transport.close(); server.close(); });
+  try { await server.connect(transport); await transport.handleRequest(req, res, req.body); }
+  catch (e) { console.error('mcp error', e.message); if (!res.headersSent) res.status(500).json({jsonrpc: '2.0', id: null, error: {code: -32603, message: 'Internal error'}}); }
+});
+app.all('/mcp', mcpAuth, (_q, r) => r.status(405).set('Allow', 'POST').json({jsonrpc: '2.0', id: null, error: {code: -32000, message: 'Use POST'}}));
+
+mountOAuth(app);
+
+// ---------- admin ----------
+app.get('/admin', requireUser, requireAdmin, (req, res) => {
+  const f = flashes.get(req.csrf); flashes.delete(req.csrf);
+  res.send(V.adminPage({user: req.user, csrf: req.csrf, stats: stats(), mode: SIGNUP, newInvite: typeof f === 'object' ? f.invite : null,
+    users: db.prepare('SELECT u.*, (SELECT count(*) FROM devices d WHERE d.user_id=u.id) devices FROM users u ORDER BY created_at').all(),
+    invites: db.prepare('SELECT * FROM invites WHERE uses_left>0 ORDER BY created_at DESC').all()}));
+});
+app.post('/admin/convites', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  const code = userCode(), uses = Math.min(Math.max(parseInt(req.body.usos) || 1, 1), 100);
+  db.prepare('INSERT INTO invites VALUES(?,?,?,?,?,?)').run(code, req.user.id, String(req.body.nota || '').slice(0, 60), uses, now(), now() + 30 * 864e5);
+  flashes.set(req.csrf, {invite: code}); res.redirect(303, '/admin');
+});
+app.post('/admin/convites/:code/apagar', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  db.prepare('DELETE FROM invites WHERE code=?').run(req.params.code); res.redirect(303, '/admin');
+});
+app.post('/admin/usuarios/:id/:acao', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  if (req.params.id !== req.user.id && ['ativar', 'desativar'].includes(req.params.acao)) {
+    const off = req.params.acao === 'desativar' ? 1 : 0;
+    db.prepare('UPDATE users SET disabled=? WHERE id=?').run(off, req.params.id);
+    if (off) { db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.params.id); db.prepare('DELETE FROM oauth_tokens WHERE user_id=?').run(req.params.id); }
+    audit(req.user.id, null, 'admin_' + req.params.acao, req.params.id, 'ok');
+  }
+  res.redirect(303, '/admin');
+});
+
+app.use((req, res) => res.status(404).send(V.errorPage('Página não encontrada', 'Esse endereço não existe.')));
+app.use((err, req, res, _next) => {
+  if (err.type === 'entity.too.large') return res.status(413).json({error: 'payload too large'});
+  if (err.type === 'entity.parse.failed') return res.status(400).json({error: 'invalid json'});
+  console.error(err); if (!res.headersSent) res.status(500).send(V.errorPage('Erro', 'Algo deu errado. Tente de novo.'));
+});
+
+cleanup(); setInterval(cleanup, 3600e3).unref();
+app.listen(PORT, '127.0.0.1', () => console.log(`drippy-mcp ${VERSION} em 127.0.0.1:${PORT} (${BASE}, cadastro: ${SIGNUP})`));

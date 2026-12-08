@@ -1,0 +1,13 @@
+DRIPPY 2.0: conecte uma pasta do seu computador ao Claude ou ChatGPT
+
+WINDOWS: de dois cliques em INICIAR.bat. Se faltar o Python, ele instala sozinho.
+MAC: clique com o botao direito em "Abrir Drippy (Mac).command" e escolha Abrir.
+LINUX: python3 drippy.py   (sem tela: python3 drippy.py --headless --pasta ~/pasta)
+
+1. Clique em "Parear com minha conta". O navegador abre: entre e aprove o codigo.
+2. Escolha a pasta que a IA pode acessar e clique em Conectar.
+3. Opcional: ligue "Permitir edicao" e "Permitir comandos".
+4. No painel (https://mcp.kuky.solutions/painel) veja como conectar o Claude ou o ChatGPT.
+
+A IA so ve a pasta escolhida. Itens apagados vao para .drippy-lixeira.
+Nao execute como administrador.

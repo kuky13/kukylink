@@ -1,0 +1,79 @@
+// Device presence and job routing. Devices long-poll /node/poll; tools enqueue jobs here.
+import {db, now, randomUUID, audit} from './db.mjs';
+
+const ONLINE_MS = 40_000;
+const state = new Map();   // deviceId -> {seen, caps, workspace, waiter:{res,timer}|null, queue:[jobId]}
+const jobs = new Map();    // jobId -> job
+
+const st = id => { let s = state.get(id); if (!s) state.set(id, s = {seen: 0, caps: {}, workspace: null, waiter: null, queue: []}); return s; };
+
+export function presence(id) {
+  const s = state.get(id);
+  return {online: !!s && (s.waiter !== null || now() - s.seen < ONLINE_MS), caps: s?.caps || {}, workspace: s?.workspace || null};
+}
+
+function deliver(deviceId) {
+  const s = st(deviceId);
+  if (!s.waiter) return;
+  while (s.queue.length) {
+    const j = jobs.get(s.queue.shift());
+    if (!j || j.delivered) continue;
+    j.delivered = true;
+    const {res, timer} = s.waiter; clearTimeout(timer); s.waiter = null;
+    res.json({job: {id: j.id, action: j.action, args: j.args, deadline: j.deadline}});
+    return;
+  }
+}
+
+// Called by /node/poll. body: {wait?:seconds, caps?, workspace?, version?}
+export function poll(device, body, res) {
+  const s = st(device.id);
+  s.seen = now();
+  if (body && typeof body === 'object') {
+    if (body.caps && typeof body.caps === 'object') s.caps = {write: !!body.caps.write, commands: !!body.caps.commands};
+    if (typeof body.workspace === 'string') s.workspace = body.workspace.slice(0, 120);
+    const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
+    db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent) WHERE id=?').run(now(), agent, device.id);
+  }
+  if (s.waiter) { clearTimeout(s.waiter.timer); s.waiter.res.json({job: null}); s.waiter = null; }
+  const wait = Math.min(Math.max(Number(body?.wait) || 0, 0), 25);
+  const timer = setTimeout(() => { if (s.waiter?.res === res) { s.waiter = null; s.seen = now(); res.json({job: null}); } }, wait * 1000);
+  s.waiter = {res, timer};
+  res.on('close', () => { if (s.waiter?.res === res) { clearTimeout(timer); s.waiter = null; s.seen = now(); } });
+  deliver(device.id);
+}
+
+export function result(device, body) {
+  const j = jobs.get(body?.id);
+  if (!j || j.device !== device.id || !j.delivered) return false;
+  j.finish(body);
+  return true;
+}
+
+// Sends one action to a device and resolves with the agent's reply {ok, output, kind?, mime?}.
+export function dispatch(user, deviceId, action, args, {timeout = 30_000, need} = {}) {
+  const d = db.prepare('SELECT id, name, legacy FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
+  if (!d) return Promise.resolve({ok: false, output: 'Dispositivo não encontrado nesta conta.'});
+  const p = presence(d.id);
+  if (!p.online) return Promise.resolve({ok: false, output: `O computador "${d.name}" está offline. Abra o app Drippy nele e clique em Conectar.`});
+  if (need && !p.caps[need]) {
+    const what = need === 'write' ? 'editar arquivos' : 'executar comandos';
+    return Promise.resolve({ok: false, output: `O computador "${d.name}" não permite ${what}. Ative a opção no app Drippy desse computador.`});
+  }
+  const s = st(d.id);
+  if (s.queue.length >= 10) return Promise.resolve({ok: false, output: 'Computador ocupado; tente de novo em instantes.'});
+  const id = randomUUID();
+  return new Promise(resolve => {
+    const finish = r => {
+      clearTimeout(timer); jobs.delete(id);
+      const ok = r.ok === true;
+      const output = typeof r.output === 'string' ? r.output : '';
+      audit(user.id, d.id, action, args?.path || args?.command || args?.query || args?.pattern || '', ok ? 'ok' : 'erro');
+      resolve({ok, output, kind: r.kind, mime: r.mime});
+    };
+    const timer = setTimeout(() => finish({ok: false, output: 'O computador não respondeu a tempo.'}), timeout);
+    jobs.set(id, {id, device: d.id, action, args, deadline: now() + timeout, delivered: false, finish});
+    s.queue.push(id);
+    deliver(d.id);
+  });
+}

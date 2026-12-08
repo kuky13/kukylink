@@ -1,0 +1,75 @@
+import {DatabaseSync} from 'node:sqlite';
+import {createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual} from 'node:crypto';
+
+export const db = new DatabaseSync(process.env.DRIPPY_DB || '/var/lib/drippy-mcp/v2.sqlite');
+db.exec(`
+PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
+CREATE TABLE IF NOT EXISTS users(
+  id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL COLLATE NOCASE, name TEXT NOT NULL,
+  pass TEXT NOT NULL, is_admin INTEGER NOT NULL DEFAULT 0, disabled INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS invites(
+  code TEXT PRIMARY KEY, created_by TEXT REFERENCES users(id) ON DELETE SET NULL, note TEXT,
+  uses_left INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, expires_at INTEGER);
+CREATE TABLE IF NOT EXISTS sessions(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  csrf TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS api_tokens(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, token TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER);
+CREATE TABLE IF NOT EXISTS oauth_clients(
+  id TEXT PRIMARY KEY, secret TEXT, name TEXT NOT NULL, redirect_uris TEXT NOT NULL,
+  created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS oauth_codes(
+  code TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, redirect_uri TEXT NOT NULL,
+  challenge TEXT NOT NULL, scope TEXT, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS oauth_tokens(
+  token TEXT PRIMARY KEY, kind TEXT NOT NULL, client_id TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, scope TEXT,
+  created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS oauth_tokens_user ON oauth_tokens(user_id, client_id);
+CREATE TABLE IF NOT EXISTS devices(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, os TEXT, token TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL,
+  last_seen INTEGER, agent TEXT, legacy INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS pairings(
+  device_code TEXT PRIMARY KEY, user_code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, os TEXT,
+  created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, user_id TEXT, device_id TEXT, token TEXT);
+CREATE TABLE IF NOT EXISTS audit(
+  ts INTEGER NOT NULL, user_id TEXT, device_id TEXT, action TEXT NOT NULL, detail TEXT, outcome TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS audit_user ON audit(user_id, ts);
+`);
+
+export const now = () => Date.now();
+export const hash = t => createHash('sha256').update(t).digest('hex');
+export const secret = (n = 32) => randomBytes(n).toString('base64url');
+export {randomUUID};
+
+export function hashPassword(pw) {
+  const salt = randomBytes(16);
+  return 'scrypt$' + salt.toString('base64') + '$' + scryptSync(pw, salt, 64, {N: 16384}).toString('base64');
+}
+export function checkPassword(pw, stored) {
+  const [alg, s, h] = String(stored).split('$');
+  if (alg !== 'scrypt') return false;
+  const want = Buffer.from(h, 'base64');
+  const got = scryptSync(pw, Buffer.from(s, 'base64'), want.length, {N: 16384});
+  return timingSafeEqual(want, got);
+}
+
+export function audit(user_id, device_id, action, detail, outcome) {
+  db.prepare('INSERT INTO audit VALUES(?,?,?,?,?,?)')
+    .run(now(), user_id ?? null, device_id ?? null, action, detail ? String(detail).slice(0, 300) : null, outcome);
+}
+
+// Housekeeping: expired rows and audit older than 90 days.
+export function cleanup() {
+  const t = now();
+  db.prepare('DELETE FROM sessions WHERE expires_at<?').run(t);
+  db.prepare('DELETE FROM oauth_codes WHERE expires_at<?').run(t);
+  db.prepare('DELETE FROM oauth_tokens WHERE expires_at<?').run(t);
+  db.prepare('DELETE FROM pairings WHERE expires_at<?').run(t);
+  db.prepare('DELETE FROM invites WHERE expires_at IS NOT NULL AND expires_at<?').run(t);
+  db.prepare('DELETE FROM audit WHERE ts<?').run(t - 90 * 864e5);
+}

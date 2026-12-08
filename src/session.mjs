@@ -1,0 +1,61 @@
+import {db, hash, secret, now} from './db.mjs';
+
+export const BASE = (process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
+const SECURE = BASE.startsWith('https://');
+const COOKIE = SECURE ? '__Host-drippy' : 'drippy';
+const SESSION_DAYS = 30;
+
+export function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+export function startSession(res, userId) {
+  const sid = secret(), csrf = secret(18);
+  db.prepare('INSERT INTO sessions VALUES(?,?,?,?,?)').run(hash(sid), userId, csrf, now(), now() + SESSION_DAYS * 864e5);
+  res.append('Set-Cookie', `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${SECURE ? '; Secure' : ''}`);
+}
+
+export function endSession(req, res) {
+  const sid = cookies(req)[COOKIE];
+  if (sid) db.prepare('DELETE FROM sessions WHERE id=?').run(hash(sid));
+  res.append('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE ? '; Secure' : ''}`);
+}
+
+// Attaches req.user and req.csrf when a valid session cookie is present.
+export function loadSession(req, _res, next) {
+  const sid = cookies(req)[COOKIE];
+  if (sid) {
+    const row = db.prepare(`SELECT s.csrf, u.id, u.email, u.name, u.is_admin FROM sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.id=? AND s.expires_at>? AND u.disabled=0`).get(hash(sid), now());
+    if (row) { req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf}; req.csrf = row.csrf; }
+  }
+  next();
+}
+
+export function requireUser(req, res, next) {
+  if (req.user) return next();
+  res.redirect(303, '/entrar?voltar=' + encodeURIComponent(req.originalUrl));
+}
+export function requireAdmin(req, res, next) {
+  if (req.user?.admin) return next();
+  res.status(404).send('Não encontrado');
+}
+// Every state-changing form carries the session CSRF token.
+export function checkCsrf(req, res, next) {
+  if (req.user && req.body?._csrf === req.csrf) return next();
+  res.status(403).send('Sessão expirada. Volte e tente de novo.');
+}
+
+const buckets = new Map();
+// Fixed-window limiter: max hits per key per window.
+export function limited(key, max, windowMs) {
+  const t = now(), b = buckets.get(key);
+  if (!b || t - b.start > windowMs) { buckets.set(key, {start: t, n: 1}); return false; }
+  return ++b.n > max;
+}
+setInterval(() => { const t = now(); for (const [k, b] of buckets) if (t - b.start > 3600e3) buckets.delete(k); }, 600e3).unref();
