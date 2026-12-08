@@ -106,18 +106,24 @@ export function useRecoveryCode(uid, code) {
 }
 export const recoveryLeft = uid => db.prepare('SELECT count(*) n FROM recovery_codes WHERE user_id=? AND used_at IS NULL').get(uid).n;
 
-// ---------- one-time codes sent by e-mail/SMS ----------
+// ---------- one-time codes sent by e-mail, SMS or WhatsApp ----------
 // purpose: verify_email | verify_recovery | verify_phone | login_recovery | reset_password
-export async function sendOtp({userId, purpose, channel, target, ttlMin = 10}) {
+// channel is the address being proven: email | recovery | phone. via (phone only): whatsapp | sms.
+export async function sendOtp({userId, purpose, channel, target, via, ttlMin = 10}) {
   const code = String(randomInt(0, 1e6)).padStart(6, '0'), id = randomUUID();
   db.prepare('UPDATE otp SET used=1 WHERE user_id IS ? AND purpose=? AND channel=? AND used=0').run(userId, purpose, channel);
   db.prepare('INSERT INTO otp(id,user_id,purpose,channel,target,code,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)')
     .run(id, userId, purpose, channel, target, hash(id + code), now(), now() + ttlMin * 60e3);
   const what = {verify_email: 'confirmar seu e-mail', verify_recovery: 'confirmar seu e-mail de recuperação', verify_phone: 'confirmar seu telefone',
     login_recovery: 'recuperar o acesso à sua conta', reset_password: 'redefinir sua senha'}[purpose] || 'continuar';
-  const text = `Seu código Kukylink para ${what}: ${code}\nVale por ${ttlMin} minutos. Se não foi você, ignore e troque sua senha.`;
-  if (channel === 'sms') await sendSms(target, `Kukylink: seu codigo e ${code}. Vale ${ttlMin} min. Nao compartilhe.`);
-  else await sendMail(target, `Código Kukylink: ${code}`, text);
+  if (channel === 'phone') {
+    via = via || (waReady() ? 'whatsapp' : 'sms');
+    if (via === 'whatsapp') await sendWhatsApp(target, `🔐 *Kukylink*\n\nSeu código para ${what}: *${code}*\n\nVale por ${ttlMin} minutos. Não compartilhe com ninguém — a equipe Kukylink nunca pede este código.`);
+    else await sendSms(target, `Kukylink: seu codigo e ${code}. Vale ${ttlMin} min. Nao compartilhe.`);
+  } else {
+    await sendMail(target, `${code} é seu código Kukylink`, `Use o código abaixo para ${what}. Ele vale por ${ttlMin} minutos.\n\nSe não foi você que pediu, ignore este e-mail e troque sua senha.`,
+      {title: `Seu código para ${what}`, code});
+  }
   return id;
 }
 export function checkOtp({userId, purpose, channel, code}) {
@@ -130,22 +136,31 @@ export function checkOtp({userId, purpose, channel, code}) {
   return good ? {ok: true, target: row.target} : {ok: false, error: 'Código incorreto.'};
 }
 
-// ---------- outgoing e-mail and SMS ----------
+// ---------- outgoing e-mail, SMS and WhatsApp ----------
 const sealedSetting = k => { const v = getSetting(k); try { return v ? unseal(v) : ''; } catch { return ''; } };
+const PLAIN = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_from', 'sms_provider', 'twilio_sid', 'twilio_from', 'smsgate_url', 'smsgate_user'];
+const SEALED = ['smtp_pass', 'twilio_token', 'smsgate_pass'];
 export function channelsConfig() {
-  return {smtp_host: getSetting('smtp_host') || '', smtp_port: getSetting('smtp_port') || '587', smtp_user: getSetting('smtp_user') || '',
-    smtp_from: getSetting('smtp_from') || '', smtp_pass_set: !!getSetting('smtp_pass'),
-    sms_provider: getSetting('sms_provider') || '', twilio_sid: getSetting('twilio_sid') || '', twilio_from: getSetting('twilio_from') || '',
-    twilio_token_set: !!getSetting('twilio_token')};
+  const c = {};
+  for (const k of PLAIN) c[k] = getSetting(k) || '';
+  for (const k of SEALED) c[k + '_set'] = !!getSetting(k);
+  c.smtp_port ||= '587';
+  c.smsgate_url ||= SMSGATE_CLOUD;
+  return c;
 }
 export function saveChannels(b) {
-  for (const k of ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_from', 'sms_provider', 'twilio_sid', 'twilio_from']) if (k in b) setSetting(k, String(b[k] || '').trim().slice(0, 200));
-  if (b.smtp_pass) setSetting('smtp_pass', seal(String(b.smtp_pass)));
-  if (b.twilio_token) setSetting('twilio_token', seal(String(b.twilio_token)));
+  for (const k of PLAIN) if (k in b) setSetting(k, String(b[k] || '').trim().slice(0, 200));
+  for (const k of SEALED) if (b[k]) setSetting(k, seal(String(b[k]).trim()));
   transport = null;
 }
 export const emailReady = () => !!(getSetting('smtp_host') && getSetting('smtp_user') && getSetting('smtp_pass'));
-export const smsReady = () => getSetting('sms_provider') === 'twilio' && !!(getSetting('twilio_sid') && getSetting('twilio_token') && getSetting('twilio_from'));
+const SMSGATE_CLOUD = 'https://api.sms-gate.app/3rdparty/v1';
+export const smsReady = () => {
+  const p = getSetting('sms_provider');
+  if (p === 'twilio') return !!(getSetting('twilio_sid') && getSetting('twilio_token') && getSetting('twilio_from'));
+  if (p === 'smsgate') return !!(getSetting('smsgate_user') && getSetting('smsgate_pass'));
+  return false;
+};
 
 let transport = null;
 function mailer() {
@@ -158,34 +173,105 @@ function mailer() {
 }
 const logOut = (channel, target, subject, status, error = null) =>
   db.prepare('INSERT INTO outbox(ts,channel,target,subject,status,error) VALUES(?,?,?,?,?,?)').run(now(), channel, target, subject, status, error ? String(error).slice(0, 300) : null);
+// The outbox never stores codes: subjects that start with one are masked.
+const safeSubject = s => s.replace(/^\d{6}/, '••••••');
+
+// HTML e-mail in the site's palette. Table layout and inline styles, so it renders in Gmail, Outlook and Apple Mail.
+const he = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const C = {bg: '#121015', card: '#1b1820', inner: '#24202a', line: '#36303d', text: '#f5ead8', muted: '#a79fae', accent: '#ff6a00'};
+const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
+export function renderEmail({title, text, code, button, preheader}) {
+  const paras = text.split(/\n{2,}/).map(p => `<p style="margin:0 0 16px;font:15px/1.6 ${FONT};color:${C.text}">${he(p).replace(/\n/g, '<br>')}</p>`).join('');
+  const codeBox = code ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td align="center" style="background:${C.inner};border:1px solid ${C.line};border-radius:12px;padding:22px 12px">
+<div style="font:600 12px/1 ${FONT};letter-spacing:2px;text-transform:uppercase;color:${C.muted};margin-bottom:12px">Seu código</div>
+<div style="font:700 36px/1 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:10px;color:${C.accent}">${he(code)}</div></td></tr></table>` : '';
+  const btn = button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="border-radius:10px;background:${C.accent}">
+<a href="${he(button.url)}" style="display:inline-block;padding:14px 28px;font:600 15px/1 ${FONT};color:#140c05;text-decoration:none;border-radius:10px">${he(button.label)}</a></td></tr></table>
+<p style="margin:0 0 16px;font:12px/1.5 ${FONT};color:${C.muted}">Se o botão não funcionar, copie este endereço no navegador:<br><a href="${he(button.url)}" style="color:${C.accent};word-break:break-all">${he(button.url)}</a></p>` : '';
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${he(title)}</title></head>
+<body style="margin:0;padding:0;background:${C.bg}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${he(preheader || title)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg}"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+<tr><td style="padding:0 4px 20px"><span style="font:800 22px/1 ${FONT};color:${C.text};letter-spacing:-.5px">kuky</span><span style="font:800 22px/1 ${FONT};color:${C.accent};letter-spacing:-.5px">link</span></td></tr>
+<tr><td style="background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:32px 28px">
+<div style="height:4px;width:48px;background:${C.accent};border-radius:2px;margin-bottom:22px"></div>
+<h1 style="margin:0 0 18px;font:700 22px/1.3 ${FONT};color:${C.text}">${he(title)}</h1>
+${code ? paras.split('</p>')[0] + '</p>' + codeBox + paras.split('</p>').slice(1).join('</p>') : paras}${btn}
+</td></tr>
+<tr><td style="padding:20px 8px 0;font:12px/1.6 ${FONT};color:${C.muted}">Este é um e-mail automático de segurança do Kukylink — não responda.<br>
+Dúvidas? <a href="${BASE}/suporte" style="color:${C.accent}">Fale com o suporte</a> · <a href="${BASE}/privacidade" style="color:${C.muted}">Privacidade</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
 
 // Message bodies are never stored; the outbox only keeps who/what/when for the admin.
-export async function sendMail(to, subject, text) {
-  if (!emailReady()) { logOut('email', to, subject, 'não configurado'); throw new Error('O envio de e-mail ainda não está configurado neste servidor.'); }
+export async function sendMail(to, subject, text, {title, code, button} = {}) {
+  if (!emailReady()) { logOut('email', to, safeSubject(subject), 'não configurado'); throw new Error('O envio de e-mail ainda não está configurado neste servidor.'); }
   const from = getSetting('smtp_from') || `Kukylink <${getSetting('smtp_user')}>`;
+  const plain = (code ? `Seu código: ${code}\n\n` : '') + text + (button ? `\n\n${button.label}: ${button.url}` : '') + `\n\n— Kukylink · ${BASE}\nEste é um e-mail automático de segurança.`;
   try {
-    await mailer().sendMail({from, to, subject, text: text + '\n\n— Kukylink · ' + BASE + '\nEste é um e-mail automático.'});
-    logOut('email', to, subject, 'enviado');
-  } catch (e) { logOut('email', to, subject, 'erro', e.message); throw new Error('Não foi possível enviar o e-mail agora. Tente de novo em instantes.'); }
+    await mailer().sendMail({from, to, subject, text: plain, html: renderEmail({title: title || subject, text, code, button})});
+    logOut('email', to, safeSubject(subject), 'enviado');
+  } catch (e) { logOut('email', to, safeSubject(subject), 'erro', e.message); throw new Error('Não foi possível enviar o e-mail agora. Tente de novo em instantes.'); }
 }
+
 export async function sendSms(to, body) {
+  const provider = getSetting('sms_provider');
   if (!smsReady()) { logOut('sms', to, 'código', 'não configurado'); throw new Error('O envio de SMS ainda não está disponível.'); }
-  const sid = getSetting('twilio_sid');
   try {
-    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
-      method: 'POST', signal: AbortSignal.timeout(15000),
-      headers: {Authorization: 'Basic ' + Buffer.from(sid + ':' + sealedSetting('twilio_token')).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded'},
-      body: new URLSearchParams({To: to, From: getSetting('twilio_from'), Body: body})
-    });
-    if (!r.ok) throw new Error(`Twilio HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    let r;
+    if (provider === 'smsgate') {
+      // SMS Gateway for Android (open source): an Android phone sends the SMS with its own SIM.
+      const base = (getSetting('smsgate_url') || SMSGATE_CLOUD).replace(/\/$/, '');
+      r = await fetch(base + '/message', {method: 'POST', signal: AbortSignal.timeout(15000),
+        headers: {Authorization: 'Basic ' + Buffer.from(getSetting('smsgate_user') + ':' + sealedSetting('smsgate_pass')).toString('base64'), 'Content-Type': 'application/json'},
+        body: JSON.stringify({textMessage: {text: body}, phoneNumbers: [to], ttl: 600})});
+    } else {
+      const sid = getSetting('twilio_sid');
+      r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {method: 'POST', signal: AbortSignal.timeout(15000),
+        headers: {Authorization: 'Basic ' + Buffer.from(sid + ':' + sealedSetting('twilio_token')).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({To: to, From: getSetting('twilio_from'), Body: body})});
+    }
+    if (!r.ok) throw new Error(`${provider} HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
     logOut('sms', to, 'código', 'enviado');
   } catch (e) { logOut('sms', to, 'código', 'erro', e.message); throw new Error('Não foi possível enviar o SMS agora. Tente de novo em instantes.'); }
+}
+
+// WhatsApp goes through the local kukylink-whatsapp service (see whatsapp/wa.mjs).
+const WA_URL = (process.env.KUKYLINK_WA_URL || 'http://127.0.0.1:18790').replace(/\/$/, '');
+const WA_TOKEN_FILE = process.env.KUKYLINK_WA_TOKEN_FILE || '/var/lib/kukylink-wa/token';
+const waToken = () => { try { return fs.readFileSync(WA_TOKEN_FILE, 'utf8').trim(); } catch { return null; } };
+let waCache = {at: 0, s: {state: 'offline'}};
+export async function waCall(method, p, body) {
+  const t = waToken();
+  if (!t) throw new Error('O serviço de WhatsApp não está instalado neste servidor.');
+  const r = await fetch(WA_URL + p, {method, signal: AbortSignal.timeout(method === 'GET' ? 3000 : 20000),
+    headers: {Authorization: 'Bearer ' + t, 'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'WhatsApp HTTP ' + r.status);
+  return j;
+}
+export async function waStatus() {
+  try { waCache = {at: Date.now(), s: await waCall('GET', '/status')}; }
+  catch (e) { waCache = {at: Date.now(), s: {state: 'offline', error: e.message}}; }
+  return waCache.s;
+}
+export const waReady = () => waCache.s.state === 'open';
+export const phoneReady = () => waReady() || smsReady();
+setInterval(() => { if (waToken()) waStatus(); }, 15000).unref();
+if (waToken()) waStatus();
+export async function sendWhatsApp(to, text) {
+  if (!waReady()) { logOut('whatsapp', to, 'código', 'não conectado'); throw new Error('O envio por WhatsApp não está disponível agora.'); }
+  try { await waCall('POST', '/send', {to, text}); logOut('whatsapp', to, 'código', 'enviado'); }
+  catch (e) { logOut('whatsapp', to, 'código', 'erro', e.message); throw new Error(/não tem WhatsApp/.test(e.message) ? 'Este número não tem WhatsApp. Tente por SMS.' : 'Não foi possível enviar pelo WhatsApp agora. Tente de novo.'); }
 }
 
 // Security notice to every verified address of the account. Never throws.
 export async function notify(u, subject, text) {
   const to = [u.email, u.recovery_email_verified ? u.recovery_email : null].filter(Boolean);
-  for (const t of new Set(to)) { try { await sendMail(t, subject, text); } catch {} }
+  const button = {label: 'Ver a segurança da conta', url: BASE + '/painel/seguranca'};
+  for (const t of new Set(to)) { try { await sendMail(t, subject.replace(/^Kukylink: /, ''), text, {title: subject.replace(/^Kukylink: /, ''), button}); } catch {} }
 }
 
 // ---------- helpers ----------

@@ -70,3 +70,21 @@ if (liveBox) {
   };
   setInterval(tick, 3000);
 }
+
+// Admin → E-mail e SMS: keeps the WhatsApp QR code fresh while pairing.
+(() => {
+  const badge = document.querySelector('[data-wa-badge]');
+  if (!badge) return;
+  let last = null;
+  const tick = async () => {
+    try {
+      const s = await (await fetch('/admin/canais/whatsapp.json', {cache: 'no-store'})).json();
+      if (last && s.state !== last) return location.reload();
+      last = s.state;
+      const img = document.querySelector('[data-wa-qr]');
+      if (img && s.qr && img.src !== s.qr) img.src = s.qr;
+      if (['qr', 'pairing', 'connecting'].includes(s.state)) setTimeout(tick, 3000);
+    } catch { setTimeout(tick, 6000); }
+  };
+  tick();
+})();
