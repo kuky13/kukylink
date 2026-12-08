@@ -4,6 +4,7 @@ import {db, now, randomUUID, audit} from './db.mjs';
 const ONLINE_MS = 40_000;
 const state = new Map();   // deviceId -> {seen, caps, workspace, waiter:{res,timer}|null, queue:[jobId]}
 const jobs = new Map();    // jobId -> job
+const approvals = new Map(); // jobId -> {id, userId, device, command, cwd, created} awaiting owner's OK in the dashboard
 
 const st = id => { let s = state.get(id); if (!s) state.set(id, s = {seen: 0, caps: {}, workspace: null, waiter: null, queue: []}); return s; };
 
@@ -30,7 +31,7 @@ export function poll(device, body, res) {
   const s = st(device.id);
   s.seen = now();
   if (body && typeof body === 'object') {
-    if (body.caps && typeof body.caps === 'object') s.caps = {write: !!body.caps.write, commands: !!body.caps.commands};
+    if (body.caps && typeof body.caps === 'object') s.caps = {write: !!body.caps.write, commands: !!body.caps.commands, approval: body.caps.approval === 'web' ? 'web' : 'local'};
     if (typeof body.workspace === 'string') s.workspace = body.workspace.slice(0, 120);
     const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
     db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent) WHERE id=?').run(now(), agent, device.id);
@@ -65,15 +66,37 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need} 
   const id = randomUUID();
   return new Promise(resolve => {
     const finish = r => {
-      clearTimeout(timer); jobs.delete(id);
+      clearTimeout(timer); jobs.delete(id); approvals.delete(id);
       const ok = r.ok === true;
       const output = typeof r.output === 'string' ? r.output : '';
       audit(user.id, d.id, action, args?.path || args?.command || args?.query || args?.pattern || '', ok ? 'ok' : 'erro');
       resolve({ok, output, kind: r.kind, mime: r.mime});
     };
-    const timer = setTimeout(() => finish({ok: false, output: 'O computador não respondeu a tempo.'}), timeout);
+    const timer = setTimeout(() => finish({ok: false, output: approvals.has(id)
+      ? 'Ninguém aprovou o comando a tempo no painel (mcp.kuky.solutions/painel).'
+      : 'O computador não respondeu a tempo.'}), timeout);
     jobs.set(id, {id, device: d.id, action, args, deadline: now() + timeout, delivered: false, finish});
+    // Agents without a screen (npx) ask the owner in the web dashboard before a command runs.
+    if (need === 'commands' && p.caps.approval === 'web') {
+      approvals.set(id, {id, userId: user.id, device: d.name, command: String(args.command || ''), cwd: String(args.cwd || '.'), created: now()});
+      return;
+    }
     s.queue.push(id);
     deliver(d.id);
   });
+}
+
+export const pendingApprovals = userId => [...approvals.values()].filter(a => a.userId === userId)
+  .map(({id, device, command, cwd, created}) => ({id, device, command, cwd, created}));
+
+// Owner's decision on a pending command. Returns false when it no longer exists.
+export function decide(userId, id, allow) {
+  const a = approvals.get(id), j = jobs.get(id);
+  if (!a || a.userId !== userId || !j) return false;
+  approvals.delete(id);
+  if (!allow) { j.finish({ok: false, output: 'O dono do computador recusou o comando.'}); return true; }
+  audit(userId, j.device, 'comando_aprovado', a.command, 'ok');
+  st(j.device).queue.push(id);
+  deliver(j.device);
+  return true;
 }

@@ -24,7 +24,7 @@ export function layout({title, user, body, wide = false}) {
 <nav>${user ? `<a href="/painel">Painel</a><a href="/baixar">Baixar app</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}
 <form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : `<a href="/baixar">Baixar app</a><a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>`}</nav></div></header>
-<main class="shell${wide ? ' wide' : ''}">${body}</main>
+<main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
 <footer class="shell foot${wide ? ' wide' : ''}">Drippy por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/status">Status</a> · <a href="/seguranca">Segurança e privacidade</a></footer></body></html>`;
 }
 
@@ -43,7 +43,7 @@ export function landing(user) {
     <div class="node"><b>▣</b><div><strong>Seu computador</strong><small>só a pasta que você escolheu</small></div></div></div></div>
 </section>
 <section class="steps">
-  <div class="step"><span class="num">01</span><h3>Crie a conta e instale o app</h3><p>Windows, Mac ou Linux. Abra o app, ele mostra um código e você aprova no painel.</p></div>
+  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal: <code>npx -y https://mcp.kuky.solutions/drippy.tgz</code>. Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
   <div class="step"><span class="num">02</span><h3>Escolha a pasta</h3><p>Só ela fica acessível. Edição e comandos começam desligados, e você liga se quiser.</p></div>
   <div class="step"><span class="num">03</span><h3>Conecte sua IA</h3><p>Cole <code>${esc(MCP_URL)}</code> como conector no Claude ou no ChatGPT e faça login.</p></div>
 </section>
@@ -107,7 +107,7 @@ ${flash ? `<p class="flash">${esc(flash)}</p>` : ''}
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
 <div class="cols">
 <section class="card"><div class="cardhead"><h2>Computadores</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
-${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b></p><ol><li><a href="/baixar">Baixe o app Drippy</a> no computador.</li><li>Abra e clique em <b>Parear</b>. Aparece um código.</li><li>Aprove o código em <a href="/parear">Adicionar computador</a>.</li></ol></div>`}</section>
+${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b></p><p>No computador que você quer conectar, abra o terminal e rode:</p>${copy('npx -y ' + BASE + '/drippy.tgz')}<p class="muted">O navegador abre com um código: é só aprovar. Sem Node.js? <a href="/baixar">Veja outras opções</a>.</p></div>`}</section>
 <section class="card"><h2>Conectar sua IA</h2>${connectBlock()}</section>
 </div>
 <div class="cols">
@@ -140,14 +140,28 @@ function dlItem(file, label, hint) {
   return `<a class="dl" href="/downloads/${file}"><b>${label}</b><span class="muted">${hint} · ${mb} MB</span></a>`;
 }
 export function downloadPage(user) {
+  const cmd = 'npx -y ' + BASE + '/drippy.tgz';
   const exe = dlItem('Drippy-Windows.exe', 'Windows (.exe)', 'Windows 10 e 11, não precisa instalar nada');
   const mac = dlItem('Drippy-macOS.zip', 'macOS (app)', 'Apple Silicon e Intel');
-  return layout({title: 'Baixar app', user, body: `<section class="card narrow wide-ish"><h1>Baixar o app Drippy</h1>
-<p>O app fica aberto no computador e conecta a pasta escolhida à sua conta. Ele não precisa de administrador, e você pode fechar quando quiser.</p>
-<div class="dls">${exe}${mac}${dlItem('drippy-app.zip', exe ? 'Versão Python (Windows, Mac, Linux)' : 'Windows, Mac e Linux (.zip)', 'precisa de Python 3; no Windows o INICIAR.bat instala sozinho')}</div>
-<h2 class="mt">Como usar</h2><ol><li>Abra o app (no Windows, se usar o .zip, dê dois cliques em <b>INICIAR.bat</b>).</li><li>Clique em <b>Parear</b>. O navegador abre com o código: entre na sua conta e aprove.</li><li>Escolha a pasta que a IA pode acessar e clique em <b>Conectar</b>.</li><li>Opcional: ligue <b>Permitir edição</b> e <b>Permitir comandos (com aprovação)</b>.</li></ol>
-<details><summary>Linux / servidor sem tela</summary><pre>python3 drippy.py --headless --pasta ~/Documentos/ia</pre><p class="muted">Na primeira vez ele mostra o código de pareamento no terminal. Opções: <code>--permitir-edicao</code>, <code>--servidor URL</code>.</p></details>
-${exe ? '<p class="muted">Windows pode avisar "O Windows protegeu o computador" porque o app ainda não tem assinatura paga. Clique em <b>Mais informações → Executar assim mesmo</b>.</p>' : ''}</section>`});
+  return layout({title: 'Baixar app', user, body: `<section class="card narrow wide-ish"><h1>Conectar um computador</h1>
+<p>Abra o terminal no computador (no Windows: <b>PowerShell</b>; no Mac: <b>Terminal</b>) e rode:</p>
+<div class="bigcmd">${copy(cmd)}</div>
+<ol><li>Ele mostra um código e abre o navegador. Entre na sua conta e clique em <b>Aprovar</b>.</li>
+<li>Pronto: o Drippy fica rodando em segundo plano e liga sozinho quando o computador inicia.</li>
+<li>A IA usa a pasta <code>Drippy</code> dentro da sua pasta pessoal. Coloque lá os arquivos que ela pode acessar.</li></ol>
+<p class="muted">Precisa do <a href="https://nodejs.org" rel="noopener">Node.js</a> 18 ou mais novo (o mesmo exigido pelo Claude Code). Comandos que a IA quiser rodar aparecem no painel para você aprovar.</p>
+<details><summary><b>Comandos úteis</b></summary><table>
+<tr><td><code>${esc(cmd)} status</code></td><td>está conectado?</td></tr>
+<tr><td><code>${esc(cmd)} pasta C:\\Projetos</code></td><td>trocar a pasta da IA</td></tr>
+<tr><td><code>${esc(cmd)} edicao off</code></td><td>só leitura</td></tr>
+<tr><td><code>${esc(cmd)} comandos off</code></td><td>sem comandos</td></tr>
+<tr><td><code>${esc(cmd)} logs</code></td><td>ver registros</td></tr>
+<tr><td><code>${esc(cmd)} stop</code> / <code>start</code></td><td>parar / iniciar</td></tr>
+<tr><td><code>${esc(cmd)} desinstalar</code></td><td>remover deste computador</td></tr></table>
+<p class="muted">Na instalação também dá para usar <code>--pasta CAMINHO</code>, <code>--somente-leitura</code> e <code>--sem-comandos</code>.</p></details>
+<h2 class="mt">Sem Node.js? App com janela</h2>
+<div class="dls">${exe}${mac}${dlItem('drippy-app.zip', 'Windows, Mac e Linux (.zip)', 'app com janela; no Windows o INICIAR.bat instala o Python sozinho')}</div>
+<p class="muted">Abra o app, clique em <b>Parear</b>, aprove no navegador, escolha a pasta e clique em <b>Conectar</b>.</p></section>`});
 }
 
 export function adminPage({user, csrf, users, invites, stats, newInvite, mode}) {

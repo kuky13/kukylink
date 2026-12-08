@@ -1,0 +1,545 @@
+#!/usr/bin/env node
+// Drippy agent: connects one folder of this computer to your Drippy account so Claude/ChatGPT can use it.
+//   npx -y https://mcp.kuky.solutions/drippy.tgz            install, pair, and run in the background
+//   npx -y https://mcp.kuky.solutions/drippy.tgz status     (also: stop, start, logs, pasta, edicao, comandos, desinstalar)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawn, execFile, exec} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const VERSION = '2.1.0';
+const HOME = os.homedir();
+const DIR = process.env.DRIPPY_HOME || path.join(HOME, '.drippy');
+const APP = path.join(DIR, 'app');
+const CONF = path.join(DIR, 'config.json');
+const STATE = path.join(DIR, 'state.json');
+const LOG = path.join(DIR, 'drippy.log');
+const PID = path.join(DIR, 'drippy.pid');
+const SELF = fileURLToPath(import.meta.url);
+const INSTALLED = path.join(APP, 'drippy.mjs');
+const TRASH = '.drippy-lixeira';
+const SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', 'venv', TRASH, '.next', 'dist', 'build']);
+const IMAGES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'};
+const TEXT_LIMIT = 256 * 1024, IMAGE_LIMIT = 4 * 1024 * 1024;
+const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
+const NO_SERVICE = !!process.env.DRIPPY_NO_SERVICE; // tests: skip autostart registration
+const NPX = 'npx -y https://mcp.kuky.solutions/drippy.tgz';
+
+// ---------------- config / state ----------------
+const readJson = (f, d = {}) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+function writeJson(f, v) {
+  fs.mkdirSync(DIR, {recursive: true});
+  const tmp = f + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(v, null, 2), {mode: 0o600});
+  fs.renameSync(tmp, f);
+}
+const conf = () => ({server: 'https://mcp.kuky.solutions', allow_write: true, allow_commands: true, ...readJson(CONF)});
+const saveConf = c => writeJson(CONF, c);
+
+function log(msg) {
+  try {
+    fs.mkdirSync(DIR, {recursive: true});
+    if (fs.existsSync(LOG) && fs.statSync(LOG).size > 2e6) fs.renameSync(LOG, LOG + '.1');
+    fs.appendFileSync(LOG, `${new Date().toISOString()} ${msg}\n`);
+  } catch {}
+}
+const human = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+const stamp = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+
+// ---------------- HTTP ----------------
+async function post(server, p, body, token, timeoutMs = 15000) {
+  const r = await fetch(server + p, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+    headers: {'Content-Type': 'application/json', 'User-Agent': `drippy-node/${VERSION}`, ...(token ? {Authorization: 'Bearer ' + token} : {})},
+    body: JSON.stringify(body)
+  });
+  const text = await r.text();
+  if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; e.body = text; throw e; }
+  return text ? JSON.parse(text) : {};
+}
+
+// ---------------- workspace ----------------
+class Workspace {
+  constructor(root, {write, commands} = {}) {
+    this.root = fs.realpathSync(root);
+    if (!fs.statSync(this.root).isDirectory()) throw new Error('a pasta não existe');
+    if (this.root === path.parse(this.root).root || this.root === fs.realpathSync(HOME)) throw new Error('escolha uma pasta específica, não a pasta pessoal inteira nem a raiz do disco');
+    this.write = !!write; this.commands = !!commands;
+  }
+  inside(real) { return real === this.root || real.startsWith(this.root + path.sep); }
+  // Resolves a relative path, following symlinks, and guarantees it stays in the workspace.
+  resolve(p, mustExist = true) {
+    if (typeof p !== 'string' || p.includes('\0')) throw new Error('caminho inválido');
+    const norm = p.replaceAll('\\', '/');
+    if (path.isAbsolute(norm) || path.win32.isAbsolute(p) || /^[a-zA-Z]:/.test(p)) throw new Error('use um caminho relativo à pasta compartilhada');
+    const target = path.resolve(this.root, norm);
+    let existing = target; const rest = [];
+    while (!fs.existsSync(existing)) { rest.unshift(path.basename(existing)); existing = path.dirname(existing); }
+    const real = path.join(fs.realpathSync(existing), ...rest);
+    if (!this.inside(real)) throw new Error('caminho fora da pasta compartilhada');
+    if (mustExist && rest.length) throw new Error(`não existe: ${p}`);
+    return real;
+  }
+  rel(real) { return path.relative(this.root, real).split(path.sep).join('/') || '.'; }
+  needWrite() { if (!this.write) throw new Error('edição desativada neste computador'); }
+
+  async run(action, a) {
+    const fn = this['do_' + action];
+    if (typeof fn !== 'function') throw new Error(`ação desconhecida: ${action}`);
+    return fn.call(this, a || {});
+  }
+  do_system_info() { return JSON.stringify({os: os.type(), release: os.release(), machine: os.arch()}); }
+  do_list_directory({path: p = '.'}) {
+    const dir = this.resolve(p);
+    if (!fs.statSync(dir).isDirectory()) throw new Error('não é uma pasta');
+    const items = fs.readdirSync(dir, {withFileTypes: true}).map(it => {
+      let s = null; try { s = fs.statSync(path.join(dir, it.name)); } catch {}
+      return {name: it.name, s, d: !!s?.isDirectory()};
+    }).sort((a, b) => (b.d - a.d) || a.name.localeCompare(b.name, 'pt-BR', {sensitivity: 'base'}));
+    if (!items.length) return `${this.rel(dir)}/ está vazia`;
+    const rows = items.slice(0, 1000).map(({name, s, d}) => s
+      ? `${d ? '[D]' : '   '} ${name}${d ? '/' : ''}\t${d ? '' : human(s.size)}\t${stamp(s.mtime)}`
+      : `    ${name}\t(sem acesso)`);
+    return `${this.rel(dir)}/ (${items.length} itens)\n${rows.join('\n')}${items.length > 1000 ? `\n… e mais ${items.length - 1000} itens` : ''}`;
+  }
+  do_file_info({path: p}) {
+    const real = this.resolve(p), s = fs.statSync(real);
+    return JSON.stringify({caminho: this.rel(real), tipo: s.isDirectory() ? 'pasta' : 'arquivo', tamanho_bytes: s.size,
+      modificado: s.mtime.toISOString(), criado: s.birthtime.toISOString()});
+  }
+  do_read_file({path: p, offset, limit}) {
+    const real = this.resolve(p), s = fs.statSync(real);
+    if (!s.isFile()) throw new Error('não é um arquivo');
+    const ext = path.extname(real).toLowerCase();
+    if (IMAGES[ext]) {
+      if (s.size > IMAGE_LIMIT) throw new Error('imagem maior que 4 MB');
+      return {kind: 'image', mime: IMAGES[ext], output: fs.readFileSync(real).toString('base64')};
+    }
+    const fd = fs.openSync(real, 'r'), head = Buffer.alloc(8192), n = fs.readSync(fd, head, 0, 8192, 0); fs.closeSync(fd);
+    if (head.subarray(0, n).includes(0)) throw new Error(`arquivo binário (${ext || 'sem extensão'}, ${human(s.size)}); só texto e imagens podem ser lidos`);
+    if (offset == null && limit == null && s.size > TEXT_LIMIT) {
+      const fd2 = fs.openSync(real, 'r'), buf = Buffer.alloc(TEXT_LIMIT); fs.readSync(fd2, buf, 0, TEXT_LIMIT, 0); fs.closeSync(fd2);
+      const t = buf.toString('utf8');
+      return `${t}\n\n[arquivo grande (${human(s.size)}): mostrados os primeiros 256 KB (~${t.split('\n').length} linhas). Use offset/limit para ler o resto.]`;
+    }
+    const lines = fs.readFileSync(real, 'utf8').split(/(?<=\n)/);
+    const start = Number(offset || 0), end = limit ? start + Number(limit) : lines.length;
+    let out = lines.slice(start, end).join('');
+    if (Buffer.byteLength(out) > TEXT_LIMIT) out = Buffer.from(out).subarray(0, TEXT_LIMIT).toString('utf8') + '\n[cortado em 256 KB; reduza limit]';
+    if (offset != null || limit != null) out = `[linhas ${start + 1}-${Math.min(end, lines.length)} de ${lines.length}]\n${out}`;
+    return out;
+  }
+  *walk(base) {
+    const stack = [base];
+    while (stack.length) {
+      const d = stack.pop();
+      let entries; try { entries = fs.readdirSync(d, {withFileTypes: true}); } catch { continue; }
+      for (const e of entries) {
+        const full = path.join(d, e.name);
+        if (e.isDirectory()) { if (!SKIP.has(e.name)) stack.push(full); }
+        else if (e.isFile()) yield full;
+      }
+    }
+  }
+  do_search_files({pattern, path: p = '.'}) {
+    const base = this.resolve(p), rx = globRx(pattern), found = [];
+    for (const f of this.walk(base)) {
+      const r = path.relative(base, f).split(path.sep).join('/');
+      if (rx.test(r) || rx.test(path.basename(f))) { found.push(this.rel(f)); if (found.length >= 500) break; }
+    }
+    return found.length ? found.join('\n') + (found.length >= 500 ? '\n[limite de 500 resultados]' : '') : 'Nada encontrado.';
+  }
+  do_grep({query, path: p = '.', regex = false, case_sensitive = false}) {
+    const base = this.resolve(p);
+    const rx = new RegExp(regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), case_sensitive ? '' : 'i');
+    const hits = [], files = fs.statSync(base).isFile() ? [base] : this.walk(base);
+    for (const f of files) {
+      try {
+        if (fs.statSync(f).size > 5e6) continue;
+        const buf = fs.readFileSync(f);
+        if (buf.subarray(0, 4096).includes(0)) continue;
+        const lines = buf.toString('utf8').split('\n');
+        for (let i = 0; i < lines.length; i++) if (rx.test(lines[i])) {
+          hits.push(`${this.rel(f)}:${i + 1}: ${lines[i].trim().slice(0, 240)}`);
+          if (hits.length >= 300) return hits.join('\n') + '\n[limite de 300 resultados]';
+        }
+      } catch {}
+    }
+    return hits.length ? hits.join('\n') : 'Nenhuma ocorrência.';
+  }
+  atomicWrite(real, text) { const tmp = real + '.drippy-tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, real); }
+  do_write_file({path: p, content}) {
+    this.needWrite();
+    const real = this.resolve(p, false), existed = fs.existsSync(real);
+    if (existed && fs.statSync(real).isDirectory()) throw new Error('existe uma pasta com esse nome');
+    fs.mkdirSync(path.dirname(real), {recursive: true});
+    this.atomicWrite(real, content);
+    log(`arquivo ${existed ? 'alterado' : 'criado'}: ${this.rel(real)}`);
+    return `${existed ? 'Substituído' : 'Criado'}: ${this.rel(real)} (${human(Buffer.byteLength(content))})`;
+  }
+  do_edit_file({path: p, old_text, new_text, replace_all = false}) {
+    this.needWrite();
+    const real = this.resolve(p), data = fs.readFileSync(real, 'utf8'), n = data.split(old_text).length - 1;
+    if (!n) throw new Error('old_text não encontrado no arquivo');
+    if (n > 1 && !replace_all) throw new Error(`old_text aparece ${n} vezes; inclua mais contexto ou use replace_all`);
+    this.atomicWrite(real, replace_all ? data.split(old_text).join(new_text) : data.replace(old_text, () => new_text));
+    log(`arquivo editado: ${this.rel(real)}`);
+    return `Editado: ${this.rel(real)} (${replace_all ? n : 1} substituição)`;
+  }
+  do_create_directory({path: p}) { this.needWrite(); const r = this.resolve(p, false); fs.mkdirSync(r, {recursive: true}); return `Pasta pronta: ${this.rel(r)}`; }
+  do_move_path(a) {
+    this.needWrite();
+    const src = this.resolve(a.from), dst = this.resolve(a.to, false);
+    if (src === this.root) throw new Error('não é possível mover a pasta raiz');
+    if (fs.existsSync(dst)) throw new Error('o destino já existe');
+    fs.mkdirSync(path.dirname(dst), {recursive: true});
+    fs.renameSync(src, dst);
+    log(`movido: ${this.rel(dst)}`);
+    return `Movido: ${a.from} → ${this.rel(dst)}`;
+  }
+  do_delete_path({path: p}) {
+    this.needWrite();
+    const real = this.resolve(p);
+    if (real === this.root) throw new Error('não é possível apagar a pasta raiz');
+    const bin = path.join(this.root, TRASH, new Date().toISOString().replace(/[-:]/g, '').slice(0, 15));
+    fs.mkdirSync(bin, {recursive: true});
+    const dest = path.join(bin, path.basename(real));
+    fs.renameSync(real, dest);
+    log(`lixeira: ${this.rel(dest)}`);
+    return `Enviado para a lixeira: ${this.rel(dest)} (recuperável)`;
+  }
+  // The owner already approved this command in the web dashboard before the server delivered the job.
+  do_run_command({command, cwd = '.', deadline}) {
+    if (!this.commands) throw new Error('comandos desativados neste computador');
+    const wd = this.resolve(cwd);
+    const timeout = Math.max(5000, Math.min(120000, (deadline || Date.now() + 125000) - Date.now() - 5000));
+    log(`executando: ${command}`);
+    return new Promise(resolve => {
+      exec(command, {cwd: wd, timeout, maxBuffer: 20e6, windowsHide: true, encoding: 'utf8'}, (err, stdout, stderr) => {
+        const code = err ? (err.killed ? 'tempo esgotado' : err.code ?? 1) : 0;
+        let out = `código de saída: ${code}\n`;
+        if (stdout) out += '--- saída ---\n' + stdout.slice(-40000);
+        if (stderr) out += '\n--- erros ---\n' + stderr.slice(-20000);
+        resolve(out);
+      });
+    });
+  }
+}
+
+function globRx(pattern) {
+  let s = '';
+  const p = pattern.replaceAll('\\', '/');
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (c === '*' && p[i + 1] === '*') { const slash = p[i + 2] === '/'; s += slash ? '(?:.*/)?' : '.*'; i += slash ? 2 : 1; }
+    else if (c === '*') s += '[^/]*';
+    else if (c === '?') s += '[^/]';
+    else s += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp('^' + s + '$', 'i');
+}
+
+// ---------------- self-update ----------------
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+// Downloads the server's agent into ~/.drippy/app when it is newer than this one. Returns the new version or null.
+async function fetchUpdate(server) {
+  try {
+    const r = await fetch(server + '/drippy/versao', {signal: AbortSignal.timeout(8000), redirect: 'error'});
+    const {version} = await r.json();
+    if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) || !newer(version, VERSION)) return null;
+    const code = await (await fetch(server + '/drippy/drippy.mjs', {signal: AbortSignal.timeout(20000), redirect: 'error'})).text();
+    if (!code.startsWith('#!/usr/bin/env node') || !code.includes(`const VERSION = '${version}'`)) return null;
+    fs.mkdirSync(APP, {recursive: true});
+    fs.writeFileSync(INSTALLED + '.new', code); fs.renameSync(INSTALLED + '.new', INSTALLED);
+    fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({type: 'module', private: true}));
+    return version;
+  } catch { return null; }
+}
+
+// ---------------- daemon ----------------
+const setState = s => { try { writeJson(STATE, {...s, pid: process.pid, updated: Date.now()}); } catch {} };
+const readPid = () => { try { return Number(fs.readFileSync(PID, 'utf8')) || null; } catch { return null; } };
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+
+async function daemon() {
+  fs.mkdirSync(DIR, {recursive: true});
+  const other = readPid();
+  if (other && other !== process.pid && alive(other)) { log(`já existe uma instância rodando (pid ${other}); saindo`); return; }
+  fs.writeFileSync(PID, String(process.pid));
+  process.on('exit', () => { try { if (readPid() === process.pid) fs.unlinkSync(PID); } catch {} });
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { setState({connected: false, stopped: true}); process.exit(0); });
+
+  const c = conf();
+  let ws;
+  try { ws = new Workspace(c.workspace, {write: c.allow_write, commands: c.allow_commands}); }
+  catch (e) { log('pasta inválida: ' + e.message); setState({connected: false, error: 'pasta inválida: ' + e.message}); return; }
+  log(`iniciado v${VERSION} · pasta ${ws.root} · edição ${ws.write ? 'sim' : 'não'} · comandos ${ws.commands ? 'sim' : 'não'}`);
+  let connected = false, backoff = 2000, nextUpdate = Date.now() + 60_000;
+  while (true) {
+    if (Date.now() > nextUpdate) {
+      nextUpdate = Date.now() + 6 * 3600e3;
+      const v = await fetchUpdate(c.server);
+      if (v) {
+        log(`atualizado para v${v}; reiniciando`);
+        try { fs.unlinkSync(PID); } catch {}
+        if (managed()) process.exit(75); // systemd/launchd restart us with the new file
+        spawn(process.execPath, [INSTALLED, 'run'], {detached: true, stdio: 'ignore', windowsHide: true, env: process.env}).unref();
+        process.exit(0);
+      }
+    }
+    // Pick up permission changes made with "edicao"/"comandos" without a restart.
+    const fresh = readJson(CONF, null);
+    if (fresh) {
+      if (fresh.token !== c.token) { log('token mudou; saindo'); return; }
+      ws.write = fresh.allow_write !== false; ws.commands = fresh.allow_commands !== false;
+    }
+    try {
+      const body = {wait: connected ? 25 : 0, version: VERSION + '-node', workspace: path.basename(ws.root),
+        caps: {write: ws.write, commands: ws.commands, approval: 'web'}};
+      const {job} = await post(c.server, '/node/poll', body, c.token, 40000);
+      if (!connected) { connected = true; backoff = 2000; log('conectado'); setState({connected: true, since: Date.now()}); }
+      if (job) handle(c, ws, job);
+    } catch (e) {
+      if (e.status === 401) { log('computador removido da conta; pareie de novo'); setState({connected: false, error: 'removido da conta: rode o comando de instalação de novo'}); return; }
+      if (connected) log('desconectado: ' + (e.status ? `HTTP ${e.status}` : e.name));
+      connected = false; setState({connected: false, error: e.status ? `HTTP ${e.status}` : 'sem conexão'});
+      await new Promise(r => setTimeout(r, backoff)); backoff = Math.min(backoff * 2, 30000);
+    }
+  }
+}
+async function handle(c, ws, job) {
+  const args = {...(job.args || {})};
+  if (job.action === 'run_command') args.deadline = job.deadline;
+  let payload;
+  try {
+    const r = await ws.run(job.action, args);
+    payload = typeof r === 'object' ? {ok: true, ...r} : {ok: true, output: String(r)};
+  } catch (e) { payload = {ok: false, output: e.message || String(e)}; }
+  payload.output = payload.output.slice(0, payload.kind === 'image' ? 6e6 : 4e5);
+  try { await post(c.server, '/node/result', {id: job.id, ...payload}, c.token, 30000); } catch {}
+}
+
+// ---------------- background service / autostart ----------------
+const sh = (cmd, args) => new Promise(res => execFile(cmd, args, {windowsHide: true}, (e, o, er) => res({ok: !e, out: String(o || '') + String(er || '')})));
+const unitPath = path.join(HOME, '.config/systemd/user/drippy.service');
+const plistPath = path.join(HOME, 'Library/LaunchAgents/solutions.kuky.drippy.plist');
+const startupVbs = () => path.join(process.env.APPDATA || path.join(HOME, 'AppData/Roaming'), 'Microsoft/Windows/Start Menu/Programs/Startup/Drippy.vbs');
+const hasSystemd = async () => !WIN && !MAC && fs.existsSync('/run/systemd/system') && (await sh('systemctl', ['--user', 'show-environment'])).ok;
+
+async function enableAutostart() {
+  if (NO_SERVICE) return 'none';
+  const node = process.execPath;
+  if (WIN) {
+    fs.mkdirSync(path.dirname(startupVbs()), {recursive: true});
+    fs.writeFileSync(startupVbs(), `CreateObject("WScript.Shell").Run """${node}"" ""${INSTALLED}"" run", 0, False\r\n`);
+    return 'windows';
+  }
+  if (MAC) {
+    fs.mkdirSync(path.dirname(plistPath), {recursive: true});
+    fs.writeFileSync(plistPath, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>solutions.kuky.drippy</string>
+<key>ProgramArguments</key><array><string>${node}</string><string>${INSTALLED}</string><string>run</string></array>
+<key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+<key>StandardOutPath</key><string>${LOG}</string><key>StandardErrorPath</key><string>${LOG}</string>
+</dict></plist>\n`);
+    return 'launchd';
+  }
+  if (await hasSystemd()) {
+    fs.mkdirSync(path.dirname(unitPath), {recursive: true});
+    fs.writeFileSync(unitPath, `[Unit]\nDescription=Drippy (IA no seu computador)\nAfter=network-online.target\n\n[Service]\n${process.env.DRIPPY_HOME ? `Environment="DRIPPY_HOME=${DIR}"\n` : ''}ExecStart="${node}" "${INSTALLED}" run\nRestart=on-failure\nRestartSec=10\n\n[Install]\nWantedBy=default.target\n`);
+    await sh('systemctl', ['--user', 'daemon-reload']);
+    await sh('systemctl', ['--user', 'enable', 'drippy.service']);
+    return 'systemd';
+  }
+  return 'none';
+}
+async function disableAutostart() {
+  if (WIN) { try { fs.unlinkSync(startupVbs()); } catch {} }
+  if (MAC && fs.existsSync(plistPath)) { await sh('launchctl', ['unload', '-w', plistPath]); fs.unlinkSync(plistPath); }
+  if (!WIN && !MAC && fs.existsSync(unitPath)) { await sh('systemctl', ['--user', 'disable', '--now', 'drippy.service']); fs.unlinkSync(unitPath); await sh('systemctl', ['--user', 'daemon-reload']); }
+}
+const managed = () => !NO_SERVICE && ((MAC && fs.existsSync(plistPath)) || (!WIN && !MAC && fs.existsSync(unitPath)));
+async function startBackground() {
+  await stopBackground();
+  if (!NO_SERVICE && MAC && fs.existsSync(plistPath)) { await sh('launchctl', ['load', '-w', plistPath]); return; }
+  if (!NO_SERVICE && !WIN && !MAC && fs.existsSync(unitPath)) { await sh('systemctl', ['--user', 'restart', 'drippy.service']); return; }
+  spawn(process.execPath, [INSTALLED, 'run'], {detached: true, stdio: 'ignore', windowsHide: true, env: process.env}).unref();
+}
+async function stopBackground() {
+  if (managed()) {
+    if (MAC) await sh('launchctl', ['unload', plistPath]);
+    else await sh('systemctl', ['--user', 'stop', 'drippy.service']);
+  }
+  const pid = readPid();
+  if (pid && alive(pid)) { try { process.kill(pid); } catch {} }
+  for (let i = 0; i < 30 && pid && alive(pid); i++) await new Promise(r => setTimeout(r, 150));
+  try { fs.unlinkSync(PID); } catch {}
+}
+
+// ---------------- CLI ----------------
+const tty = process.stdout.isTTY && !process.env.NO_COLOR;
+const C = {o: s => tty ? `\x1b[38;5;208m${s}\x1b[0m` : s, g: s => tty ? `\x1b[32m${s}\x1b[0m` : s,
+  r: s => tty ? `\x1b[31m${s}\x1b[0m` : s, b: s => tty ? `\x1b[1m${s}\x1b[0m` : s, d: s => tty ? `\x1b[2m${s}\x1b[0m` : s};
+const out = (...a) => console.log(...a);
+
+function openBrowser(url) {
+  if (process.env.DRIPPY_NO_BROWSER) return;
+  const [cmd, args] = WIN ? ['cmd', ['/c', 'start', '""', url]] : MAC ? ['open', [url]] : ['xdg-open', [url]];
+  try { spawn(cmd, args, {stdio: 'ignore', detached: true, windowsHide: true}).on('error', () => {}).unref(); } catch {}
+}
+
+function installSelf() {
+  fs.mkdirSync(APP, {recursive: true});
+  if (path.resolve(SELF) !== path.resolve(INSTALLED)) fs.copyFileSync(SELF, INSTALLED);
+  fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({type: 'module', private: true}));
+}
+
+async function pair(c) {
+  const r = await post(c.server, '/api/pair/start', {name: os.hostname().replace(/\.local$/, ''), os: `${os.type()} ${os.release()}`});
+  out('\n  ' + C.b('Confirme este computador na sua conta Drippy:'));
+  out('\n      ' + C.o(C.b(r.user_code)) + '\n');
+  out('  Abrindo o navegador em ' + C.o(r.verification_uri_complete));
+  out(C.d('  (se não abrir, copie o link acima; o código vale 10 minutos)\n'));
+  openBrowser(r.verification_uri_complete);
+  const end = Date.now() + (r.expires_in || 600) * 1000;
+  let dots = 0;
+  while (Date.now() < end) {
+    await new Promise(res => setTimeout(res, (r.interval || 3) * 1000));
+    if (tty) process.stdout.write(`\r  Aguardando aprovação${'.'.repeat(++dots % 4).padEnd(3)}`);
+    let s;
+    try { s = await post(c.server, '/api/pair/poll', {device_code: r.device_code}); }
+    catch (e) { if (e.status === 400) break; continue; }
+    if (s.status === 'approved') { if (tty) process.stdout.write('\r' + ' '.repeat(30) + '\r'); return s; }
+    if (s.status === 'denied') throw new Error('pareamento recusado no site');
+  }
+  throw new Error('o código expirou; rode o comando de novo');
+}
+
+async function waitConnected(ms = 20000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const s = readJson(STATE);
+    if (s.updated >= t0 && s.connected) return true;
+    if (s.updated >= t0 && s.error) return false;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  return false;
+}
+
+const expand = p => path.resolve(String(p).replace(/^~(?=$|[\\/])/, HOME));
+
+async function setup(flags) {
+  const [maj] = process.versions.node.split('.').map(Number);
+  if (maj < 18) { out(C.r('O Drippy precisa do Node.js 18 ou mais novo: https://nodejs.org')); process.exit(1); }
+  if (!WIN && process.getuid?.() === 0) { out(C.r('Não rode o Drippy como root/administrador.')); process.exit(1); }
+  const c = conf();
+  if (flags.servidor) c.server = String(flags.servidor).replace(/\/$/, '');
+  if (!process.env.DRIPPY_UPDATED && await fetchUpdate(c.server)) {
+    // npx may have handed us a cached old copy: hand over to the fresh one just downloaded.
+    const child = spawn(process.execPath, [INSTALLED, ...process.argv.slice(2)], {stdio: 'inherit', env: {...process.env, DRIPPY_UPDATED: '1'}});
+    return new Promise(res => child.on('exit', code => { process.exitCode = code ?? 0; res(); }));
+  }
+  out('\n  ' + C.o(C.b('drippy')) + C.d(` v${VERSION}`) + '  ·  sua IA nos arquivos deste computador');
+  if (flags.servidor && readJson(CONF).server && readJson(CONF).server !== c.server) delete c.token;
+  if (flags.pasta) c.workspace = expand(flags.pasta);
+  if (!c.workspace) c.workspace = path.join(HOME, 'Drippy');
+  if (!fs.existsSync(c.workspace)) {
+    fs.mkdirSync(c.workspace, {recursive: true});
+    fs.writeFileSync(path.join(c.workspace, 'LEIA-ME.txt'), 'Esta é a pasta que a sua IA (Claude/ChatGPT) consegue acessar pelo Drippy.\nColoque aqui os arquivos com que você quer que ela trabalhe.\n');
+  }
+  if (flags['somente-leitura']) c.allow_write = false;
+  if (flags['sem-comandos']) c.allow_commands = false;
+  new Workspace(c.workspace); // validates the folder
+  installSelf();
+  if (!c.token) {
+    const p = await pair(c);
+    c.token = p.token; c.name = p.name;
+    out('  ' + C.g('✓ Computador pareado como ') + C.b(p.name));
+  }
+  saveConf(c);
+  const mode = await enableAutostart();
+  await startBackground();
+  out('  Iniciando em segundo plano…');
+  if (await waitConnected()) {
+    out('\n  ' + C.g(C.b('● Conectado!')) + ' O Drippy está rodando em segundo plano' + (mode !== 'none' ? ' e liga sozinho quando o computador iniciar.' : '.'));
+  } else {
+    out('\n  ' + C.r('○ Ainda não conectou.') + ` Veja o motivo com: ${NPX} logs`);
+  }
+  out(`\n  Pasta da IA:   ${C.b(c.workspace)}`);
+  out(`  Edição:        ${c.allow_write ? C.g('ligada') : 'desligada'}  ${C.d('(apagar vai para .drippy-lixeira)')}`);
+  out(`  Comandos:      ${c.allow_commands ? C.g('ligados') : 'desligados'}  ${C.d('(cada um pede aprovação no painel)')}`);
+  out(`\n  Agora conecte sua IA: ${C.o(c.server + '/painel')}`);
+  out(C.d(`\n  Comandos úteis (${NPX} <comando>):`));
+  out(C.d('    status · stop · start · logs · pasta <caminho> · edicao on|off · comandos on|off · desinstalar\n'));
+}
+
+async function status() {
+  const c = conf(), s = readJson(STATE), pid = readPid(), run = pid && alive(pid);
+  out(`\n  ${C.o(C.b('drippy'))} ${C.d('v' + VERSION)}`);
+  if (!c.token) { out(`  ${C.r('○ Não pareado.')} Rode: ${NPX}\n`); return; }
+  out('  ' + (run ? (s.connected ? C.g('● Conectado') : C.r('○ Rodando, mas sem conexão') + (s.error ? ` (${s.error})` : '')) : C.r('○ Parado') + `  (inicie com: ${NPX} start)`));
+  out(`  Computador: ${c.name || os.hostname()}\n  Pasta:      ${c.workspace}\n  Edição:     ${c.allow_write ? 'ligada' : 'desligada'}\n  Comandos:   ${c.allow_commands ? 'ligados (aprovação no painel)' : 'desligados'}\n  Servidor:   ${c.server}\n`);
+}
+
+function parseArgs(argv) {
+  const pos = [], flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const [k, v] = a.slice(2).split('=');
+      const boolean = ['somente-leitura', 'sem-comandos'].includes(k);
+      flags[k] = v ?? (!boolean && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true);
+    } else pos.push(a);
+  }
+  return {pos, flags};
+}
+
+async function main() {
+  const {pos, flags} = parseArgs(process.argv.slice(2));
+  const cmd = (pos[0] || 'remote').toLowerCase();
+  switch (cmd) {
+    case 'remote': case 'setup': case 'instalar': case 'conectar': return setup(flags);
+    case 'run': return daemon();
+    case 'status': return status();
+    case 'stop': case 'parar':
+      await stopBackground(); setState({connected: false, stopped: true});
+      return out('  Drippy parado. Ele volta sozinho no próximo login; para não voltar use: desinstalar');
+    case 'start': case 'iniciar':
+      if (!conf().token) return out(`  Ainda não pareado. Rode: ${NPX}`);
+      installSelf(); await startBackground();
+      return out((await waitConnected()) ? C.g('  ● Conectado') : C.r(`  ○ Não conectou; veja: ${NPX} logs`));
+    case 'logs': {
+      const lines = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-40) : ['(sem registros ainda)'];
+      return out(lines.join('\n'));
+    }
+    case 'pasta': {
+      if (!pos[1]) return out(`  Pasta atual: ${conf().workspace}\n  Para trocar: ${NPX} pasta /caminho/da/pasta`);
+      const c = conf(), dir = expand(pos[1]);
+      try { new Workspace(dir); } catch (e) { return out(C.r('  ' + e.message)); }
+      c.workspace = dir; saveConf(c);
+      if (c.token) { await startBackground(); await waitConnected(); }
+      return out(C.g(`  ✓ Pasta agora é ${dir}`));
+    }
+    case 'edicao': case 'edição': case 'comandos': {
+      const key = cmd === 'comandos' ? 'allow_commands' : 'allow_write', c = conf();
+      const v = (pos[1] || '').toLowerCase();
+      if (!['on', 'off', 'sim', 'nao', 'não'].includes(v)) return out(`  ${cmd}: ${c[key] ? 'ligado' : 'desligado'}  (use: ${cmd} on|off)`);
+      c[key] = ['on', 'sim'].includes(v); saveConf(c);
+      return out(C.g(`  ✓ ${cmd} ${c[key] ? 'ligado' : 'desligado'}`) + C.d(' (vale em até 30 segundos)'));
+    }
+    case 'desinstalar': case 'uninstall': {
+      await stopBackground(); await disableAutostart();
+      const c = conf(); delete c.token; saveConf(c);
+      try { fs.rmSync(APP, {recursive: true, force: true}); } catch {}
+      return out(C.g('  ✓ Drippy removido deste computador.') + ' Sua pasta e seus arquivos continuam onde estão.\n  Remova também o computador no painel: ' + c.server + '/painel');
+    }
+    case 'versao': case 'version': case '--version': case '-v': return out(VERSION);
+    default:
+      out(`\n  drippy v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
+  }
+}
+
+main().catch(e => { log('erro: ' + (e.stack || e.message)); console.error(C.r('\n  Erro: ' + (e.message || e))); process.exit(1); });
