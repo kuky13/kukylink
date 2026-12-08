@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Drippy agent: connects one folder of this computer to your Drippy account so Claude/ChatGPT can use it.
-//   npx -y https://mcp.kuky.solutions/drippy.tgz            install, pair, and run in the background
-//   npx -y https://mcp.kuky.solutions/drippy.tgz status     (also: stop, start, logs, pasta, edicao, comandos, desinstalar)
+//   npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz            install, pair, and run in the background
+//   npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz status     (also: stop, start, logs, pasta, edicao, comandos, desinstalar)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '2.1.0';
+const VERSION = '2.1.1';
 const HOME = os.homedir();
 const DIR = process.env.DRIPPY_HOME || path.join(HOME, '.drippy');
 const APP = path.join(DIR, 'app');
@@ -24,7 +24,7 @@ const IMAGES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'
 const TEXT_LIMIT = 256 * 1024, IMAGE_LIMIT = 4 * 1024 * 1024;
 const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
 const NO_SERVICE = !!process.env.DRIPPY_NO_SERVICE; // tests: skip autostart registration
-const NPX = 'npx -y https://mcp.kuky.solutions/drippy.tgz';
+const NPX = 'npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz';
 
 // ---------------- config / state ----------------
 const readJson = (f, d = {}) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -387,7 +387,8 @@ const out = (...a) => console.log(...a);
 
 function openBrowser(url) {
   if (process.env.DRIPPY_NO_BROWSER) return;
-  const [cmd, args] = WIN ? ['cmd', ['/c', 'start', '""', url]] : MAC ? ['open', [url]] : ['xdg-open', [url]];
+  const [cmd, args] = WIN ? ['cmd', ['/c', 'start', '""', url]] : MAC ? ['open', [url]]
+    : process.platform === 'android' ? ['termux-open-url', [url]] : ['xdg-open', [url]];
   try { spawn(cmd, args, {stdio: 'ignore', detached: true, windowsHide: true}).on('error', () => {}).unref(); } catch {}
 }
 

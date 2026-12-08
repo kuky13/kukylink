@@ -10,7 +10,7 @@ home = pathlib.Path(tempfile.mkdtemp(prefix='drippy-home-'))
 ws = pathlib.Path(tempfile.mkdtemp(prefix='drippy-pasta-'))
 (ws / 'nota.txt').write_text('olá do npx\n', encoding='utf-8')
 env = {**os.environ, 'DRIPPY_HOME': str(home), 'DRIPPY_NO_SERVICE': '1', 'DRIPPY_NO_BROWSER': '1', 'NO_COLOR': '1'}
-NPX = ['npx', '-y', f'{BASE}/drippy.tgz']
+NPX = ['npx', '-y', '--allow-remote=all', f'{BASE}/drippy.tgz']
 
 
 def drippy(*args, timeout=60):

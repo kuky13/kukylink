@@ -43,7 +43,7 @@ export function landing(user) {
     <div class="node"><b>▣</b><div><strong>Seu computador</strong><small>só a pasta que você escolheu</small></div></div></div></div>
 </section>
 <section class="steps">
-  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal: <code>npx -y https://mcp.kuky.solutions/drippy.tgz</code>. Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
+  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal: <code>npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz</code>. Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
   <div class="step"><span class="num">02</span><h3>Escolha a pasta</h3><p>Só ela fica acessível. Edição e comandos começam desligados, e você liga se quiser.</p></div>
   <div class="step"><span class="num">03</span><h3>Conecte sua IA</h3><p>Cole <code>${esc(MCP_URL)}</code> como conector no Claude ou no ChatGPT e faça login.</p></div>
 </section>
@@ -107,7 +107,7 @@ ${flash ? `<p class="flash">${esc(flash)}</p>` : ''}
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
 <div class="cols">
 <section class="card"><div class="cardhead"><h2>Computadores</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
-${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b></p><p>No computador que você quer conectar, abra o terminal e rode:</p>${copy('npx -y ' + BASE + '/drippy.tgz')}<p class="muted">O navegador abre com um código: é só aprovar. Sem Node.js? <a href="/baixar">Veja outras opções</a>.</p></div>`}</section>
+${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b></p><p>No computador que você quer conectar, abra o terminal e rode:</p>${copy('npx -y --allow-remote=all ' + BASE + '/drippy.tgz')}<p class="muted">O navegador abre com um código: é só aprovar. Sem Node.js? <a href="/baixar">Veja outras opções</a>.</p></div>`}</section>
 <section class="card"><h2>Conectar sua IA</h2>${connectBlock()}</section>
 </div>
 <div class="cols">
@@ -140,7 +140,7 @@ function dlItem(file, label, hint) {
   return `<a class="dl" href="/downloads/${file}"><b>${label}</b><span class="muted">${hint} · ${mb} MB</span></a>`;
 }
 export function downloadPage(user) {
-  const cmd = 'npx -y ' + BASE + '/drippy.tgz';
+  const cmd = 'npx -y --allow-remote=all ' + BASE + '/drippy.tgz';
   const exe = dlItem('Drippy-Windows.exe', 'Windows (.exe)', 'Windows 10 e 11, não precisa instalar nada');
   const mac = dlItem('Drippy-macOS.zip', 'macOS (app)', 'Apple Silicon e Intel');
   return layout({title: 'Baixar app', user, body: `<section class="card narrow wide-ish"><h1>Conectar um computador</h1>
@@ -150,6 +150,7 @@ export function downloadPage(user) {
 <li>Pronto: o Drippy fica rodando em segundo plano e liga sozinho quando o computador inicia.</li>
 <li>A IA usa a pasta <code>Drippy</code> dentro da sua pasta pessoal. Coloque lá os arquivos que ela pode acessar.</li></ol>
 <p class="muted">Precisa do <a href="https://nodejs.org" rel="noopener">Node.js</a> 18 ou mais novo (o mesmo exigido pelo Claude Code). Comandos que a IA quiser rodar aparecem no painel para você aprovar.</p>
+<p class="muted">No Android (Termux): instale com <code>pkg install nodejs</code> e rode <code>termux-wake-lock</code> antes, para o Drippy não parar quando a tela apaga.</p>
 <details><summary><b>Comandos úteis</b></summary><table>
 <tr><td><code>${esc(cmd)} status</code></td><td>está conectado?</td></tr>
 <tr><td><code>${esc(cmd)} pasta C:\\Projetos</code></td><td>trocar a pasta da IA</td></tr>
