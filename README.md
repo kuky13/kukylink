@@ -17,6 +17,13 @@ Claude / ChatGPT  ──MCP + OAuth──>  servidor Kukylink  <──long-poll�
 
 O agente só enxerga uma pasta (por padrão `~/Kukylink`), nunca lê arquivos de senhas e chaves, manda o que for apagado para uma lixeira recuperável e registra tudo que a IA fez. Comandos de terminal só existem no endereço `/mcp/avancado` e cada um precisa ser aprovado no painel.
 
+## Plugin do Claude Code
+
+```
+/plugin marketplace add kuky13/kukylink
+/plugin install kukylink@kukylink
+```
+
 ## Estrutura
 
 | Caminho | O que é |

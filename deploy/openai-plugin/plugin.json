@@ -5,7 +5,7 @@
   "description": "Kukylink lets ChatGPT read, search and organize files in one folder you choose on your own computer.",
   "author": { "name": "Kuky Solutions", "url": "https://kuky.solutions" },
   "homepage": "https://mcp.kuky.solutions",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": ["files", "folders", "computer", "documents", "productivity"],
   "extensions": {
     "com.openai": {
