@@ -7,7 +7,10 @@ import {consentPage, loginPage, errorPage} from './views.mjs';
 
 const ACCESS_TTL = 3600e3, REFRESH_TTL = 60 * 864e5, CODE_TTL = 120e3;
 export const RESOURCE = BASE + '/mcp';
-export const resourceMetadataUrl = BASE + '/.well-known/oauth-protected-resource/mcp';
+const RESOURCES = [RESOURCE, BASE + '/mcp/avancado'];
+export const metadataUrlFor = path => BASE + '/.well-known/oauth-protected-resource' + (path === '/mcp/avancado' ? '/mcp/avancado' : '/mcp');
+// RFC 8707: a client may name the resource it wants a token for; it must be one of ours.
+const okResource = r => !r || r === BASE || r === BASE + '/' || RESOURCES.includes(r.replace(/\/$/, ''));
 
 const asMeta = () => ({
   issuer: BASE,
@@ -20,9 +23,13 @@ const asMeta = () => ({
   code_challenge_methods_supported: ['S256'],
   token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
   scopes_supported: ['mcp'],
-  service_documentation: BASE + '/'
+  authorization_response_iss_parameter_supported: true,
+  service_documentation: BASE + '/',
+  op_policy_uri: BASE + '/privacidade',
+  op_tos_uri: BASE + '/termos'
 });
-const prMeta = () => ({resource: RESOURCE, authorization_servers: [BASE], scopes_supported: ['mcp'], bearer_methods_supported: ['header'], resource_name: 'Drippy'});
+const prMeta = resource => ({resource, authorization_servers: [BASE], scopes_supported: ['mcp'], bearer_methods_supported: ['header'],
+  resource_name: 'Kukylink', resource_documentation: BASE + '/', resource_policy_uri: BASE + '/privacidade', resource_tos_uri: BASE + '/termos'});
 
 function okRedirect(u) {
   try {
@@ -74,7 +81,8 @@ export function bearerUser(req) {
 
 export function mountOAuth(app) {
   app.get(['/.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server/mcp', '/.well-known/openid-configuration'], (_q, r) => r.json(asMeta()));
-  app.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], (_q, r) => r.json(prMeta()));
+  app.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], (_q, r) => r.json(prMeta(RESOURCE)));
+  app.get('/.well-known/oauth-protected-resource/mcp/avancado', (_q, r) => r.json(prMeta(BASE + '/mcp/avancado')));
 
   app.post('/oauth/register', (req, res) => {
     if (limited('reg:' + req.ip, 30, 3600e3)) return oauthErr(res, 429, 'slow_down', 'Muitos registros.');
@@ -98,8 +106,9 @@ export function mountOAuth(app) {
     const c = client(p.client_id);
     if (!c) { res.status(400).send(errorPage('Aplicativo desconhecido', 'Esse aplicativo não está registrado. Tente conectar de novo a partir dele.')); return null; }
     if (!p.redirect_uri || !redirectMatches(c.redirect_uris, p.redirect_uri)) { res.status(400).send(errorPage('Endereço de retorno inválido', 'O aplicativo enviou um endereço de retorno que não foi registrado.')); return null; }
-    const back = (error, d) => { const u = new URL(p.redirect_uri); u.searchParams.set('error', error); if (d) u.searchParams.set('error_description', d); if (p.state) u.searchParams.set('state', p.state); res.redirect(303, u.href); return null; };
+    const back = (error, d) => { const u = new URL(p.redirect_uri); u.searchParams.set('error', error); if (d) u.searchParams.set('error_description', d); if (p.state) u.searchParams.set('state', p.state); u.searchParams.set('iss', BASE); res.redirect(303, u.href); return null; };
     if (p.response_type !== 'code') return back('unsupported_response_type');
+    if (!okResource(p.resource)) return back('invalid_target', 'resource desconhecido');
     if (!p.code_challenge || p.code_challenge_method !== 'S256') return back('invalid_request', 'PKCE S256 obrigatório');
     return {c};
   }
@@ -119,7 +128,7 @@ export function mountOAuth(app) {
     if (!v) return;
     const u = new URL(p.redirect_uri);
     if (req.body.decision !== 'allow') {
-      u.searchParams.set('error', 'access_denied'); if (p.state) u.searchParams.set('state', p.state);
+      u.searchParams.set('error', 'access_denied'); if (p.state) u.searchParams.set('state', p.state); u.searchParams.set('iss', BASE);
       return res.redirect(303, u.href);
     }
     const code = secret();
@@ -150,6 +159,7 @@ export function mountOAuth(app) {
     const c = authClient(req);
     if (!c) return oauthErr(res, 401, 'invalid_client', 'Cliente inválido.');
     const b = req.body || {};
+    if (!okResource(typeof b.resource === 'string' ? b.resource : '')) return oauthErr(res, 400, 'invalid_target', 'resource desconhecido.');
     if (b.grant_type === 'authorization_code') {
       const row = db.prepare('SELECT * FROM oauth_codes WHERE code=?').get(hash(String(b.code || '')));
       if (row) db.prepare('DELETE FROM oauth_codes WHERE code=?').run(row.code);

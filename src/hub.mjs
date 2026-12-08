@@ -56,10 +56,10 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need} 
   const d = db.prepare('SELECT id, name, legacy FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
   if (!d) return Promise.resolve({ok: false, output: 'Dispositivo não encontrado nesta conta.'});
   const p = presence(d.id);
-  if (!p.online) return Promise.resolve({ok: false, output: `O computador "${d.name}" está offline. Abra o app Drippy nele e clique em Conectar.`});
+  if (!p.online) return Promise.resolve({ok: false, output: `O computador "${d.name}" está offline. Verifique se o Kukylink está rodando nele.`});
   if (need && !p.caps[need]) {
     const what = need === 'write' ? 'editar arquivos' : 'executar comandos';
-    return Promise.resolve({ok: false, output: `O computador "${d.name}" não permite ${what}. Ative a opção no app Drippy desse computador.`});
+    return Promise.resolve({ok: false, output: `O computador "${d.name}" não permite ${what}. O dono pode ativar no computador com o comando: npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz ${need === 'write' ? 'edicao' : 'comandos'} on`});
   }
   const s = st(d.id);
   if (s.queue.length >= 10) return Promise.resolve({ok: false, output: 'Computador ocupado; tente de novo em instantes.'});

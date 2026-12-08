@@ -2,8 +2,10 @@ import {existsSync, statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const BASE = (process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
+const BASE = (process.env.KUKYLINK_BASE_URL || process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
 const MCP_URL = BASE + '/mcp';
+const MCP_ADV = BASE + '/mcp/avancado';
+const CMD = 'npx -y --allow-remote=all ' + BASE + '/kukylink.tgz';
 const DL = fileURLToPath(new URL('../public/downloads/', import.meta.url));
 
 const ago = t => {
@@ -18,14 +20,14 @@ const copy = (value, label = 'copiar') => `<span class="copyrow"><code>${esc(val
 
 export function layout({title, user, body, wide = false}) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Drippy</title><meta name="description" content="Conecte Claude e ChatGPT às pastas do seu computador com segurança.">
+<title>${esc(title)} · Kukylink</title><meta name="description" content="Kukylink conecta ChatGPT, Claude e outras IAs às pastas que você escolher no seu computador.">
 <link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script></head>
-<body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">drippy<em>.mcp</em></a>
+<body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
 <nav>${user ? `<a href="/painel">Painel</a><a href="/baixar">Baixar app</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}
 <form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : `<a href="/baixar">Baixar app</a><a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>`}</nav></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
-<footer class="shell foot${wide ? ' wide' : ''}">Drippy por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/status">Status</a> · <a href="/seguranca">Segurança e privacidade</a></footer></body></html>`;
+<footer class="shell foot${wide ? ' wide' : ''}">Kukylink por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a></footer></body></html>`;
 }
 
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
@@ -33,24 +35,24 @@ export const errorPage = (title, msg) => layout({title, body: `<section class="c
 export function landing(user) {
   return layout({title: 'Sua IA no seu computador', user, body: `
 <section class="hero">
-  <div><p class="eyebrow">MCP · Claude · ChatGPT · Claude Code</p>
+  <div><p class="eyebrow">Kukylink · ChatGPT · Claude · Codex</p>
   <h1>Sua IA trabalhando <em>nos arquivos do seu computador.</em></h1>
-  <p class="lead">Instale o app, escolha uma pasta e conecte o Claude ou o ChatGPT. A IA lê, procura, organiza e edita os seus arquivos, só na pasta que você liberou e só com as permissões que você ativou.</p>
+  <p class="lead">Rode um comando no computador, aprove o código e conecte o ChatGPT ou o Claude. A IA lê, procura, organiza e edita os seus arquivos, só na pasta que você liberou e só com as permissões que você ativou.</p>
   <div class="actions">${user ? '<a class="btn" href="/painel">Abrir painel</a>' : '<a class="btn" href="/criar-conta">Criar conta</a><a class="btn ghost" href="/entrar">Já tenho conta</a>'}<a class="btn ghost" href="/baixar">Baixar app</a></div></div>
-  <div class="window"><div class="titlebar"><span>drippy · fluxo</span><span class="ok">● online</span></div><div class="diagram">
+  <div class="window"><div class="titlebar"><span>kukylink · fluxo</span><span class="ok">● online</span></div><div class="diagram">
     <div class="node"><b>✦</b><div><strong>Claude / ChatGPT</strong><small>"organize meus PDFs por cliente"</small></div></div><div class="wire"></div>
     <div class="node hub"><b>◆</b><div><strong>mcp.kuky.solutions</strong><small>login, permissões e registro</small></div></div><div class="wire"></div>
     <div class="node"><b>▣</b><div><strong>Seu computador</strong><small>só a pasta que você escolheu</small></div></div></div></div>
 </section>
 <section class="steps">
-  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal: <code>npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz</code>. Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
-  <div class="step"><span class="num">02</span><h3>Escolha a pasta</h3><p>Só ela fica acessível. Edição e comandos começam desligados, e você liga se quiser.</p></div>
+  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal: <code>${esc(CMD)}</code>. Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
+  <div class="step"><span class="num">02</span><h3>Escolha a pasta</h3><p>Só ela fica acessível (por padrão, a pasta <code>Kukylink</code>). Dá para deixar só leitura com um comando.</p></div>
   <div class="step"><span class="num">03</span><h3>Conecte sua IA</h3><p>Cole <code>${esc(MCP_URL)}</code> como conector no Claude ou no ChatGPT e faça login.</p></div>
 </section>
 <section class="grid3">
-  <div class="card"><h3>O que a IA consegue fazer</h3><ul class="ticks"><li>Listar, procurar e ler arquivos e imagens</li><li>Buscar texto dentro de documentos</li><li>Criar, editar, mover e renomear arquivos*</li><li>Rodar comandos com sua aprovação*</li></ul><p class="muted">* só se você ativar no app</p></div>
-  <div class="card"><h3>Você no controle</h3><ul class="ticks"><li>Acesso preso a uma única pasta</li><li>Apagar manda para uma lixeira recuperável</li><li>Cada comando pede "Permitir?" na sua tela</li><li>Registro de tudo que a IA fez</li></ul></div>
-  <div class="card"><h3>Funciona com</h3><ul class="ticks"><li>Claude (web, desktop e celular)</li><li>ChatGPT (modo desenvolvedor)</li><li>Claude Code, Codex, Cursor</li><li>Qualquer cliente MCP com OAuth</li></ul></div>
+  <div class="card"><h3>O que a IA consegue fazer</h3><ul class="ticks"><li>Listar, procurar e ler arquivos e imagens</li><li>Buscar texto dentro de documentos</li><li>Criar, editar, mover e renomear arquivos*</li><li>Rodar comandos, aprovados por você no painel**</li></ul><p class="muted">* se a edição estiver ligada no computador · ** só no endereço avançado</p></div>
+  <div class="card"><h3>Você no controle</h3><ul class="ticks"><li>Acesso preso a uma única pasta</li><li>Apagar manda para uma lixeira recuperável</li><li>Arquivos de senhas e chaves nunca são lidos</li><li>Registro de tudo que a IA fez</li></ul></div>
+  <div class="card"><h3>Funciona com</h3><ul class="ticks"><li>Claude (web, desktop e celular)</li><li>ChatGPT</li><li>Claude Code, Codex, Cursor</li><li>Qualquer cliente MCP com OAuth</li></ul></div>
 </section>`});
 }
 
@@ -76,8 +78,8 @@ export function consentPage({user, csrf, client, params, redirectHost}) {
   const hidden = Object.entries(params).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('');
   return layout({title: 'Autorizar conexão', user: {...user, csrf}, body: `<section class="card narrow"><p class="eyebrow">Autorizar conexão</p>
 <h1>${esc(client.name)} quer acessar seus computadores</h1>
-<p>Conectado como <b>${esc(user.email)}</b>. Ao permitir, esse aplicativo poderá usar as ferramentas do Drippy nos computadores da sua conta, dentro das pastas e permissões definidas em cada app.</p>
-<ul class="ticks"><li>Ver quais computadores estão online</li><li>Ler e procurar arquivos nas pastas compartilhadas</li><li>Editar arquivos e pedir comandos, só onde você ativou</li></ul>
+<p>Conectado como <b>${esc(user.email)}</b>. Ao permitir, esse aplicativo poderá usar as ferramentas do Kukylink nos computadores da sua conta, dentro da pasta e das permissões definidas em cada computador.</p>
+<ul class="ticks"><li>Ver quais computadores estão online</li><li>Ler e procurar arquivos nas pastas compartilhadas</li><li>Criar, editar, mover e mandar arquivos para a lixeira, onde a edição estiver ligada</li></ul>
 <p class="muted">Retorno para: <code>${esc(redirectHost)}</code>. Você pode revogar quando quiser no painel.</p>
 <form method="post" action="/oauth/authorize" class="actions">${csrfField(csrf)}${hidden}
 <button class="btn" name="decision" value="allow">Permitir</button><button class="btn ghost" name="decision" value="deny">Cancelar</button></form></section>`});
@@ -86,11 +88,11 @@ export function consentPage({user, csrf, client, params, redirectHost}) {
 function connectBlock() {
   return `<div class="tabs" data-tabs>
   <div class="tablist"><button type="button" data-tab="claude" class="on">Claude</button><button type="button" data-tab="chatgpt">ChatGPT</button><button type="button" data-tab="code">Claude Code</button><button type="button" data-tab="other">Codex / outros</button></div>
-  <div class="tab on" data-panel="claude"><ol><li>No claude.ai, abra <b>Configurações → Conectores</b>.</li><li>Clique em <b>Adicionar conector personalizado</b>, dê o nome <b>Drippy</b> e cole a URL:<br>${copy(MCP_URL)}</li><li>Clique em <b>Conectar</b>, entre com esta conta e aperte <b>Permitir</b>.</li><li>Na conversa, ative o Drippy no menu de ferramentas e peça, por exemplo: "liste os arquivos do meu computador".</li></ol><p class="muted">Vale também para o Claude Desktop e o app de celular, que usam a mesma conta.</p></div>
-  <div class="tab" data-panel="chatgpt"><ol><li>No ChatGPT, abra <b>Configurações → Apps e Conectores → Configurações avançadas</b> e ative o <b>Modo desenvolvedor</b>.</li><li>Volte e clique em <b>Criar</b>. Nome: <b>Drippy</b>. URL do servidor MCP:<br>${copy(MCP_URL)}</li><li>Autenticação: <b>OAuth</b>. Confirme, entre com esta conta e aperte <b>Permitir</b>.</li></ol></div>
-  <div class="tab" data-panel="code"><p>No terminal:</p>${copy(`claude mcp add --transport http drippy ${MCP_URL}`)}<p>Depois rode <code>/mcp</code> dentro do Claude Code, escolha <b>drippy</b> e faça login.</p></div>
-  <div class="tab" data-panel="other"><p>Para clientes sem OAuth, crie um <b>token de API</b> abaixo e configure:</p>${copy(MCP_URL)}<p>Cabeçalho: <code>Authorization: Bearer SEU_TOKEN</code>. No Codex (<code>~/.codex/config.toml</code>):</p>
-  <pre>[mcp_servers.drippy]\nurl = "${esc(MCP_URL)}"\nbearer_token_env_var = "DRIPPY_TOKEN"</pre></div>
+  <div class="tab on" data-panel="claude"><ol><li>No claude.ai, abra <b>Configurações → Conectores</b>.</li><li>Clique em <b>Adicionar conector personalizado</b>, dê o nome <b>Kukylink</b> e cole a URL:<br>${copy(MCP_URL)}</li><li>Clique em <b>Conectar</b>, entre com esta conta e aperte <b>Permitir</b>.</li><li>Na conversa, ative o Kukylink no menu de ferramentas e peça, por exemplo: "liste os arquivos do meu computador".</li></ol><p class="muted">Vale também para o Claude Desktop e o app de celular, que usam a mesma conta.</p></div>
+  <div class="tab" data-panel="chatgpt"><ol><li>No ChatGPT, abra <b>Configurações → Apps e Conectores → Configurações avançadas</b> e ative o <b>Modo desenvolvedor</b>.</li><li>Volte e clique em <b>Criar</b>. Nome: <b>Kukylink</b>. URL do servidor MCP:<br>${copy(MCP_URL)}</li><li>Autenticação: <b>OAuth</b>. Confirme, entre com esta conta e aperte <b>Permitir</b>.</li></ol></div>
+  <div class="tab" data-panel="code"><p>No terminal:</p>${copy(`claude mcp add --transport http kukylink ${MCP_ADV}`)}<p>Depois rode <code>/mcp</code> dentro do Claude Code, escolha <b>kukylink</b> e faça login.</p><p class="muted">Este endereço (<code>/mcp/avancado</code>) inclui a ferramenta de comandos de terminal, que você aprova no painel. O endereço normal <code>/mcp</code> tem só as ferramentas de arquivos.</p></div>
+  <div class="tab" data-panel="other"><p>Para clientes sem OAuth, crie um <b>token de API</b> abaixo e configure:</p>${copy(MCP_URL)}<p class="muted">Com comandos de terminal (aprovados no painel): <code>${esc(MCP_ADV)}</code></p><p>Cabeçalho: <code>Authorization: Bearer SEU_TOKEN</code>. No Codex (<code>~/.codex/config.toml</code>):</p>
+  <pre>[mcp_servers.kukylink]\nurl = "${esc(MCP_ADV)}"\nbearer_token_env_var = "KUKYLINK_TOKEN"</pre></div>
 </div>`;
 }
 
@@ -107,7 +109,7 @@ ${flash ? `<p class="flash">${esc(flash)}</p>` : ''}
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
 <div class="cols">
 <section class="card"><div class="cardhead"><h2>Computadores</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
-${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b></p><p>No computador que você quer conectar, abra o terminal e rode:</p>${copy('npx -y --allow-remote=all ' + BASE + '/drippy.tgz')}<p class="muted">O navegador abre com um código: é só aprovar. Sem Node.js? <a href="/baixar">Veja outras opções</a>.</p></div>`}</section>
+${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b></p><p>No computador que você quer conectar, abra o terminal e rode:</p>${copy(CMD)}<p class="muted">O navegador abre com um código: é só aprovar. Sem Node.js? <a href="/baixar">Veja outras opções</a>.</p></div>`}</section>
 <section class="card"><h2>Conectar sua IA</h2>${connectBlock()}</section>
 </div>
 <div class="cols">
@@ -119,17 +121,19 @@ ${tokens.length ? `<table><tr><th>Nome</th><th>Último uso</th><th></th></tr>${t
 <section class="card"><h2>Atividade recente</h2>${activity.length ? `<table class="log"><tr><th>Quando</th><th>Ação</th><th>Detalhe</th></tr>${activity.map(a => `<tr><td>${date(a.ts)}</td><td><span class="badge ${a.outcome === 'ok' ? '' : 'err'}">${esc(a.action)}</span></td><td class="trunc">${esc(a.device_name ? a.device_name + ': ' : '')}${esc(a.detail || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}</section>
 </div>
 <section class="card"><details><summary><b>Conta e senha</b></summary><p class="muted">${esc(user.email)}</p>
-<form method="post" action="/painel/senha" class="form inline-form">${csrfField(csrf)}<label>Senha atual<input type="password" name="atual" required autocomplete="current-password"></label><label>Nova senha<input type="password" name="nova" minlength="10" required autocomplete="new-password"></label><button class="btn sm">Trocar senha</button></form></details></section>`});
+<form method="post" action="/painel/senha" class="form inline-form">${csrfField(csrf)}<label>Senha atual<input type="password" name="atual" required autocomplete="current-password"></label><label>Nova senha<input type="password" name="nova" minlength="10" required autocomplete="new-password"></label><button class="btn sm">Trocar senha</button></form>
+<h3 class="mt">Apagar conta</h3><p class="muted">Apaga na hora sua conta, computadores, conexões, tokens e registros. Não dá para desfazer. Seus arquivos continuam nos computadores.</p>
+<form method="post" action="/painel/conta/apagar" class="form inline-form" data-confirm="Apagar sua conta Kukylink para sempre?">${csrfField(csrf)}<label>Senha atual<input type="password" name="senha" required autocomplete="current-password"></label><button class="btn sm danger">Apagar conta</button></form></details></section>`});
 }
 
 export function pairPage({user, csrf, code = '', pending, error, done}) {
   return layout({title: 'Adicionar computador', user: {...user, csrf}, body: `<section class="card narrow"><h1>Adicionar computador</h1>
-${done ? `<p class="flash">Pronto! <b>${esc(done)}</b> foi conectado. Volte ao app: ele conecta sozinho em alguns segundos.</p><a class="btn" href="/painel">Ir para o painel</a>` : `
+${done ? `<p class="flash">Pronto! <b>${esc(done)}</b> foi conectado. Volte ao terminal: ele conecta sozinho em alguns segundos.</p><a class="btn" href="/painel">Ir para o painel</a>` : `
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}
 ${pending ? `<p>Confirme se este é o seu computador:</p><div class="pairbox"><b>${esc(pending.name)}</b><span class="muted">${esc(pending.os || '')}</span><span class="code">${esc(pending.user_code)}</span></div>
-<p class="muted">Só aprove se o mesmo código aparece agora no app Drippy na sua frente.</p>
+<p class="muted">Só aprove se o mesmo código aparece agora no computador na sua frente.</p>
 <form method="post" action="/parear" class="actions">${csrfField(csrf)}<input type="hidden" name="codigo" value="${esc(pending.user_code)}"><button class="btn" name="acao" value="aprovar">Aprovar</button><button class="btn ghost" name="acao" value="recusar">Recusar</button></form>`
-  : `<ol><li><a href="/baixar">Baixe e abra o app Drippy</a> no computador.</li><li>Clique em <b>Parear</b>. O app mostra um código como <code>ABCD-2345</code>.</li><li>Digite o código aqui:</li></ol>
+  : `<ol><li>No computador, rode o comando de instalação (veja <a href="/baixar">Conectar computador</a>).</li><li>Ele mostra um código como <code>ABCD-2345</code>.</li><li>Digite o código aqui:</li></ol>
 <form method="get" action="/parear" class="row"><input name="codigo" value="${esc(code)}" placeholder="ABCD-2345" maxlength="9" required autocomplete="off" class="codeinput" autofocus><button class="btn">Continuar</button></form>`}`}</section>`});
 }
 
@@ -140,54 +144,127 @@ function dlItem(file, label, hint) {
   return `<a class="dl" href="/downloads/${file}"><b>${label}</b><span class="muted">${hint} · ${mb} MB</span></a>`;
 }
 export function downloadPage(user) {
-  const cmd = 'npx -y --allow-remote=all ' + BASE + '/drippy.tgz';
-  const exe = dlItem('Drippy-Windows.exe', 'Windows (.exe)', 'Windows 10 e 11, não precisa instalar nada');
-  const mac = dlItem('Drippy-macOS.zip', 'macOS (app)', 'Apple Silicon e Intel');
+  const cmd = CMD;
+  const exe = dlItem('Kukylink-Windows.exe', 'Windows (.exe)', 'Windows 10 e 11, não precisa instalar nada');
+  const mac = dlItem('Kukylink-macOS.zip', 'macOS (app)', 'Apple Silicon e Intel');
   return layout({title: 'Baixar app', user, body: `<section class="card narrow wide-ish"><h1>Conectar um computador</h1>
 <p>Abra o terminal no computador (no Windows: <b>PowerShell</b>; no Mac: <b>Terminal</b>) e rode:</p>
 <div class="bigcmd">${copy(cmd)}</div>
 <ol><li>Ele mostra um código e abre o navegador. Entre na sua conta e clique em <b>Aprovar</b>.</li>
-<li>Pronto: o Drippy fica rodando em segundo plano e liga sozinho quando o computador inicia.</li>
-<li>A IA usa a pasta <code>Drippy</code> dentro da sua pasta pessoal. Coloque lá os arquivos que ela pode acessar.</li></ol>
-<p class="muted">Precisa do <a href="https://nodejs.org" rel="noopener">Node.js</a> 18 ou mais novo (o mesmo exigido pelo Claude Code). Comandos que a IA quiser rodar aparecem no painel para você aprovar.</p>
-<p class="muted">No Android (Termux): instale com <code>pkg install nodejs</code> e rode <code>termux-wake-lock</code> antes, para o Drippy não parar quando a tela apaga.</p>
+<li>Pronto: o Kukylink fica rodando em segundo plano e liga sozinho quando o computador inicia.</li>
+<li>A IA usa a pasta <code>Kukylink</code> dentro da sua pasta pessoal. Coloque lá os arquivos que ela pode acessar.</li></ol>
+<p class="muted">Precisa do <a href="https://nodejs.org" rel="noopener">Node.js</a> 18 ou mais novo (o mesmo exigido pelo Claude Code). Arquivos de senhas e chaves (<code>.env</code>, chaves SSH, certificados) nunca são acessados.</p>
+<p class="muted">No Android (Termux): instale com <code>pkg install nodejs</code> e rode <code>termux-wake-lock</code> antes, para o Kukylink não parar quando a tela apaga.</p>
 <details><summary><b>Comandos úteis</b></summary><table>
 <tr><td><code>${esc(cmd)} status</code></td><td>está conectado?</td></tr>
 <tr><td><code>${esc(cmd)} pasta C:\\Projetos</code></td><td>trocar a pasta da IA</td></tr>
 <tr><td><code>${esc(cmd)} edicao off</code></td><td>só leitura</td></tr>
-<tr><td><code>${esc(cmd)} comandos off</code></td><td>sem comandos</td></tr>
+<tr><td><code>${esc(cmd)} comandos off</code></td><td>bloqueia comandos de terminal</td></tr>
 <tr><td><code>${esc(cmd)} logs</code></td><td>ver registros</td></tr>
 <tr><td><code>${esc(cmd)} stop</code> / <code>start</code></td><td>parar / iniciar</td></tr>
 <tr><td><code>${esc(cmd)} desinstalar</code></td><td>remover deste computador</td></tr></table>
 <p class="muted">Na instalação também dá para usar <code>--pasta CAMINHO</code>, <code>--somente-leitura</code> e <code>--sem-comandos</code>.</p></details>
 <h2 class="mt">Sem Node.js? App com janela</h2>
 <div class="dls">${exe}${mac}${dlItem('drippy-app.zip', 'Windows, Mac e Linux (.zip)', 'app com janela; no Windows o INICIAR.bat instala o Python sozinho')}</div>
-<p class="muted">Abra o app, clique em <b>Parear</b>, aprove no navegador, escolha a pasta e clique em <b>Conectar</b>.</p></section>`});
+<p class="muted">Esse app antigo ainda usa o nome Drippy. Abra o app, clique em <b>Parear</b>, aprove no navegador, escolha a pasta e clique em <b>Conectar</b>.</p></section>`});
 }
 
-export function adminPage({user, csrf, users, invites, stats, newInvite, mode}) {
+export function adminPage({user, csrf, users, invites, stats, newInvite, mode, support = []}) {
   return layout({title: 'Admin', user: {...user, csrf}, wide: true, body: `<h1 class="pagetitle">Administração</h1>
 <div class="tiles"><div class="tile"><span>Usuários</span><b>${stats.users}</b></div><div class="tile"><span>Computadores</span><b>${stats.devices}</b></div><div class="tile"><span>Online agora</span><b>${stats.online}</b></div><div class="tile"><span>Ações (24h)</span><b>${stats.actions24}</b></div></div>
 <div class="cols"><section class="card"><h2>Convites</h2><p class="muted">Cadastro: <b>${mode === 'open' ? 'aberto' : 'só com convite'}</b>.</p>
 ${newInvite ? `<div class="secret"><p>Link de convite:</p>${copy(BASE + '/criar-conta?convite=' + newInvite)}</div>` : ''}
 <form method="post" action="/admin/convites" class="row">${csrfField(csrf)}<input name="nota" placeholder="Para quem? (opcional)" maxlength="60"><input name="usos" type="number" min="1" max="100" value="1" title="Usos" class="num"><button class="btn sm">Gerar convite</button></form>
 ${invites.length ? `<table><tr><th>Código</th><th>Nota</th><th>Usos</th><th></th></tr>${invites.map(i => `<tr><td><code>${esc(i.code)}</code></td><td>${esc(i.note || '')}</td><td>${i.uses_left}</td><td><form method="post" action="/admin/convites/${esc(i.code)}/apagar">${csrfField(csrf)}<button class="btn sm ghost">Apagar</button></form></td></tr>`).join('')}</table>` : ''}</section>
-<section class="card"><h2>Usuários</h2><table><tr><th>Nome</th><th>E-mail</th><th>PCs</th><th>Desde</th><th></th></tr>${users.map(x => `<tr class="${x.disabled ? 'off' : ''}"><td>${esc(x.name)}${x.is_admin ? ' <span class="badge yes">admin</span>' : ''}</td><td>${esc(x.email)}</td><td>${x.devices}</td><td>${date(x.created_at)}</td><td>${x.id === user.id ? '' : `<form method="post" action="/admin/usuarios/${x.id}/${x.disabled ? 'ativar' : 'desativar'}">${csrfField(csrf)}<button class="btn sm ${x.disabled ? '' : 'ghost'}">${x.disabled ? 'Reativar' : 'Desativar'}</button></form>`}</td></tr>`).join('')}</table></section></div>`});
+<section class="card"><h2>Usuários</h2><table><tr><th>Nome</th><th>E-mail</th><th>PCs</th><th>Desde</th><th></th></tr>${users.map(x => `<tr class="${x.disabled ? 'off' : ''}"><td>${esc(x.name)}${x.is_admin ? ' <span class="badge yes">admin</span>' : ''}</td><td>${esc(x.email)}</td><td>${x.devices}</td><td>${date(x.created_at)}</td><td>${x.id === user.id ? '' : `<form method="post" action="/admin/usuarios/${x.id}/${x.disabled ? 'ativar' : 'desativar'}">${csrfField(csrf)}<button class="btn sm ${x.disabled ? '' : 'ghost'}">${x.disabled ? 'Reativar' : 'Desativar'}</button></form>`}</td></tr>`).join('')}</table></section></div>
+<section class="card"><h2>Suporte</h2>${support.length ? `<table><tr><th>Quando</th><th>De</th><th>Mensagem</th><th></th></tr>${support.map(m => `<tr class="${m.done ? 'off' : ''}"><td>${date(m.ts)}</td><td>${esc(m.name || '')}<br><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td class="pre">${esc(m.message)}</td><td>${m.done ? '' : `<form method="post" action="/admin/suporte/${m.id}/resolver">${csrfField(csrf)}<button class="btn sm ghost">Resolvido</button></form>`}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma mensagem.</p>'}</section>`});
 }
 
 export function statusPage({user, s}) {
   return layout({title: 'Status', user, body: `<section class="card narrow"><h1>Status</h1><p><span class="dot on"></span> <b>Operacional</b></p>
 <div class="tiles"><div class="tile"><span>Computadores online</span><b>${s.online}</b></div><div class="tile"><span>Ações nas últimas 24h</span><b>${s.actions24}</b></div><div class="tile"><span>No ar há</span><b>${s.uptime}</b></div></div>
-<p class="muted">Versão ${esc(s.version)}. Endpoint MCP: <code>${esc(MCP_URL)}</code></p></section>`});
+<p class="muted">Versão ${esc(s.version)}. Servidor MCP: <code>${esc(MCP_URL)}</code></p></section>`});
 }
 
 export function securityPage(user) {
-  return layout({title: 'Segurança e privacidade', user, body: `<section class="card narrow"><h1>Segurança e privacidade</h1>
-<ul class="ticks"><li><b>Uma pasta só.</b> O app recusa caminhos fora da pasta escolhida, inclusive atalhos e links simbólicos que apontem para fora.</li>
-<li><b>Permissões começam desligadas.</b> Edição e comandos só funcionam se você ligar no próprio computador.</li>
-<li><b>Comandos pedem aprovação.</b> Cada comando aparece na sua tela, e nada roda sem você clicar em Permitir.</li>
-<li><b>Apagar é recuperável.</b> Itens apagados vão para <code>.drippy-lixeira</code> dentro da pasta.</li>
-<li><b>Login padrão OAuth 2.1 com PKCE.</b> Claude e ChatGPT nunca veem sua senha, e você pode revogar o acesso no painel.</li>
-<li><b>Sem armazenamento de arquivos.</b> O conteúdo passa pelo servidor só durante o pedido e não é guardado. O registro de atividade guarda só o nome da ação e o caminho, por 90 dias.</li>
-<li><b>Credenciais protegidas.</b> Senhas com scrypt e tokens guardados só como hash.</li></ul></section>`});
+  return layout({title: 'Segurança', user, body: `<section class="card narrow"><h1>Segurança</h1>
+<ul class="ticks"><li><b>Uma pasta só.</b> O Kukylink recusa caminhos fora da pasta escolhida, inclusive atalhos e links simbólicos que apontem para fora.</li>
+<li><b>Senhas e chaves ficam de fora.</b> Arquivos como <code>.env</code>, chaves SSH, certificados, cofres de senha e dados de login de navegadores são recusados, mesmo dentro da pasta.</li>
+<li><b>Você decide o que vale.</b> Edição pode ser desligada (<code>edicao off</code>). Comandos de terminal só existem no endereço avançado e cada um precisa da sua aprovação no painel.</li>
+<li><b>Apagar é recuperável.</b> Itens apagados vão para <code>.kukylink-lixeira</code> dentro da pasta.</li>
+<li><b>Login padrão OAuth 2.1 com PKCE.</b> ChatGPT e Claude nunca veem sua senha, e você pode revogar o acesso no painel a qualquer momento.</li>
+<li><b>Seus arquivos não ficam guardados.</b> O conteúdo passa pelo servidor só durante o pedido. O registro de atividade guarda o nome da ação e o caminho, por 90 dias.</li>
+<li><b>Credenciais protegidas.</b> Senhas com scrypt e tokens guardados só como hash.</li></ul>
+<p class="muted">Veja também a <a href="/privacidade">Política de privacidade</a>.</p></section>`});
+}
+
+const UPDATED = '8 de dezembro de 2026';
+
+export function privacyPage(user) {
+  return layout({title: 'Política de privacidade', user, body: `<section class="card narrow prose"><h1>Política de privacidade</h1>
+<p class="muted">Kukylink, operado por Kuky Solutions · atualizada em ${UPDATED} · <a href="#en">English below</a></p>
+<h2>O que é o Kukylink</h2><p>O Kukylink liga assistentes de IA (como ChatGPT e Claude) a uma pasta que você escolhe no seu próprio computador. Um programa instalado por você no computador ("agente") executa os pedidos da IA só dentro dessa pasta.</p>
+<h2>Dados que coletamos</h2><ul>
+<li><b>Conta:</b> nome, e-mail e senha (guardada só como hash scrypt).</li>
+<li><b>Computadores:</b> nome do computador, sistema operacional, versão do agente, nome da pasta compartilhada, permissões e último horário online.</li>
+<li><b>Registro de atividade:</b> data, computador, nome da ação (ex.: "read_file"), o caminho ou texto buscado e se deu certo.</li>
+<li><b>Conexões:</b> nome do aplicativo de IA que você autorizou e tokens de acesso (guardados só como hash).</li>
+<li><b>Suporte:</b> nome, e-mail e mensagem que você enviar pelo formulário.</li></ul>
+<h2>O que não guardamos</h2><p>O conteúdo dos seus arquivos e as respostas dos comandos passam pelo servidor só para chegar à IA que pediu e não são gravados. Não guardamos suas conversas com a IA. Não usamos cookies de rastreamento nem ferramentas de análise; o único cookie é o de login.</p>
+<h2>Para que usamos</h2><p>Só para fazer o serviço funcionar: entrar na conta, entregar pedidos ao computador certo, mostrar sua atividade no painel, proteger contra abuso e responder ao suporte. Não vendemos dados e não usamos seus dados para anúncios nem para treinar modelos de IA.</p>
+<h2>Com quem compartilhamos</h2><ul><li><b>O aplicativo de IA que você conectou</b> (por exemplo, OpenAI/ChatGPT ou Anthropic/Claude) recebe o resultado de cada ferramenta que ele chamar, inclusive conteúdo de arquivos que ele pediu para ler. O uso desses dados por eles segue a política de privacidade de cada um.</li>
+<li><b>Provedor de hospedagem</b> do servidor (Hostinger), que armazena o banco de dados.</li>
+<li>Autoridades, só quando a lei exigir.</li></ul>
+<h2>Por quanto tempo</h2><ul><li>Registro de atividade: 90 dias.</li><li>Mensagens de suporte: até 1 ano.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
+<h2>Seus controles</h2><ul><li>Ver toda a atividade e remover computadores no <a href="/painel">painel</a>.</li><li>Revogar o acesso de qualquer IA conectada no painel.</li><li>Desligar a edição ou desinstalar o agente com um comando.</li><li>Apagar sua conta no painel (<b>Conta e senha → Apagar conta</b>): conta, computadores, tokens e registros são apagados na hora.</li><li>Pedir acesso, correção ou exclusão pelo <a href="/suporte">suporte</a>, conforme a LGPD.</li></ul>
+<h2>Segurança</h2><p>Conexões só por HTTPS, senhas com scrypt, tokens guardados como hash, acesso limitado à pasta escolhida e bloqueio de arquivos de credenciais. Detalhes em <a href="/seguranca">Segurança</a>.</p>
+<h2>Contato</h2><p>Pelo <a href="/suporte">formulário de suporte</a>.</p>
+<hr><h1 id="en">Privacy policy (English)</h1>
+<p class="muted">Kukylink, operated by Kuky Solutions · last updated December 8, 2026</p>
+<p><b>What Kukylink is.</b> Kukylink connects AI assistants (such as ChatGPT and Claude) to one folder you choose on your own computer. An agent program you install on that computer carries out the assistant's requests inside that folder only.</p>
+<p><b>Data we collect.</b> Account: name, email, password (stored only as a scrypt hash). Computers: computer name, operating system, agent version, shared folder name, permissions, last time online. Activity log: time, computer, action name (e.g. "read_file"), the path or search text, and whether it succeeded. Connections: name of each AI app you authorized and access tokens (stored only as hashes). Support: the name, email and message you send through the form.</p>
+<p><b>What we don't store.</b> File contents and command output pass through the server only to reach the AI app that requested them and are not saved. We don't store your AI conversations. No tracking cookies or analytics; the only cookie is the login session.</p>
+<p><b>Purposes.</b> Only to run the service: sign-in, routing requests to the right computer, showing your activity, abuse prevention and support. We don't sell data or use it for ads or AI training.</p>
+<p><b>Recipients.</b> The AI app you connected (e.g. OpenAI/ChatGPT, Anthropic/Claude) receives the result of each tool it calls, including file contents it asked to read; their use is governed by their own privacy policies. Our hosting provider (Hostinger) stores the database. Authorities, only when legally required.</p>
+<p><b>Retention.</b> Activity log: 90 days. Support messages: up to 1 year. Sessions and tokens: until they expire (session 30 days, access token 1 hour, refresh token 60 days) or are revoked. Account and computers: until you delete the account.</p>
+<p><b>Your controls.</b> See all activity and remove computers in the dashboard; revoke any connected AI app; turn editing off or uninstall the agent with one command; delete your account in the dashboard (Account → Delete account), which immediately erases the account, computers, tokens and logs; request access, correction or deletion through <a href="/suporte">support</a>.</p>
+<p><b>Contact.</b> Through the <a href="/suporte">support form</a>.</p></section>`});
+}
+
+export function termsPage(user) {
+  return layout({title: 'Termos de uso', user, body: `<section class="card narrow prose"><h1>Termos de uso</h1>
+<p class="muted">Kukylink, operado por Kuky Solutions · atualizados em ${UPDATED} · <a href="#en">English below</a></p>
+<ol><li><b>O serviço.</b> O Kukylink permite que assistentes de IA que você conectar acessem uma pasta escolhida por você nos seus próprios computadores. O serviço é gratuito e oferecido "no estado em que se encontra".</li>
+<li><b>Sua conta.</b> Você é responsável pela sua senha e pelo que conectar à sua conta. Só instale o agente em computadores que são seus ou que você tem autorização para usar.</li>
+<li><b>Uso permitido.</b> É proibido usar o Kukylink para acessar computadores de outras pessoas sem consentimento, para vigiar alguém, para distribuir malware ou para qualquer atividade ilegal.</li>
+<li><b>O que a IA faz.</b> Ações feitas pela IA na pasta compartilhada são pedidas por você ou pelo assistente que você conectou. Revise o que permite: edição pode ser desligada e apagados vão para uma lixeira recuperável. Faça backup do que for importante.</li>
+<li><b>Disponibilidade.</b> Podemos mudar, suspender ou encerrar o serviço ou contas que violem estes termos.</li>
+<li><b>Responsabilidade.</b> Na extensão permitida pela lei, a Kuky Solutions não responde por perda de dados ou danos indiretos decorrentes do uso.</li>
+<li><b>Privacidade.</b> Veja a <a href="/privacidade">Política de privacidade</a>.</li>
+<li><b>Lei aplicável.</b> Leis da República Federativa do Brasil.</li></ol>
+<hr><h1 id="en">Terms of use (English)</h1>
+<ol><li><b>Service.</b> Kukylink lets AI assistants you connect access one folder you choose on your own computers. It is free and provided "as is".</li>
+<li><b>Your account.</b> You are responsible for your password and for what you connect. Only install the agent on computers you own or are authorized to use.</li>
+<li><b>Acceptable use.</b> Don't use Kukylink to access other people's computers without consent, to monitor anyone, to distribute malware, or for anything illegal.</li>
+<li><b>AI actions.</b> Actions in the shared folder are requested by you or the assistant you connected. Editing can be turned off and deletions go to a recoverable trash. Keep backups of important files.</li>
+<li><b>Availability.</b> We may change, suspend or end the service, or accounts that break these terms.</li>
+<li><b>Liability.</b> To the extent permitted by law, Kuky Solutions is not liable for data loss or indirect damages.</li>
+<li><b>Law.</b> Laws of Brazil.</li></ol></section>`});
+}
+
+export function supportPage(user, {sent, error, csrf} = {}) {
+  return layout({title: 'Suporte', user: user && csrf ? {...user, csrf} : user, body: `<section class="card narrow"><h1>Suporte</h1>
+${sent ? '<p class="flash">Mensagem enviada. Respondemos pelo e-mail informado.</p>' : ''}${error ? `<p class="alert">${esc(error)}</p>` : ''}
+<details><summary><b>Perguntas frequentes</b></summary><ul class="ticks">
+<li><b>O computador aparece offline.</b> Rode <code>${esc(CMD)} status</code> nele. Se estiver parado, use <code>start</code>.</li>
+<li><b>A IA diz que não pode editar.</b> A edição está desligada nesse computador; ligue com <code>${esc(CMD)} edicao on</code>.</li>
+<li><b>Como remover tudo?</b> Rode <code>${esc(CMD)} desinstalar</code> no computador e apague a conta no painel.</li>
+<li><b>Recuperar um arquivo apagado:</b> ele está em <code>.kukylink-lixeira</code> dentro da pasta.</li></ul></details>
+<form method="post" action="/suporte" class="form">${user && csrf ? `<input type="hidden" name="_csrf" value="${esc(csrf)}">` : ''}
+<label>Nome<input name="nome" maxlength="60" value="${esc(user?.name || '')}"></label>
+<label>E-mail para resposta<input name="email" type="email" required maxlength="120" value="${esc(user?.email || '')}"></label>
+<label>Mensagem<textarea name="mensagem" required minlength="10" maxlength="4000" rows="6"></textarea></label>
+<label class="hp" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
+<button class="btn">Enviar</button></form>
+<p class="muted">English is fine. Status do serviço: <a href="/status">/status</a>.</p></section>`});
 }

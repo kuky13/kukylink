@@ -6,11 +6,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from e2e_lib import browser, req, csrf_of, check, fails  # noqa: E402
 
 BASE, EMAIL, PW = sys.argv[1:4]
-home = pathlib.Path(tempfile.mkdtemp(prefix='drippy-home-'))
-ws = pathlib.Path(tempfile.mkdtemp(prefix='drippy-pasta-'))
+home = pathlib.Path(tempfile.mkdtemp(prefix='kl-home-'))
+ws = pathlib.Path(tempfile.mkdtemp(prefix='kl-pasta-'))
 (ws / 'nota.txt').write_text('olá do npx\n', encoding='utf-8')
-env = {**os.environ, 'DRIPPY_HOME': str(home), 'DRIPPY_NO_SERVICE': '1', 'DRIPPY_NO_BROWSER': '1', 'NO_COLOR': '1'}
-NPX = ['npx', '-y', '--allow-remote=all', f'{BASE}/drippy.tgz']
+(ws / '.env').write_text('SENHA_SECRETA=xyz123\n')
+(ws / 'chaves').mkdir()
+(ws / 'chaves' / 'id_ed25519').write_text('SENHA_SECRETA chave\n')
+env = {**os.environ, 'KUKYLINK_HOME': str(home), 'KUKYLINK_NO_SERVICE': '1', 'KUKYLINK_NO_BROWSER': '1', 'NO_COLOR': '1'}
+NPX = ['npx', '-y', '--allow-remote=all', f'{BASE}/kukylink.tgz']
 
 
 def drippy(*args, timeout=60):
@@ -40,7 +43,7 @@ s, _, page = req(BASE, adm, 'POST', '/parear', {'_csrf': csrf_of(page), 'codigo'
 check('aprovado no site', 'foi conectado' in page, page[:200])
 rest = p.communicate(timeout=60)[0]
 check('npx termina dizendo Conectado', 'Conectado!' in rest, rest)
-check('instalou cópia permanente', (home / 'app' / 'drippy.mjs').exists())
+check('instalou cópia permanente', (home / 'app' / 'kukylink.mjs').exists())
 st = drippy('status')
 check('status mostra conectado', 'Conectado' in st, st)
 
@@ -54,10 +57,10 @@ CSRF = csrf_of(page)
 mid = 0
 
 
-def tool(name, **args):
+def tool(name, _ep='/mcp', **args):
     global mid
     mid += 1
-    s, _, b = req(BASE, browser(), 'POST', '/mcp', {'jsonrpc': '2.0', 'id': mid, 'method': 'tools/call', 'params': {'name': name, 'arguments': args}},
+    s, _, b = req(BASE, browser(), 'POST', _ep, {'jsonrpc': '2.0', 'id': mid, 'method': 'tools/call', 'params': {'name': name, 'arguments': args}},
                   {'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/json, text/event-stream'}, form=False)
     r = json.loads(b)['result']
     c = r['content'][0]
@@ -73,9 +76,31 @@ check('write_file (edição ligada por padrão)', not err and (ws / 'sub' / 'nov
 err, txt = tool('read_file', path='../' + home.name + '/config.json')
 check('não sai da pasta', err and 'fora da pasta' in txt, txt)
 
+def tools_at(ep):
+    s, _, b = req(BASE, browser(), 'POST', ep, {'jsonrpc': '2.0', 'id': 99, 'method': 'tools/list'},
+                  {'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/json, text/event-stream'}, form=False)
+    return {t['name']: t for t in json.loads(b)['result']['tools']}
+
+
+pub, adv = tools_at('/mcp'), tools_at('/mcp/avancado')
+check('/mcp público não tem run_command', 'run_command' not in pub and 'read_file' in pub, list(pub))
+check('/mcp/avancado tem run_command', 'run_command' in adv, list(adv))
+check('toda ferramenta tem as 3 anotações explícitas', all(all(k in t.get('annotations', {}) for k in ('readOnlyHint', 'destructiveHint', 'openWorldHint')) for t in pub.values()), '')
+check('write_file marcado destrutivo', pub['write_file']['annotations']['destructiveHint'] is True and pub['read_file']['annotations']['readOnlyHint'] is True)
+err, txt = tool('read_file', path='.env')
+check('.env é recusado', err and 'segurança' in txt, txt)
+err, txt = tool('read_file', path='chaves/id_ed25519')
+check('chave SSH é recusada', err and 'segurança' in txt, txt)
+err, txt = tool('grep', query='SENHA_SECRETA')
+check('grep não vasculha arquivos secretos', 'xyz123' not in txt and 'id_ed25519' not in txt, txt)
+err, txt = tool('search_files', pattern='*')
+check('search_files esconde arquivos secretos', '.env' not in txt and 'id_ed25519' not in txt and 'nota.txt' in txt, txt)
+err, txt = tool('run_command', command='echo oi')
+check('run_command não existe em /mcp', err, txt)
+
 # 3. run_command waits for approval in the dashboard
 result = {}
-th = threading.Thread(target=lambda: result.update(zip(('err', 'txt'), tool('run_command', command='echo aprovado-no-painel'))))
+th = threading.Thread(target=lambda: result.update(zip(('err', 'txt'), tool('run_command', '/mcp/avancado', command='echo aprovado-no-painel'))))
 th.start()
 pending = []
 for _ in range(30):
@@ -89,7 +114,7 @@ s, _, b = req(BASE, adm, 'POST', '/painel/aprovacoes/' + pending[0]['id'], {'_cs
 th.join(60)
 check('comando roda depois de aprovado', not result.get('err') and 'aprovado-no-painel' in result.get('txt', ''), result)
 
-th = threading.Thread(target=lambda: result.update(zip(('err', 'txt'), tool('run_command', command='echo nao-devia'))))
+th = threading.Thread(target=lambda: result.update(zip(('err', 'txt'), tool('run_command', '/mcp/avancado', command='echo nao-devia'))))
 th.start()
 for _ in range(30):
     s, _, b = req(BASE, adm, 'GET', '/painel/aprovacoes.json')
