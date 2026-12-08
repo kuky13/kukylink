@@ -1,0 +1,4 @@
+Pending invoices (sample data)
+- INV-1042  Northwind Studio   USD 1,200.00  due 2026-12-15
+- INV-1047  Blue Harbor Cafe   USD   480.00  due 2026-12-20
+- INV-1051  Pixel & Co         USD 2,950.00  due 2027-01-05

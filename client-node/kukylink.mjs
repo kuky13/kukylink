@@ -291,7 +291,7 @@ async function daemon() {
   log(`iniciado v${VERSION} · pasta ${ws.root} · edição ${ws.write ? 'sim' : 'não'} · comandos ${ws.commands ? 'sim' : 'não'}`);
   let connected = false, backoff = 2000, nextUpdate = Date.now() + 60_000;
   while (true) {
-    if (Date.now() > nextUpdate) {
+    if (!ENV('NO_UPDATE') && Date.now() > nextUpdate) {
       nextUpdate = Date.now() + 6 * 3600e3;
       const v = await fetchUpdate(c.server);
       if (v) {

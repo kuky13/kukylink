@@ -1,0 +1,27 @@
+[Unit]
+Description=Kukylink demo computer (review account, sample data)
+After=drippy-mcp.service
+
+[Service]
+Type=simple
+User=kuky
+Group=kuky
+Environment=KUKYLINK_HOME=/var/lib/kukylink-demo/home KUKYLINK_NO_SERVICE=1 KUKYLINK_NO_UPDATE=1 NODE_NO_WARNINGS=1
+# Fresh sample data on every start; RuntimeMaxSec restarts (and so resets) it daily.
+ExecStartPre=/usr/bin/rsync -a --delete /opt/drippy-mcp-v2/deploy/demo-data/ /var/lib/kukylink-demo/pasta/
+ExecStart=/usr/bin/node /opt/drippy-mcp-v2/client-node/kukylink.mjs run
+Restart=always
+RestartSec=5
+RuntimeMaxSec=1d
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/kukylink-demo
+InaccessiblePaths=/var/lib/drippy-mcp /var/lib/drippy-node /etc/caddy
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
