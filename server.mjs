@@ -12,6 +12,8 @@ import {buildServer} from './src/mcp.mjs';
 import {poll, result, presence, pendingApprovals, decide} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
+import QRCode from 'qrcode';
+import {PIX, PIX_CODE} from './src/pix.mjs';
 import {mountAccount, afterPassword, welcome, securityStatus} from './src/account.mjs';
 import {cleanupSecurity} from './src/security.mjs';
 
@@ -88,6 +90,9 @@ app.get('/baixar', (req, res) => res.send(V.downloadPage(req.user)));
 app.get('/seguranca', (req, res) => res.send(V.securityPage(req.user)));
 app.get(['/privacidade', '/privacy'], (req, res) => res.send(V.privacyPage(req.user)));
 app.get(['/termos', '/terms'], (req, res) => res.send(V.termsPage(req.user)));
+// ---------- "pague um cafezinho" (Pix donation) ----------
+const PIX_QR = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(PIX_CODE, {type: 'svg', margin: 1})).toString('base64');
+for (const p of ['/cafe', '/pix', '/doar']) app.get(p, (req, res) => res.send(V.cafePage(req.user, {qr: PIX_QR, code: PIX_CODE, pix: PIX})));
 app.get(['/suporte', '/support'], (req, res) => res.send(V.supportPage(req.user, {sent: req.query.ok === '1', csrf: req.csrf})));
 app.post('/suporte', (req, res) => {
   const b = req.body || {}, again = error => res.status(400).send(V.supportPage(req.user, {error, csrf: req.csrf}));
