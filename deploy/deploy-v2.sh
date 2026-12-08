@@ -22,7 +22,7 @@ ExecStart=
 ExecStart=/usr/bin/node $DST/server.mjs
 Environment=DRIPPY_DB=/var/lib/drippy-mcp/v2.sqlite
 Environment=DRIPPY_BASE_URL=https://mcp.kuky.solutions
-Environment=DRIPPY_SIGNUP=invite
+Environment=DRIPPY_SIGNUP=open
 Environment=NODE_NO_WARNINGS=1
 UNIT
 systemctl daemon-reload
