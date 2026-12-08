@@ -1,5 +1,5 @@
-// Account security: TOTP two-step login (RFC 6238), recovery codes, one-time codes by e-mail/SMS,
-// encryption of stored secrets, and the outgoing e-mail/SMS queue.
+// Account security: TOTP two-step login (RFC 6238), recovery codes, one-time codes by e-mail/WhatsApp,
+// encryption of stored secrets, and the outgoing e-mail/WhatsApp queue.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHmac, createCipheriv, createDecipheriv, randomBytes, randomInt, timingSafeEqual} from 'node:crypto';
@@ -33,7 +33,7 @@ export function cleanupSecurity() {
   db.prepare('DELETE FROM outbox WHERE ts<?').run(now() - 30 * 864e5);
 }
 
-// ---------- encryption at rest (TOTP secrets, SMTP/SMS credentials) ----------
+// ---------- encryption at rest (TOTP secrets, SMTP credentials) ----------
 const KEY_FILE = process.env.KUKYLINK_KEY_FILE || path.join(path.dirname(process.env.DRIPPY_DB || '/var/lib/drippy-mcp/v2.sqlite'), 'kukylink.key');
 function key() {
   try { return Buffer.from(fs.readFileSync(KEY_FILE, 'utf8').trim(), 'base64'); }
@@ -106,10 +106,10 @@ export function useRecoveryCode(uid, code) {
 }
 export const recoveryLeft = uid => db.prepare('SELECT count(*) n FROM recovery_codes WHERE user_id=? AND used_at IS NULL').get(uid).n;
 
-// ---------- one-time codes sent by e-mail, SMS or WhatsApp ----------
+// ---------- one-time codes sent by e-mail or WhatsApp ----------
 // purpose: verify_email | verify_recovery | verify_phone | login_recovery | reset_password
-// channel is the address being proven: email | recovery | phone. via (phone only): whatsapp | sms.
-export async function sendOtp({userId, purpose, channel, target, via, ttlMin = 10}) {
+// channel is the address being proven: email | recovery | phone (codes to the phone go by WhatsApp).
+export async function sendOtp({userId, purpose, channel, target, ttlMin = 10}) {
   const code = String(randomInt(0, 1e6)).padStart(6, '0'), id = randomUUID();
   db.prepare('UPDATE otp SET used=1 WHERE user_id IS ? AND purpose=? AND channel=? AND used=0').run(userId, purpose, channel);
   db.prepare('INSERT INTO otp(id,user_id,purpose,channel,target,code,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)')
@@ -117,9 +117,7 @@ export async function sendOtp({userId, purpose, channel, target, via, ttlMin = 1
   const what = {verify_email: 'confirmar seu e-mail', verify_recovery: 'confirmar seu e-mail de recuperação', verify_phone: 'confirmar seu telefone',
     login_recovery: 'recuperar o acesso à sua conta', reset_password: 'redefinir sua senha'}[purpose] || 'continuar';
   if (channel === 'phone') {
-    via = via || (waReady() ? 'whatsapp' : 'sms');
-    if (via === 'whatsapp') await sendWhatsApp(target, `🔐 *Kukylink*\n\nSeu código para ${what}: *${code}*\n\nVale por ${ttlMin} minutos. Não compartilhe com ninguém — a equipe Kukylink nunca pede este código.`);
-    else await sendSms(target, `Kukylink: seu codigo e ${code}. Vale ${ttlMin} min. Nao compartilhe.`);
+    await sendWhatsApp(target, `Kukylink: seu código para ${what} é ${code}. Vale ${ttlMin} minutos.`, {code, purpose: 'Para ' + what, ttlMin});
   } else {
     await sendMail(target, `${code} é seu código Kukylink`, `Use o código abaixo para ${what}. Ele vale por ${ttlMin} minutos.\n\nSe não foi você que pediu, ignore este e-mail e troque sua senha.`,
       {title: `Seu código para ${what}`, code});
@@ -136,16 +134,15 @@ export function checkOtp({userId, purpose, channel, code}) {
   return good ? {ok: true, target: row.target} : {ok: false, error: 'Código incorreto.'};
 }
 
-// ---------- outgoing e-mail, SMS and WhatsApp ----------
+// ---------- outgoing e-mail and WhatsApp ----------
 const sealedSetting = k => { const v = getSetting(k); try { return v ? unseal(v) : ''; } catch { return ''; } };
-const PLAIN = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_from', 'sms_provider', 'twilio_sid', 'twilio_from', 'smsgate_url', 'smsgate_user'];
-const SEALED = ['smtp_pass', 'twilio_token', 'smsgate_pass'];
+const PLAIN = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_from'];
+const SEALED = ['smtp_pass'];
 export function channelsConfig() {
   const c = {};
   for (const k of PLAIN) c[k] = getSetting(k) || '';
   for (const k of SEALED) c[k + '_set'] = !!getSetting(k);
   c.smtp_port ||= '587';
-  c.smsgate_url ||= SMSGATE_CLOUD;
   return c;
 }
 export function saveChannels(b) {
@@ -154,13 +151,6 @@ export function saveChannels(b) {
   transport = null;
 }
 export const emailReady = () => !!(getSetting('smtp_host') && getSetting('smtp_user') && getSetting('smtp_pass'));
-const SMSGATE_CLOUD = 'https://api.sms-gate.app/3rdparty/v1';
-export const smsReady = () => {
-  const p = getSetting('sms_provider');
-  if (p === 'twilio') return !!(getSetting('twilio_sid') && getSetting('twilio_token') && getSetting('twilio_from'));
-  if (p === 'smsgate') return !!(getSetting('smsgate_user') && getSetting('smsgate_pass'));
-  return false;
-};
 
 let transport = null;
 function mailer() {
@@ -216,28 +206,6 @@ export async function sendMail(to, subject, text, {title, code, button} = {}) {
   } catch (e) { logOut('email', to, safeSubject(subject), 'erro', e.message); throw new Error('Não foi possível enviar o e-mail agora. Tente de novo em instantes.'); }
 }
 
-export async function sendSms(to, body) {
-  const provider = getSetting('sms_provider');
-  if (!smsReady()) { logOut('sms', to, 'código', 'não configurado'); throw new Error('O envio de SMS ainda não está disponível.'); }
-  try {
-    let r;
-    if (provider === 'smsgate') {
-      // SMS Gateway for Android (open source): an Android phone sends the SMS with its own SIM.
-      const base = (getSetting('smsgate_url') || SMSGATE_CLOUD).replace(/\/$/, '');
-      r = await fetch(base + '/message', {method: 'POST', signal: AbortSignal.timeout(15000),
-        headers: {Authorization: 'Basic ' + Buffer.from(getSetting('smsgate_user') + ':' + sealedSetting('smsgate_pass')).toString('base64'), 'Content-Type': 'application/json'},
-        body: JSON.stringify({textMessage: {text: body}, phoneNumbers: [to], ttl: 600})});
-    } else {
-      const sid = getSetting('twilio_sid');
-      r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {method: 'POST', signal: AbortSignal.timeout(15000),
-        headers: {Authorization: 'Basic ' + Buffer.from(sid + ':' + sealedSetting('twilio_token')).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded'},
-        body: new URLSearchParams({To: to, From: getSetting('twilio_from'), Body: body})});
-    }
-    if (!r.ok) throw new Error(`${provider} HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    logOut('sms', to, 'código', 'enviado');
-  } catch (e) { logOut('sms', to, 'código', 'erro', e.message); throw new Error('Não foi possível enviar o SMS agora. Tente de novo em instantes.'); }
-}
-
 // WhatsApp goes through the local kukylink-whatsapp service (see whatsapp/wa.mjs).
 const WA_URL = (process.env.KUKYLINK_WA_URL || 'http://127.0.0.1:18790').replace(/\/$/, '');
 const WA_TOKEN_FILE = process.env.KUKYLINK_WA_TOKEN_FILE || '/var/lib/kukylink-wa/token';
@@ -258,13 +226,13 @@ export async function waStatus() {
   return waCache.s;
 }
 export const waReady = () => waCache.s.state === 'open';
-export const phoneReady = () => waReady() || smsReady();
+export const phoneReady = () => waReady();
 setInterval(() => { if (waToken()) waStatus(); }, 15000).unref();
 if (waToken()) waStatus();
-export async function sendWhatsApp(to, text) {
+export async function sendWhatsApp(to, text, card = null) {
   if (!waReady()) { logOut('whatsapp', to, 'código', 'não conectado'); throw new Error('O envio por WhatsApp não está disponível agora.'); }
-  try { await waCall('POST', '/send', {to, text}); logOut('whatsapp', to, 'código', 'enviado'); }
-  catch (e) { logOut('whatsapp', to, 'código', 'erro', e.message); throw new Error(/não tem WhatsApp/.test(e.message) ? 'Este número não tem WhatsApp. Tente por SMS.' : 'Não foi possível enviar pelo WhatsApp agora. Tente de novo.'); }
+  try { await waCall('POST', '/send', {to, text, card}); logOut('whatsapp', to, 'código', 'enviado'); }
+  catch (e) { logOut('whatsapp', to, 'código', 'erro', e.message); throw new Error(/não tem WhatsApp/.test(e.message) ? 'Este número não tem WhatsApp.' : 'Não foi possível enviar pelo WhatsApp agora. Tente de novo.'); }
 }
 
 // Security notice to every verified address of the account. Never throws.
