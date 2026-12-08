@@ -1,30 +1,42 @@
 #!/usr/bin/env node
-// Drippy agent: connects one folder of this computer to your Drippy account so Claude/ChatGPT can use it.
-//   npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz            install, pair, and run in the background
-//   npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz status     (also: stop, start, logs, pasta, edicao, comandos, desinstalar)
+// Kukylink agent: connects one folder of this computer to your Kukylink account so ChatGPT/Claude can use it.
+//   npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz            install, pair, and run in the background
+//   npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz status     (also: stop, start, logs, pasta, edicao, comandos, desinstalar)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '2.1.1';
+const VERSION = '3.0.0';
 const HOME = os.homedir();
-const DIR = process.env.DRIPPY_HOME || path.join(HOME, '.drippy');
+const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
+const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
+// Agents installed before the rename to Kukylink live here (only the npx agent: it has app/drippy.mjs).
+const LEGACY = ENV('LEGACY_HOME') || (ENV('HOME') ? null : path.join(HOME, '.drippy'));
 const APP = path.join(DIR, 'app');
 const CONF = path.join(DIR, 'config.json');
 const STATE = path.join(DIR, 'state.json');
-const LOG = path.join(DIR, 'drippy.log');
-const PID = path.join(DIR, 'drippy.pid');
+const LOG = path.join(DIR, 'kukylink.log');
+const PID = path.join(DIR, 'kukylink.pid');
 const SELF = fileURLToPath(import.meta.url);
-const INSTALLED = path.join(APP, 'drippy.mjs');
-const TRASH = '.drippy-lixeira';
-const SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', 'venv', TRASH, '.next', 'dist', 'build']);
+const INSTALLED = path.join(APP, 'kukylink.mjs');
+const TRASH = '.kukylink-lixeira';
+const SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', 'venv', TRASH, '.drippy-lixeira', '.next', 'dist', 'build']);
+// Credentials and keys are never read, written, listed in searches or grepped, even inside the shared folder.
+const SECRET = [
+  /(^|\/)\.env(\.[^/]*)?$/i, /(^|\/)\.(ssh|gnupg|aws|azure|kube|docker)(\/|$)/i, /(^|\/)\.config\/(gcloud|gh)(\/|$)/i,
+  /(^|\/)id_(rsa|dsa|ecdsa|ed25519)[^/]*$/i, /\.(pem|key|p12|pfx|jks|keystore|kdbx|ovpn|asc|gpg)$/i,
+  /(^|\/)\.(npmrc|pypirc|netrc|git-credentials|pgpass)$/i, /(^|\/)credentials(\.[a-z]+)?$/i,
+  /(^|\/)(secrets?|tokens?)\.(json|ya?ml|toml|txt)$/i, /(^|\/)(Login Data|Cookies|Web Data|key[34]\.db|logins\.json)$/i,
+  /(^|\/)\.kukylink(\/|$)/i, /(^|\/)\.drippy(\/|$)/i
+];
+const isSecret = rel => SECRET.some(rx => rx.test(rel));
 const IMAGES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'};
 const TEXT_LIMIT = 256 * 1024, IMAGE_LIMIT = 4 * 1024 * 1024;
 const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
-const NO_SERVICE = !!process.env.DRIPPY_NO_SERVICE; // tests: skip autostart registration
-const NPX = 'npx -y --allow-remote=all https://mcp.kuky.solutions/drippy.tgz';
+const NO_SERVICE = !!ENV('NO_SERVICE'); // tests: skip autostart registration
+const NPX = 'npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz';
 
 // ---------------- config / state ----------------
 const readJson = (f, d = {}) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -51,7 +63,7 @@ const stamp = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
 async function post(server, p, body, token, timeoutMs = 15000) {
   const r = await fetch(server + p, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
-    headers: {'Content-Type': 'application/json', 'User-Agent': `drippy-node/${VERSION}`, ...(token ? {Authorization: 'Bearer ' + token} : {})},
+    headers: {'Content-Type': 'application/json', 'User-Agent': `kukylink-node/${VERSION}`, ...(token ? {Authorization: 'Bearer ' + token} : {})},
     body: JSON.stringify(body)
   });
   const text = await r.text();
@@ -78,6 +90,7 @@ class Workspace {
     while (!fs.existsSync(existing)) { rest.unshift(path.basename(existing)); existing = path.dirname(existing); }
     const real = path.join(fs.realpathSync(existing), ...rest);
     if (!this.inside(real)) throw new Error('caminho fora da pasta compartilhada');
+    if (isSecret(this.rel(real))) throw new Error('por segurança, arquivos de senhas, chaves e credenciais não são acessados');
     if (mustExist && rest.length) throw new Error(`não existe: ${p}`);
     return real;
   }
@@ -137,6 +150,7 @@ class Workspace {
       let entries; try { entries = fs.readdirSync(d, {withFileTypes: true}); } catch { continue; }
       for (const e of entries) {
         const full = path.join(d, e.name);
+        if (isSecret(this.rel(full))) continue;
         if (e.isDirectory()) { if (!SKIP.has(e.name)) stack.push(full); }
         else if (e.isFile()) yield full;
       }
@@ -168,7 +182,7 @@ class Workspace {
     }
     return hits.length ? hits.join('\n') : 'Nenhuma ocorrência.';
   }
-  atomicWrite(real, text) { const tmp = real + '.drippy-tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, real); }
+  atomicWrite(real, text) { const tmp = real + '.kukylink-tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, real); }
   do_write_file({path: p, content}) {
     this.needWrite();
     const real = this.resolve(p, false), existed = fs.existsSync(real);
@@ -242,13 +256,13 @@ function globRx(pattern) {
 
 // ---------------- self-update ----------------
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-// Downloads the server's agent into ~/.drippy/app when it is newer than this one. Returns the new version or null.
+// Downloads the server's agent into ~/.kukylink/app when it is newer than this one. Returns the new version or null.
 async function fetchUpdate(server) {
   try {
-    const r = await fetch(server + '/drippy/versao', {signal: AbortSignal.timeout(8000), redirect: 'error'});
+    const r = await fetch(server + '/kukylink/versao', {signal: AbortSignal.timeout(8000), redirect: 'error'});
     const {version} = await r.json();
     if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) || !newer(version, VERSION)) return null;
-    const code = await (await fetch(server + '/drippy/drippy.mjs', {signal: AbortSignal.timeout(20000), redirect: 'error'})).text();
+    const code = await (await fetch(server + '/kukylink/kukylink.mjs', {signal: AbortSignal.timeout(20000), redirect: 'error'})).text();
     if (!code.startsWith('#!/usr/bin/env node') || !code.includes(`const VERSION = '${version}'`)) return null;
     fs.mkdirSync(APP, {recursive: true});
     fs.writeFileSync(INSTALLED + '.new', code); fs.renameSync(INSTALLED + '.new', INSTALLED);
@@ -322,9 +336,10 @@ async function handle(c, ws, job) {
 
 // ---------------- background service / autostart ----------------
 const sh = (cmd, args) => new Promise(res => execFile(cmd, args, {windowsHide: true}, (e, o, er) => res({ok: !e, out: String(o || '') + String(er || '')})));
-const unitPath = path.join(HOME, '.config/systemd/user/drippy.service');
-const plistPath = path.join(HOME, 'Library/LaunchAgents/solutions.kuky.drippy.plist');
-const startupVbs = () => path.join(process.env.APPDATA || path.join(HOME, 'AppData/Roaming'), 'Microsoft/Windows/Start Menu/Programs/Startup/Drippy.vbs');
+const unitPath = path.join(HOME, '.config/systemd/user/kukylink.service');
+const plistPath = path.join(HOME, 'Library/LaunchAgents/solutions.kuky.kukylink.plist');
+const startupDir = () => path.join(process.env.APPDATA || path.join(HOME, 'AppData/Roaming'), 'Microsoft/Windows/Start Menu/Programs/Startup');
+const startupVbs = () => path.join(startupDir(), 'Kukylink.vbs');
 const hasSystemd = async () => !WIN && !MAC && fs.existsSync('/run/systemd/system') && (await sh('systemctl', ['--user', 'show-environment'])).ok;
 
 async function enableAutostart() {
@@ -340,7 +355,7 @@ async function enableAutostart() {
     fs.writeFileSync(plistPath, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>Label</key><string>solutions.kuky.drippy</string>
+<key>Label</key><string>solutions.kuky.kukylink</string>
 <key>ProgramArguments</key><array><string>${node}</string><string>${INSTALLED}</string><string>run</string></array>
 <key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
 <key>StandardOutPath</key><string>${LOG}</string><key>StandardErrorPath</key><string>${LOG}</string>
@@ -349,9 +364,9 @@ async function enableAutostart() {
   }
   if (await hasSystemd()) {
     fs.mkdirSync(path.dirname(unitPath), {recursive: true});
-    fs.writeFileSync(unitPath, `[Unit]\nDescription=Drippy (IA no seu computador)\nAfter=network-online.target\n\n[Service]\n${process.env.DRIPPY_HOME ? `Environment="DRIPPY_HOME=${DIR}"\n` : ''}ExecStart="${node}" "${INSTALLED}" run\nRestart=on-failure\nRestartSec=10\n\n[Install]\nWantedBy=default.target\n`);
+    fs.writeFileSync(unitPath, `[Unit]\nDescription=Kukylink (IA no seu computador)\nAfter=network-online.target\n\n[Service]\n${ENV('HOME') ? `Environment="KUKYLINK_HOME=${DIR}"\n` : ''}ExecStart="${node}" "${INSTALLED}" run\nRestart=on-failure\nRestartSec=10\n\n[Install]\nWantedBy=default.target\n`);
     await sh('systemctl', ['--user', 'daemon-reload']);
-    await sh('systemctl', ['--user', 'enable', 'drippy.service']);
+    await sh('systemctl', ['--user', 'enable', 'kukylink.service']);
     return 'systemd';
   }
   return 'none';
@@ -359,24 +374,57 @@ async function enableAutostart() {
 async function disableAutostart() {
   if (WIN) { try { fs.unlinkSync(startupVbs()); } catch {} }
   if (MAC && fs.existsSync(plistPath)) { await sh('launchctl', ['unload', '-w', plistPath]); fs.unlinkSync(plistPath); }
-  if (!WIN && !MAC && fs.existsSync(unitPath)) { await sh('systemctl', ['--user', 'disable', '--now', 'drippy.service']); fs.unlinkSync(unitPath); await sh('systemctl', ['--user', 'daemon-reload']); }
+  if (!WIN && !MAC && fs.existsSync(unitPath)) { await sh('systemctl', ['--user', 'disable', '--now', 'kukylink.service']); fs.unlinkSync(unitPath); await sh('systemctl', ['--user', 'daemon-reload']); }
 }
 const managed = () => !NO_SERVICE && ((MAC && fs.existsSync(plistPath)) || (!WIN && !MAC && fs.existsSync(unitPath)));
 async function startBackground() {
   await stopBackground();
   if (!NO_SERVICE && MAC && fs.existsSync(plistPath)) { await sh('launchctl', ['load', '-w', plistPath]); return; }
-  if (!NO_SERVICE && !WIN && !MAC && fs.existsSync(unitPath)) { await sh('systemctl', ['--user', 'restart', 'drippy.service']); return; }
+  if (!NO_SERVICE && !WIN && !MAC && fs.existsSync(unitPath)) { await sh('systemctl', ['--user', 'restart', 'kukylink.service']); return; }
   spawn(process.execPath, [INSTALLED, 'run'], {detached: true, stdio: 'ignore', windowsHide: true, env: process.env}).unref();
 }
 async function stopBackground() {
   if (managed()) {
     if (MAC) await sh('launchctl', ['unload', plistPath]);
-    else await sh('systemctl', ['--user', 'stop', 'drippy.service']);
+    else await sh('systemctl', ['--user', 'stop', 'kukylink.service']);
   }
   const pid = readPid();
   if (pid && alive(pid)) { try { process.kill(pid); } catch {} }
   for (let i = 0; i < 30 && pid && alive(pid); i++) await new Promise(r => setTimeout(r, 150));
   try { fs.unlinkSync(PID); } catch {}
+}
+
+// ---------------- migration from Drippy ----------------
+const legacyUnit = path.join(HOME, '.config/systemd/user/drippy.service');
+const legacyPlist = path.join(HOME, 'Library/LaunchAgents/solutions.kuky.drippy.plist');
+const legacyVbs = () => path.join(startupDir(), 'Drippy.vbs');
+let legacyAutostart = false;
+
+// Copies the Drippy config into ~/.kukylink and stops the old agent. Returns true when it migrated.
+async function migrateLegacy() {
+  if (!LEGACY || fs.existsSync(CONF) || !fs.existsSync(path.join(LEGACY, 'app', 'drippy.mjs'))) return false;
+  const old = readJson(path.join(LEGACY, 'config.json'), null);
+  if (!old?.token) return false;
+  writeJson(CONF, old);
+  installSelf();
+  legacyAutostart = fs.existsSync(legacyUnit) || fs.existsSync(legacyPlist) || (WIN && fs.existsSync(legacyVbs()));
+  const pid = Number(readJson(path.join(LEGACY, 'state.json')).pid) || null;
+  if (pid && pid !== process.pid && alive(pid)) { try { process.kill(pid); } catch {} }
+  log('migrado do Drippy (~/.drippy) para o Kukylink');
+  if (legacyAutostart) await enableAutostart();
+  return true;
+}
+// Removes the old autostart entry. Called last: when we run under the old service, removing it may end this process.
+async function finishLegacy() {
+  if (WIN) { try { fs.unlinkSync(legacyVbs()); } catch {} }
+  if (MAC && fs.existsSync(legacyPlist)) { fs.unlinkSync(legacyPlist); await sh('launchctl', ['remove', 'solutions.kuky.drippy']); }
+  if (!WIN && !MAC && fs.existsSync(legacyUnit)) {
+    let self = false; try { self = fs.readFileSync('/proc/self/cgroup', 'utf8').includes('drippy.service'); } catch {}
+    await sh('systemctl', ['--user', 'disable', ...(self ? [] : ['--now']), 'drippy.service']);
+    fs.unlinkSync(legacyUnit); await sh('systemctl', ['--user', 'daemon-reload']);
+  }
+  try { fs.renameSync(path.join(LEGACY, 'config.json'), path.join(LEGACY, 'config.migrado-para-kukylink.json')); } catch {}
+  try { fs.rmSync(path.join(LEGACY, 'app'), {recursive: true, force: true}); } catch {}
 }
 
 // ---------------- CLI ----------------
@@ -386,7 +434,7 @@ const C = {o: s => tty ? `\x1b[38;5;208m${s}\x1b[0m` : s, g: s => tty ? `\x1b[32
 const out = (...a) => console.log(...a);
 
 function openBrowser(url) {
-  if (process.env.DRIPPY_NO_BROWSER) return;
+  if (ENV('NO_BROWSER')) return;
   const [cmd, args] = WIN ? ['cmd', ['/c', 'start', '""', url]] : MAC ? ['open', [url]]
     : process.platform === 'android' ? ['termux-open-url', [url]] : ['xdg-open', [url]];
   try { spawn(cmd, args, {stdio: 'ignore', detached: true, windowsHide: true}).on('error', () => {}).unref(); } catch {}
@@ -400,7 +448,7 @@ function installSelf() {
 
 async function pair(c) {
   const r = await post(c.server, '/api/pair/start', {name: os.hostname().replace(/\.local$/, ''), os: `${os.type()} ${os.release()}`});
-  out('\n  ' + C.b('Confirme este computador na sua conta Drippy:'));
+  out('\n  ' + C.b('Confirme este computador na sua conta Kukylink:'));
   out('\n      ' + C.o(C.b(r.user_code)) + '\n');
   out('  Abrindo o navegador em ' + C.o(r.verification_uri_complete));
   out(C.d('  (se não abrir, copie o link acima; o código vale 10 minutos)\n'));
@@ -434,22 +482,22 @@ const expand = p => path.resolve(String(p).replace(/^~(?=$|[\\/])/, HOME));
 
 async function setup(flags) {
   const [maj] = process.versions.node.split('.').map(Number);
-  if (maj < 18) { out(C.r('O Drippy precisa do Node.js 18 ou mais novo: https://nodejs.org')); process.exit(1); }
-  if (!WIN && process.getuid?.() === 0) { out(C.r('Não rode o Drippy como root/administrador.')); process.exit(1); }
+  if (maj < 18) { out(C.r('O Kukylink precisa do Node.js 18 ou mais novo: https://nodejs.org')); process.exit(1); }
+  if (!WIN && process.getuid?.() === 0) { out(C.r('Não rode o Kukylink como root/administrador.')); process.exit(1); }
   const c = conf();
   if (flags.servidor) c.server = String(flags.servidor).replace(/\/$/, '');
-  if (!process.env.DRIPPY_UPDATED && await fetchUpdate(c.server)) {
+  if (!ENV('UPDATED') && await fetchUpdate(c.server)) {
     // npx may have handed us a cached old copy: hand over to the fresh one just downloaded.
-    const child = spawn(process.execPath, [INSTALLED, ...process.argv.slice(2)], {stdio: 'inherit', env: {...process.env, DRIPPY_UPDATED: '1'}});
+    const child = spawn(process.execPath, [INSTALLED, ...process.argv.slice(2)], {stdio: 'inherit', env: {...process.env, KUKYLINK_UPDATED: '1'}});
     return new Promise(res => child.on('exit', code => { process.exitCode = code ?? 0; res(); }));
   }
-  out('\n  ' + C.o(C.b('drippy')) + C.d(` v${VERSION}`) + '  ·  sua IA nos arquivos deste computador');
+  out('\n  ' + C.o(C.b('kukylink')) + C.d(` v${VERSION}`) + '  ·  sua IA nos arquivos deste computador');
   if (flags.servidor && readJson(CONF).server && readJson(CONF).server !== c.server) delete c.token;
   if (flags.pasta) c.workspace = expand(flags.pasta);
-  if (!c.workspace) c.workspace = path.join(HOME, 'Drippy');
+  if (!c.workspace) c.workspace = path.join(HOME, 'Kukylink');
   if (!fs.existsSync(c.workspace)) {
     fs.mkdirSync(c.workspace, {recursive: true});
-    fs.writeFileSync(path.join(c.workspace, 'LEIA-ME.txt'), 'Esta é a pasta que a sua IA (Claude/ChatGPT) consegue acessar pelo Drippy.\nColoque aqui os arquivos com que você quer que ela trabalhe.\n');
+    fs.writeFileSync(path.join(c.workspace, 'LEIA-ME.txt'), 'Esta é a pasta que a sua IA (ChatGPT/Claude) consegue acessar pelo Kukylink.\nColoque aqui os arquivos com que você quer que ela trabalhe.\n');
   }
   if (flags['somente-leitura']) c.allow_write = false;
   if (flags['sem-comandos']) c.allow_commands = false;
@@ -465,13 +513,13 @@ async function setup(flags) {
   await startBackground();
   out('  Iniciando em segundo plano…');
   if (await waitConnected()) {
-    out('\n  ' + C.g(C.b('● Conectado!')) + ' O Drippy está rodando em segundo plano' + (mode !== 'none' ? ' e liga sozinho quando o computador iniciar.' : '.'));
+    out('\n  ' + C.g(C.b('● Conectado!')) + ' O Kukylink está rodando em segundo plano' + (mode !== 'none' ? ' e liga sozinho quando o computador iniciar.' : '.'));
   } else {
     out('\n  ' + C.r('○ Ainda não conectou.') + ` Veja o motivo com: ${NPX} logs`);
   }
   out(`\n  Pasta da IA:   ${C.b(c.workspace)}`);
-  out(`  Edição:        ${c.allow_write ? C.g('ligada') : 'desligada'}  ${C.d('(apagar vai para .drippy-lixeira)')}`);
-  out(`  Comandos:      ${c.allow_commands ? C.g('ligados') : 'desligados'}  ${C.d('(cada um pede aprovação no painel)')}`);
+  out(`  Edição:        ${c.allow_write ? C.g('ligada') : 'desligada'}  ${C.d('(apagar vai para .kukylink-lixeira)')}`);
+  out(`  Comandos:      ${c.allow_commands ? C.g('ligados') : 'desligados'}  ${C.d('(só no endereço avançado, cada um aprovado no painel)')}`);
   out(`\n  Agora conecte sua IA: ${C.o(c.server + '/painel')}`);
   out(C.d(`\n  Comandos úteis (${NPX} <comando>):`));
   out(C.d('    status · stop · start · logs · pasta <caminho> · edicao on|off · comandos on|off · desinstalar\n'));
@@ -479,7 +527,7 @@ async function setup(flags) {
 
 async function status() {
   const c = conf(), s = readJson(STATE), pid = readPid(), run = pid && alive(pid);
-  out(`\n  ${C.o(C.b('drippy'))} ${C.d('v' + VERSION)}`);
+  out(`\n  ${C.o(C.b('kukylink'))} ${C.d('v' + VERSION)}`);
   if (!c.token) { out(`  ${C.r('○ Não pareado.')} Rode: ${NPX}\n`); return; }
   out('  ' + (run ? (s.connected ? C.g('● Conectado') : C.r('○ Rodando, mas sem conexão') + (s.error ? ` (${s.error})` : '')) : C.r('○ Parado') + `  (inicie com: ${NPX} start)`));
   out(`  Computador: ${c.name || os.hostname()}\n  Pasta:      ${c.workspace}\n  Edição:     ${c.allow_write ? 'ligada' : 'desligada'}\n  Comandos:   ${c.allow_commands ? 'ligados (aprovação no painel)' : 'desligados'}\n  Servidor:   ${c.server}\n`);
@@ -501,13 +549,18 @@ function parseArgs(argv) {
 async function main() {
   const {pos, flags} = parseArgs(process.argv.slice(2));
   const cmd = (pos[0] || 'remote').toLowerCase();
+  if (await migrateLegacy()) {
+    // An old daemon that just self-updated: hand over to the new install and leave.
+    if (cmd === 'run') { await startBackground(); await finishLegacy(); process.exit(0); }
+    await finishLegacy();
+  }
   switch (cmd) {
     case 'remote': case 'setup': case 'instalar': case 'conectar': return setup(flags);
     case 'run': return daemon();
     case 'status': return status();
     case 'stop': case 'parar':
       await stopBackground(); setState({connected: false, stopped: true});
-      return out('  Drippy parado. Ele volta sozinho no próximo login; para não voltar use: desinstalar');
+      return out('  Kukylink parado. Ele volta sozinho no próximo login; para não voltar use: desinstalar');
     case 'start': case 'iniciar':
       if (!conf().token) return out(`  Ainda não pareado. Rode: ${NPX}`);
       installSelf(); await startBackground();
@@ -535,11 +588,11 @@ async function main() {
       await stopBackground(); await disableAutostart();
       const c = conf(); delete c.token; saveConf(c);
       try { fs.rmSync(APP, {recursive: true, force: true}); } catch {}
-      return out(C.g('  ✓ Drippy removido deste computador.') + ' Sua pasta e seus arquivos continuam onde estão.\n  Remova também o computador no painel: ' + c.server + '/painel');
+      return out(C.g('  ✓ Kukylink removido deste computador.') + ' Sua pasta e seus arquivos continuam onde estão.\n  Remova também o computador no painel: ' + c.server + '/painel');
     }
     case 'versao': case 'version': case '--version': case '-v': return out(VERSION);
     default:
-      out(`\n  drippy v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
+      out(`\n  kukylink v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
   }
 }
 

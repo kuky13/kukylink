@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS pairings(
 CREATE TABLE IF NOT EXISTS audit(
   ts INTEGER NOT NULL, user_id TEXT, device_id TEXT, action TEXT NOT NULL, detail TEXT, outcome TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS audit_user ON audit(user_id, ts);
+CREATE TABLE IF NOT EXISTS support(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, user_id TEXT, name TEXT, email TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
 `);
 
 export const now = () => Date.now();
@@ -72,4 +74,5 @@ export function cleanup() {
   db.prepare('DELETE FROM pairings WHERE expires_at<?').run(t);
   db.prepare('DELETE FROM invites WHERE expires_at IS NOT NULL AND expires_at<?').run(t);
   db.prepare('DELETE FROM audit WHERE ts<?').run(t - 90 * 864e5);
+  db.prepare('DELETE FROM support WHERE ts<?').run(t - 365 * 864e5);
 }

@@ -34,7 +34,7 @@ if (box) {
   const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const render = list => {
     box.hidden = !list.length;
-    document.title = list.length ? `(${list.length}) Aprovar comando · Drippy` : baseTitle;
+    document.title = list.length ? `(${list.length}) Aprovar comando · Kukylink` : baseTitle;
     box.innerHTML = list.map(a => `<div class="approval"><b>⚠ A IA quer executar um comando em "${esc(a.device)}"</b>
       <span class="muted"> · pasta: ${esc(a.cwd)}</span><pre>${esc(a.command)}</pre>
       <div class="actions"><button class="btn sm" data-decide="${esc(a.id)}" data-v="aprovar">Aprovar uma vez</button>

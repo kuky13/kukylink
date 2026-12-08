@@ -137,26 +137,26 @@ ACCESS = tokens2['access_token']
 mid = 0
 
 
-def mcp(method, params=None, token=ACCESS):
+def mcp(method, params=None, token=ACCESS, ep='/mcp'):
     global mid
     mid += 1
-    s, _, b = req(urllib.request.build_opener(), 'POST', '/mcp', {'jsonrpc': '2.0', 'id': mid, 'method': method, 'params': params or {}},
+    s, _, b = req(urllib.request.build_opener(), 'POST', ep, {'jsonrpc': '2.0', 'id': mid, 'method': method, 'params': params or {}},
                   {'Authorization': 'Bearer ' + token, 'Accept': 'application/json, text/event-stream'}, form=False)
     return s, (json.loads(b) if b.startswith('{') else b)
 
 
 def tool(name, token=ACCESS, **args):
-    s, r = mcp('tools/call', {'name': name, 'arguments': args}, token)
+    s, r = mcp('tools/call', {'name': name, 'arguments': args}, token, '/mcp/avancado' if name == 'run_command' else '/mcp')
     res = r.get('result', {}) if isinstance(r, dict) else {}
     c = res.get('content', [{}])[0]
     return res.get('isError', False), c.get('text', c.get('data', '')), c
 
 
 s, r = mcp('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 't', 'version': '1'}})
-check('MCP initialize', s == 200 and r['result']['serverInfo']['name'] == 'drippy', r)
+check('MCP initialize', s == 200 and r['result']['serverInfo']['name'] == 'kukylink', r)
 s, r = mcp('tools/list')
 names = [x['name'] for x in r['result']['tools']]
-check('12 ferramentas listadas', len(names) == 12, names)
+check('11 ferramentas de arquivo em /mcp', len(names) == 11 and 'run_command' not in names, names)
 err, txt, _ = tool('list_devices')
 check('list_devices mostra PC online', 'PC-Teste' in txt and '"online": true' in txt, txt)
 err, txt, _ = tool('list_directory', path='.')

@@ -1,10 +1,10 @@
 {
-  "name": "drippy",
-  "version": "2.1.1",
-  "description": "Conecta uma pasta deste computador ao Claude/ChatGPT pelo Drippy (mcp.kuky.solutions)",
+  "name": "kukylink",
+  "version": "3.0.0",
+  "description": "Kukylink: conecta uma pasta deste computador ao ChatGPT, Claude e outras IAs (mcp.kuky.solutions)",
   "type": "module",
-  "bin": {"drippy": "drippy.mjs"},
-  "files": ["drippy.mjs"],
+  "bin": {"kukylink": "kukylink.mjs"},
+  "files": ["kukylink.mjs"],
   "engines": {"node": ">=18"},
   "license": "UNLICENSED"
 }

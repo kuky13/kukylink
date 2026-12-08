@@ -73,3 +73,5 @@ details summary{cursor:pointer}
 .approvals{position:sticky;top:64px;z-index:4;display:grid;gap:10px;margin-bottom:18px}
 .approval{background:#241a0d;border:1px solid var(--o);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px #000a}
 .approval pre{margin:8px 0;white-space:pre-wrap;word-break:break-all}.approval .actions{margin-top:8px}
+.hp{position:absolute;left:-9999px}.prose h2{margin-top:22px}.prose li{margin:4px 0}td.pre{white-space:pre-wrap;max-width:420px}
+textarea{width:100%;font:inherit;background:var(--bg);color:inherit;border:1px solid #ffffff22;border-radius:10px;padding:10px}

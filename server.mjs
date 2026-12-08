@@ -5,14 +5,15 @@ import {readFileSync} from 'node:fs';
 import {randomInt} from 'node:crypto';
 import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, cleanup} from './src/db.mjs';
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
-import {mountOAuth, bearerUser, resourceMetadataUrl} from './src/oauth.mjs';
+import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
 import {poll, result, presence, pendingApprovals, decide} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 
-const VERSION = '2.0.0';
+const VERSION = '3.0.0';
 const PORT = Number(process.env.PORT || 18771);
-const SIGNUP = process.env.DRIPPY_SIGNUP === 'open' ? 'open' : 'invite';
+const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
+const CHALLENGE_FILE = process.env.KUKYLINK_CHALLENGE_FILE || '/var/lib/drippy-mcp/openai-apps-challenge.txt';
 const started = now();
 const app = express();
 app.disable('x-powered-by');
@@ -33,11 +34,18 @@ const cors = (req, res, next) => {
 app.use(['/mcp', '/.well-known', '/oauth/token', '/oauth/register', '/oauth/revoke'], cors);
 
 app.use('/static', express.static(fileURLToPath(new URL('./public/static', import.meta.url)), {maxAge: '1h'}));
-app.get('/drippy.tgz', (req, res) => res.sendFile(fileURLToPath(new URL('./public/downloads/drippy.tgz', import.meta.url)), {headers: {'Content-Type': 'application/gzip', 'Cache-Control': 'public, max-age=60'}}));
-const AGENT = fileURLToPath(new URL('./client-node/drippy.mjs', import.meta.url));
+// Agent for `npx`. The /drippy* paths stay for agents installed before the rename (they self-update from them).
+const TGZ = fileURLToPath(new URL('./public/downloads/kukylink.tgz', import.meta.url));
+const AGENT = fileURLToPath(new URL('./client-node/kukylink.mjs', import.meta.url));
 const agentVersion = () => { try { return JSON.parse(readFileSync(fileURLToPath(new URL('./client-node/package.json', import.meta.url)), 'utf8')).version; } catch { return '0.0.0'; } };
-app.get('/drippy/versao', (_q, r) => r.set('Access-Control-Allow-Origin', '*').json({version: agentVersion()}));
-app.get('/drippy/drippy.mjs', (_q, r) => r.type('text/javascript').sendFile(AGENT));
+app.get(['/kukylink.tgz', '/drippy.tgz'], (_q, r) => r.sendFile(TGZ, {headers: {'Content-Type': 'application/gzip', 'Cache-Control': 'public, max-age=60'}}));
+app.get(['/kukylink/versao', '/drippy/versao'], (_q, r) => r.set('Access-Control-Allow-Origin', '*').json({version: agentVersion()}));
+app.get(['/kukylink/kukylink.mjs', '/drippy/drippy.mjs'], (_q, r) => r.type('text/javascript').sendFile(AGENT));
+// OpenAI app directory domain verification: the token pasted from the developer portal, as plain text.
+app.get('/.well-known/openai-apps-challenge', (_q, r) => {
+  let t = ''; try { t = readFileSync(CHALLENGE_FILE, 'utf8').trim(); } catch {}
+  t ? r.type('text/plain').send(t) : r.sendStatus(404);
+});
 app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads', import.meta.url)), {
   setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
 }));
@@ -46,10 +54,24 @@ app.use(express.json({limit: '3mb'}));
 app.use(express.urlencoded({extended: false, limit: '64kb'}));
 app.use(loadSession);
 
-app.get('/health', (_q, r) => r.json({service: 'drippy-mcp', version: VERSION, status: 'ok'}));
+app.get('/health', (_q, r) => r.json({service: 'kukylink', version: VERSION, status: 'ok'}));
 app.get('/', (req, res) => res.send(V.landing(req.user)));
 app.get('/baixar', (req, res) => res.send(V.downloadPage(req.user)));
 app.get('/seguranca', (req, res) => res.send(V.securityPage(req.user)));
+app.get(['/privacidade', '/privacy'], (req, res) => res.send(V.privacyPage(req.user)));
+app.get(['/termos', '/terms'], (req, res) => res.send(V.termsPage(req.user)));
+app.get(['/suporte', '/support'], (req, res) => res.send(V.supportPage(req.user, {sent: req.query.ok === '1', csrf: req.csrf})));
+app.post('/suporte', (req, res) => {
+  const b = req.body || {}, again = error => res.status(400).send(V.supportPage(req.user, {error, csrf: req.csrf}));
+  if (b.site) return res.redirect(303, '/suporte?ok=1'); // honeypot
+  if (req.user && b._csrf !== req.csrf) return again('Sessão expirada. Tente de novo.');
+  if (limited('support:' + req.ip, 5, 3600e3)) return again('Muitas mensagens. Tente mais tarde.');
+  const email = String(b.email || '').trim().slice(0, 120), message = String(b.mensagem || '').trim().slice(0, 4000);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return again('Informe um e-mail válido.');
+  if (message.length < 10) return again('Escreva um pouco mais sobre o problema.');
+  db.prepare('INSERT INTO support(ts, user_id, name, email, message) VALUES(?,?,?,?,?)').run(now(), req.user?.id || null, String(b.nome || '').slice(0, 60), email, message);
+  res.redirect(303, '/suporte?ok=1');
+});
 app.get('/status', (req, res) => res.send(V.statusPage({user: req.user, s: stats()})));
 
 function stats() {
@@ -153,6 +175,15 @@ app.post('/painel/tokens/:id/remover', requireUser, checkCsrf, (req, res) => {
   db.prepare('DELETE FROM api_tokens WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
   flash(req, 'Token apagado.'); res.redirect(303, '/painel');
 });
+app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
+  const u = db.prepare('SELECT pass FROM users WHERE id=?').get(req.user.id);
+  if (!checkPassword(String(req.body.senha || ''), u.pass)) { flash(req, 'Senha incorreta. A conta não foi apagada.'); return res.redirect(303, '/painel'); }
+  db.prepare('DELETE FROM audit WHERE user_id=?').run(req.user.id);
+  db.prepare('DELETE FROM support WHERE user_id=?').run(req.user.id);
+  db.prepare('DELETE FROM users WHERE id=?').run(req.user.id); // cascades to sessions, devices, tokens
+  endSession(req, res);
+  res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados. Para remover o agente de um computador, rode nele o comando de instalação com "desinstalar".'));
+});
 app.post('/painel/senha', requireUser, checkCsrf, (req, res) => {
   const u = db.prepare('SELECT pass FROM users WHERE id=?').get(req.user.id);
   const nova = String(req.body.nova || '');
@@ -229,23 +260,26 @@ app.post('/node/result', deviceAuth, (req, res) => {
 });
 
 // ---------- MCP ----------
+// /mcp: file tools only (what the public app directory reviews). /mcp/avancado: adds run_command, for personal clients.
 function mcpAuth(req, res, next) {
   const u = bearerUser(req);
   if (!u) {
-    res.set('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl}", scope="mcp"`);
+    res.set('WWW-Authenticate', `Bearer resource_metadata="${metadataUrlFor(req.baseUrl + req.path)}", scope="mcp"`);
     return res.status(401).json({error: 'invalid_token', error_description: 'Faça login pelo seu cliente MCP.'});
   }
   if (limited('mcp:' + u.id, 600, 60e3)) return res.status(429).json({error: 'rate limit'});
   req.mcpUser = u; next();
 }
-app.post('/mcp', mcpAuth, async (req, res) => {
-  const server = buildServer(req.mcpUser);
+const mcpHandler = advanced => async (req, res) => {
+  const server = buildServer(req.mcpUser, {advanced});
   const transport = new StreamableHTTPServerTransport({sessionIdGenerator: undefined, enableJsonResponse: true});
   res.on('close', () => { transport.close(); server.close(); });
   try { await server.connect(transport); await transport.handleRequest(req, res, req.body); }
   catch (e) { console.error('mcp error', e.message); if (!res.headersSent) res.status(500).json({jsonrpc: '2.0', id: null, error: {code: -32603, message: 'Internal error'}}); }
-});
-app.all('/mcp', mcpAuth, (_q, r) => r.status(405).set('Allow', 'POST').json({jsonrpc: '2.0', id: null, error: {code: -32000, message: 'Use POST'}}));
+};
+app.post('/mcp', mcpAuth, mcpHandler(false));
+app.post('/mcp/avancado', mcpAuth, mcpHandler(true));
+app.all(['/mcp', '/mcp/avancado'], mcpAuth, (_q, r) => r.status(405).set('Allow', 'POST').json({jsonrpc: '2.0', id: null, error: {code: -32000, message: 'Use POST'}}));
 
 mountOAuth(app);
 
@@ -254,12 +288,16 @@ app.get('/admin', requireUser, requireAdmin, (req, res) => {
   const f = flashes.get(req.csrf); flashes.delete(req.csrf);
   res.send(V.adminPage({user: req.user, csrf: req.csrf, stats: stats(), mode: SIGNUP, newInvite: typeof f === 'object' ? f.invite : null,
     users: db.prepare('SELECT u.*, (SELECT count(*) FROM devices d WHERE d.user_id=u.id) devices FROM users u ORDER BY created_at').all(),
-    invites: db.prepare('SELECT * FROM invites WHERE uses_left>0 ORDER BY created_at DESC').all()}));
+    invites: db.prepare('SELECT * FROM invites WHERE uses_left>0 ORDER BY created_at DESC').all(),
+    support: db.prepare('SELECT * FROM support ORDER BY done, ts DESC LIMIT 100').all()}));
 });
 app.post('/admin/convites', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const code = userCode(), uses = Math.min(Math.max(parseInt(req.body.usos) || 1, 1), 100);
   db.prepare('INSERT INTO invites VALUES(?,?,?,?,?,?)').run(code, req.user.id, String(req.body.nota || '').slice(0, 60), uses, now(), now() + 30 * 864e5);
   flashes.set(req.csrf, {invite: code}); res.redirect(303, '/admin');
+});
+app.post('/admin/suporte/:id/resolver', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  db.prepare('UPDATE support SET done=1 WHERE id=?').run(Number(req.params.id)); res.redirect(303, '/admin');
 });
 app.post('/admin/convites/:code/apagar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   db.prepare('DELETE FROM invites WHERE code=?').run(req.params.code); res.redirect(303, '/admin');
@@ -282,4 +320,4 @@ app.use((err, req, res, _next) => {
 });
 
 cleanup(); setInterval(cleanup, 3600e3).unref();
-app.listen(PORT, '127.0.0.1', () => console.log(`drippy-mcp ${VERSION} em 127.0.0.1:${PORT} (${BASE}, cadastro: ${SIGNUP})`));
+app.listen(PORT, '127.0.0.1', () => console.log(`kukylink ${VERSION} em 127.0.0.1:${PORT} (${BASE}, cadastro: ${SIGNUP})`));

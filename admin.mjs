@@ -3,13 +3,14 @@
 //   set-password EMAIL             prints a new generated password
 //   invite [USES] [NOTE]           prints an invite link
 //   migrate-v1 PATH                imports v1 account token + devices into the first admin
+//   create-demo EMAIL NAME DEVICE  creates a regular user plus a paired device; prints password and device token
 //   list
 import {DatabaseSync} from 'node:sqlite';
-import {db, secret, now, randomUUID, hashPassword} from './src/db.mjs';
+import {db, secret, now, randomUUID, hashPassword, hash} from './src/db.mjs';
 import {randomInt} from 'node:crypto';
 
-const [cmd, a, b] = process.argv.slice(2);
-const BASE = process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions';
+const [cmd, a, b, c] = process.argv.slice(2);
+const BASE = process.env.KUKYLINK_BASE_URL || process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions';
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const code = () => { let s = ''; for (let i = 0; i < 8; i++) s += ALPH[randomInt(ALPH.length)]; return s.slice(0, 4) + '-' + s.slice(4); };
 
@@ -41,6 +42,12 @@ if (cmd === 'create-admin' && a && b) {
     }
   }
   console.log(JSON.stringify({tokens: t, devices: d}));
+} else if (cmd === 'create-demo' && a && b && c) {
+  // Reviewer/demo account: no invite, no email step, already has one computer.
+  const pw = secret(12), uid = randomUUID(), token = secret(), did = randomUUID();
+  db.prepare('INSERT INTO users VALUES(?,?,?,?,0,0,?)').run(uid, a.toLowerCase(), b, hashPassword(pw), now());
+  db.prepare('INSERT INTO devices VALUES(?,?,?,?,?,?,NULL,NULL,0)').run(did, uid, c, 'Linux (demo)', hash(token), now());
+  console.log(JSON.stringify({email: a.toLowerCase(), password: pw, device: c, device_token: token}));
 } else if (cmd === 'list') {
   console.log(JSON.stringify({
     users: db.prepare('SELECT email, name, is_admin, disabled FROM users').all(),

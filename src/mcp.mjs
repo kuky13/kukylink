@@ -2,8 +2,9 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod/v4';
 import {db} from './db.mjs';
 import {dispatch, presence} from './hub.mjs';
+import {BASE} from './session.mjs';
 
-const VERSION = '2.0.0';
+const VERSION = '3.0.0';
 const text = (t, isError = false) => ({content: [{type: 'text', text: t}], ...(isError ? {isError: true} : {})});
 
 function devicesOf(user) {
@@ -14,7 +15,7 @@ function devicesOf(user) {
 // Picks the target device: explicit id/name, else the only online one.
 function pick(user, ref) {
   const all = devicesOf(user);
-  if (!all.length) return {error: 'Nenhum computador conectado a esta conta. Instale o app Drippy em https://mcp.kuky.solutions/baixar e pareie o computador.'};
+  if (!all.length) return {error: `Nenhum computador conectado a esta conta. Instale o Kukylink no computador (${BASE}/baixar) e aprove o código.`};
   if (ref) {
     const r = String(ref).toLowerCase();
     const d = all.find(d => d.id === ref) || all.find(d => d.name.toLowerCase() === r);
@@ -22,64 +23,95 @@ function pick(user, ref) {
   }
   const on = all.filter(d => d.online);
   if (on.length === 1) return {d: on[0]};
-  if (!on.length) return {error: 'Nenhum computador online agora. Abra o app Drippy no computador e clique em Conectar.'};
+  if (!on.length) return {error: 'Nenhum computador online agora. Verifique se o Kukylink está rodando no computador.'};
   return {error: 'Há mais de um computador online. Informe "device" com o nome: ' + on.map(d => d.name).join(', ')};
 }
 
-const device = z.string().max(100).optional().describe('Nome ou ID do computador. Opcional quando só um está online.');
-const path = z.string().max(1024);
-
-const TOOLS = [
-  ['list_directory', 'Lista arquivos e pastas (com tamanho e data) dentro da pasta compartilhada do computador.',
-    {path: path.default('.').describe('Caminho relativo à pasta compartilhada. "." é a raiz.')}, {ro: true}],
-  ['read_file', 'Lê um arquivo de texto (até 256 KB por chamada; use offset/limit em linhas para arquivos grandes) ou uma imagem (png, jpg, gif, webp até 4 MB).',
-    {path, offset: z.number().int().min(0).optional().describe('Primeira linha (0 = início).'), limit: z.number().int().min(1).max(20000).optional().describe('Quantidade de linhas.')}, {ro: true}],
-  ['file_info', 'Mostra tipo, tamanho e datas de um arquivo ou pasta.', {path}, {ro: true}],
-  ['search_files', 'Procura arquivos pelo nome usando padrão glob (ex.: "*.pdf", "**/relatorio*").',
-    {pattern: z.string().max(200), path: path.default('.')}, {ro: true}],
-  ['grep', 'Procura um texto dentro dos arquivos de texto da pasta compartilhada. Retorna arquivo, linha e trecho.',
-    {query: z.string().min(1).max(500), path: path.default('.'), regex: z.boolean().default(false), case_sensitive: z.boolean().default(false)}, {ro: true}],
-  ['write_file', 'Cria ou substitui um arquivo de texto. Requer que o computador permita edição.',
-    {path, content: z.string().max(2_000_000)}, {need: 'write'}],
-  ['edit_file', 'Substitui um trecho exato de texto em um arquivo. old_text precisa aparecer uma única vez (ou use replace_all). Requer permissão de edição.',
-    {path, old_text: z.string().min(1).max(500_000), new_text: z.string().max(500_000), replace_all: z.boolean().default(false)}, {need: 'write'}],
-  ['create_directory', 'Cria uma pasta (e as intermediárias). Requer permissão de edição.', {path}, {need: 'write'}],
-  ['move_path', 'Move ou renomeia um arquivo ou pasta dentro da pasta compartilhada. Requer permissão de edição.',
-    {from: path, to: path}, {need: 'write'}],
-  ['delete_path', 'Envia um arquivo ou pasta para a lixeira do Drippy (.drippy-lixeira), recuperável. Requer permissão de edição.',
-    {path}, {need: 'write', destructive: true}],
-  ['run_command', 'Executa um comando de terminal na pasta compartilhada. O dono do computador precisa aprovar cada comando na tela. Timeout de 2 minutos.',
-    {command: z.string().min(1).max(4000), cwd: path.default('.').describe('Subpasta onde executar.')}, {need: 'commands', destructive: true, timeout: 180_000}],
+// Credentials and keys are never readable, writable or searchable through Kukylink, whatever the folder.
+const SECRET = [
+  /(^|\/)\.env(\.[^/]*)?$/i, /(^|\/)\.(ssh|gnupg|aws|azure|kube|docker)(\/|$)/i, /(^|\/)\.config\/(gcloud|gh)(\/|$)/i,
+  /(^|\/)id_(rsa|dsa|ecdsa|ed25519)[^/]*$/i, /\.(pem|key|p12|pfx|jks|keystore|kdbx|ovpn|asc|gpg)$/i,
+  /(^|\/)\.(npmrc|pypirc|netrc|git-credentials|pgpass)$/i, /(^|\/)credentials(\.[a-z]+)?$/i,
+  /(^|\/)(secrets?|tokens?)\.(json|ya?ml|toml|txt)$/i, /(^|\/)(Login Data|Cookies|Web Data|key[34]\.db|logins\.json)$/i,
+  /(^|\/)\.kukylink(\/|$)/i, /(^|\/)\.drippy(\/|$)/i
 ];
+export const isSecretPath = p => typeof p === 'string' && SECRET.some(rx => rx.test(p.replaceAll('\\', '/').replace(/\/+$/, '')));
 
-export function buildServer(user) {
-  const s = new McpServer({name: 'drippy', version: VERSION}, {
-    instructions: 'Drippy dá acesso a pastas que o usuário compartilhou nos próprios computadores. Use list_devices para ver quais estão online. ' +
-      'Caminhos são sempre relativos à pasta compartilhada. Edição e comandos só funcionam se o usuário tiver ativado essas opções no app.'
+const device = z.string().max(100).optional().describe('Computer name or id (see list_devices). Optional when only one computer is online.');
+const path = z.string().max(1024);
+const rel = 'Path relative to the shared folder ("." is the shared folder itself).';
+
+// [name, title, description, input schema, options]. Each operation is its own tool so its effect is explicit.
+const TOOLS = [
+  ['list_directory', 'List folder',
+    'List the files and subfolders (with size and modification date) of a folder inside the shared folder of the user\'s computer. Read-only.',
+    {path: path.default('.').describe(rel)}, {ro: true}],
+  ['read_file', 'Read file',
+    'Read a text file (up to 256 KB per call; use offset/limit, in lines, for larger files) or an image (png, jpg, gif, webp up to 4 MB) from the shared folder. Read-only. Credential files such as .env or private keys are always refused.',
+    {path: path.describe(rel), offset: z.number().int().min(0).optional().describe('First line to return (0 = start).'),
+      limit: z.number().int().min(1).max(20000).optional().describe('Number of lines to return.')}, {ro: true}],
+  ['file_info', 'File details', 'Show the type, size and dates of one file or folder in the shared folder. Read-only.', {path: path.describe(rel)}, {ro: true}],
+  ['search_files', 'Find files by name',
+    'Find files in the shared folder whose name matches a glob pattern (e.g. "*.pdf", "**/report*"). Returns up to 500 relative paths. Read-only.',
+    {pattern: z.string().min(1).max(200), path: path.default('.').describe('Folder to search in. ' + rel)}, {ro: true}],
+  ['grep', 'Search text in files',
+    'Search for a text (or regular expression) inside the text files of the shared folder. Returns file, line number and the matching line, up to 300 matches. Read-only.',
+    {query: z.string().min(1).max(500), path: path.default('.').describe('Folder or file to search in. ' + rel), regex: z.boolean().default(false),
+      case_sensitive: z.boolean().default(false)}, {ro: true}],
+  ['write_file', 'Write file',
+    'Create a text file, or replace the whole content of an existing one, in the shared folder. Overwrites without keeping the old content. Only works if the owner enabled editing on that computer.',
+    {path: path.describe(rel), content: z.string().max(2_000_000)}, {need: 'write', destructive: true}],
+  ['edit_file', 'Edit file',
+    'Replace an exact piece of text in a file of the shared folder. old_text must appear exactly once unless replace_all is true. Changes the file in place. Only works if the owner enabled editing.',
+    {path: path.describe(rel), old_text: z.string().min(1).max(500_000), new_text: z.string().max(500_000), replace_all: z.boolean().default(false)},
+    {need: 'write', destructive: true}],
+  ['create_directory', 'Create folder', 'Create a folder (and any missing parent folders) in the shared folder. Never changes existing files. Only works if the owner enabled editing.',
+    {path: path.describe(rel)}, {need: 'write'}],
+  ['move_path', 'Move or rename',
+    'Move or rename a file or folder inside the shared folder. Fails if the destination already exists. Only works if the owner enabled editing.',
+    {from: path.describe(rel), to: path.describe(rel)}, {need: 'write', destructive: true}],
+  ['delete_path', 'Move to trash',
+    'Remove a file or folder from its place by moving it to the Kukylink trash (.kukylink-lixeira) inside the shared folder, where the user can restore it. Only works if the owner enabled editing.',
+    {path: path.describe(rel)}, {need: 'write', destructive: true}],
+];
+const RUN_COMMAND = ['run_command', 'Run terminal command',
+  'Run one terminal command in the shared folder of the user\'s computer. Nothing runs until the owner approves this exact command in the Kukylink dashboard. Times out after 2 minutes.',
+  {command: z.string().min(1).max(4000), cwd: path.default('.').describe('Subfolder to run in. ' + rel)},
+  {need: 'commands', destructive: true, open: true, timeout: 180_000}];
+
+const PATH_ARGS = ['path', 'from', 'to', 'cwd'];
+
+// advanced=true adds run_command (personal clients at /mcp/avancado); the public /mcp exposes only file tools.
+export function buildServer(user, {advanced = false} = {}) {
+  const s = new McpServer({name: 'kukylink', title: 'Kukylink', version: VERSION}, {
+    instructions: 'Kukylink gives access to folders the user chose to share on their own computers. Call list_devices to see which computers are online. ' +
+      'Paths are always relative to the shared folder. Editing works only where the owner enabled it' + (advanced ? '; terminal commands need the owner\'s approval in the dashboard.' : '.')
   });
 
   s.registerTool('list_devices', {
-    title: 'Listar computadores',
-    description: 'Lista os computadores da sua conta, se estão online, a pasta compartilhada e as permissões (edição, comandos).',
-    inputSchema: {}, annotations: {readOnlyHint: true, openWorldHint: false}
+    title: 'List computers',
+    description: 'List the computers paired with this Kukylink account: whether each is online, the name of its shared folder, and whether editing is allowed. Read-only.',
+    inputSchema: {}, annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true}
   }, async () => {
     const list = devicesOf(user).map(d => ({
       nome: d.name, id: d.id, sistema: d.os || null, online: d.online, pasta: d.workspace,
-      pode_editar: !!d.caps.write, pode_executar_comandos: !!d.caps.commands,
+      pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands} : {}),
       visto_por_ultimo: d.last_seen ? new Date(d.last_seen).toISOString() : null
     }));
-    return text(list.length ? JSON.stringify(list, null, 2) : 'Nenhum computador conectado. Instale o app em https://mcp.kuky.solutions/baixar');
+    return text(list.length ? JSON.stringify(list, null, 2) : `Nenhum computador conectado. Instale o Kukylink: ${BASE}/baixar`);
   });
 
-  for (const [name, description, schema, o] of TOOLS) {
+  for (const [name, title, description, schema, o] of advanced ? [...TOOLS, RUN_COMMAND] : TOOLS) {
     s.registerTool(name, {
-      description, inputSchema: {device, ...schema},
-      annotations: {readOnlyHint: !!o.ro, destructiveHint: !!o.destructive, idempotentHint: !!o.ro, openWorldHint: false}
+      title, description, inputSchema: {device, ...schema},
+      annotations: {readOnlyHint: !!o.ro, destructiveHint: !!o.destructive, openWorldHint: !!o.open, idempotentHint: !!o.ro}
     }, async ({device: ref, ...args}) => {
+      if (name !== 'run_command' && PATH_ARGS.some(k => isSecretPath(args[k])))
+        return text('Por segurança, o Kukylink não acessa arquivos de senhas, chaves ou credenciais (.env, chaves SSH, certificados etc.).', true);
       const p = pick(user, ref);
       if (p.error) return text(p.error, true);
       if (p.d.legacy && !['list_directory', 'read_file'].includes(name))
-        return text(`"${p.d.name}" usa o agente antigo, que só lista e lê arquivos. Atualize o app Drippy nesse computador.`, true);
+        return text(`"${p.d.name}" usa o agente antigo, que só lista e lê arquivos. Atualize o Kukylink nesse computador.`, true);
       const r = await dispatch(user, p.d.id, name, args, {timeout: o.timeout || 45_000, need: o.need});
       if (r.ok && r.kind === 'image' && r.mime?.startsWith('image/'))
         return {content: [{type: 'image', data: r.output, mimeType: r.mime}]};
