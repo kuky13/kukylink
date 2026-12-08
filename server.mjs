@@ -54,17 +54,19 @@ app.get('/.well-known/openai-apps-challenge', (_q, r) => {
 //   /plugin marketplace add https://mcp.kuky.solutions/claude.git
 const REPO = fileURLToPath(new URL('./public/claude.git', import.meta.url));
 const pkt = l => (l.length + 4).toString(16).padStart(4, '0') + l;
+// git runs with a neutral environment: no user config, nothing from the service account leaks to clients.
+const gitEnv = v2 => ({PATH: process.env.PATH, HOME: REPO, XDG_CONFIG_HOME: REPO, GIT_CONFIG_NOSYSTEM: '1', ...(v2 ? {GIT_PROTOCOL: 'version=2'} : {})});
 app.get('/claude.git/info/refs', (req, res) => {
   if (req.query.service !== 'git-upload-pack') return res.status(403).send('somente leitura');
   const v2 = /version=2/.test(req.get('git-protocol') || '');
-  const p = spawn('git', ['upload-pack', '--stateless-rpc', '--advertise-refs', REPO], {env: {...process.env, ...(v2 ? {GIT_PROTOCOL: 'version=2'} : {})}});
+  const p = spawn('git', ['upload-pack', '--stateless-rpc', '--advertise-refs', REPO], {env: gitEnv(v2)});
   res.set({'Content-Type': 'application/x-git-upload-pack-advertisement', 'Cache-Control': 'no-cache'});
   if (!v2) res.write(pkt('# service=git-upload-pack\n') + '0000');
   p.stdout.pipe(res); p.on('error', () => res.end());
 });
 app.post('/claude.git/git-upload-pack', (req, res) => {
   const v2 = /version=2/.test(req.get('git-protocol') || '');
-  const p = spawn('git', ['upload-pack', '--stateless-rpc', REPO], {env: {...process.env, ...(v2 ? {GIT_PROTOCOL: 'version=2'} : {})}});
+  const p = spawn('git', ['upload-pack', '--stateless-rpc', REPO], {env: gitEnv(v2)});
   res.set({'Content-Type': 'application/x-git-upload-pack-result', 'Cache-Control': 'no-cache'});
   const body = req.get('content-encoding') === 'gzip' ? req.pipe(createGunzip()) : req;
   body.on('error', () => p.kill()); body.pipe(p.stdin);
