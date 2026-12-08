@@ -1,0 +1,29 @@
+[Unit]
+Description=Kukylink WhatsApp sender (one-time codes)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kuky
+Group=kuky
+WorkingDirectory=/opt/drippy-mcp-v2/whatsapp
+ExecStart=/usr/bin/node /opt/drippy-mcp-v2/whatsapp/wa.mjs
+Environment=WA_DIR=/var/lib/kukylink-wa
+Environment=WA_PORT=18790
+Environment=NODE_NO_WARNINGS=1
+Restart=always
+RestartSec=5
+MemoryMax=400M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kukylink-wa
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

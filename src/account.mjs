@@ -41,7 +41,8 @@ function channels(u) {
   const out = [];
   if (u.email_verified) out.push({id: 'email', kind: 'email', label: 'E-mail principal', target: u.email});
   if (u.recovery_email && u.recovery_email_verified) out.push({id: 'recovery', kind: 'email', label: 'E-mail de recuperação', target: u.recovery_email});
-  if (u.phone && u.phone_verified && S.smsReady()) out.push({id: 'sms', kind: 'sms', label: 'SMS', target: u.phone});
+  if (u.phone && u.phone_verified && S.waReady()) out.push({id: 'whatsapp', kind: 'phone', label: 'WhatsApp', target: u.phone});
+  if (u.phone && u.phone_verified && S.smsReady()) out.push({id: 'sms', kind: 'phone', label: 'SMS', target: u.phone});
   return out;
 }
 
@@ -79,11 +80,13 @@ export function mountAccount(app) {
     const p = pendingOf(req);
     if (!p) return res.redirect(303, '/entrar');
     const u = S.getUserSec(p.user_id), ch = channels(u);
-    res.send(V.recoverPage({channels: ch.map(c => ({...c, masked: c.kind === 'sms' ? S.mask.phone(c.target) : S.mask.email(c.target)})),
+    res.send(V.recoverPage({channels: ch.map(c => ({...c, masked: c.kind === 'phone' ? S.mask.phone(c.target) : S.mask.email(c.target)})),
       both: needsTwo(ch), sent: String(req.query.enviado || '').split(',').filter(Boolean), msg: req.query.m}));
   });
   // With a verified phone and a verified e-mail, both codes are required; otherwise one is enough.
-  const needsTwo = ch => ch.some(c => c.kind === 'sms') && ch.some(c => c.kind === 'email');
+  const needsTwo = ch => ch.some(c => c.kind === 'phone') && ch.some(c => c.kind === 'email');
+  // WhatsApp and SMS both prove the same phone, so they share one code ("phone").
+  const otpKey = c => c.kind === 'phone' ? 'phone' : c.id;
   app.post('/entrar/recuperar/enviar', async (req, res) => {
     const p = pendingOf(req);
     if (!p) return res.redirect(303, '/entrar');
@@ -91,7 +94,7 @@ export function mountAccount(app) {
     if (!c) return back(res, '/entrar/recuperar', 'canal-invalido');
     if (limited('recsend:' + u.id, 6, 3600e3)) return back(res, '/entrar/recuperar', 'muitos-envios');
     const sent = new Set(String(req.body.enviado || '').split(',').filter(Boolean));
-    try { await S.sendOtp({userId: u.id, purpose: 'login_recovery', channel: c.id, target: c.target}); sent.add(c.id); }
+    try { await S.sendOtp({userId: u.id, purpose: 'login_recovery', channel: otpKey(c), via: c.id, target: c.target}); sent.add(c.id); }
     catch (e) { return back(res, '/entrar/recuperar', e.message); }
     res.redirect(303, '/entrar/recuperar?enviado=' + [...sent].join(','));
   });
@@ -100,9 +103,11 @@ export function mountAccount(app) {
     if (!p) return res.redirect(303, '/entrar');
     const u = S.getUserSec(p.user_id), ch = channels(u);
     if (limited('reccheck:' + u.id, 15, 3600e3)) return back(res, '/entrar/recuperar', 'muitas-tentativas');
-    const email = ch.find(c => c.kind === 'email' && req.body['codigo_' + c.id]), sms = ch.find(c => c.kind === 'sms');
-    const ok = c => c && S.checkOtp({userId: u.id, purpose: 'login_recovery', channel: c.id, code: req.body['codigo_' + c.id]}).ok;
-    const passed = needsTwo(ch) ? ok(email) && ok(sms) : ch.some(c => req.body['codigo_' + c.id] && ok(c));
+    const field = c => req.body['codigo_' + otpKey(c)];
+    const ok = c => !!c && !!field(c) && S.checkOtp({userId: u.id, purpose: 'login_recovery', channel: otpKey(c), code: field(c)}).ok;
+    const email = ch.find(c => c.kind === 'email' && field(c)), phone = ch.find(c => c.kind === 'phone');
+    const tried = [...new Map(ch.filter(field).map(c => [otpKey(c), c])).values()];
+    const passed = needsTwo(ch) ? ok(email) && ok(phone) : tried.some(ok);
     if (!passed) return back(res, '/entrar/recuperar', 'codigo-incorreto');
     db.prepare('UPDATE users SET totp_enabled=0, totp_secret=NULL, totp_last_step=0 WHERE id=?').run(u.id);
     db.prepare('DELETE FROM recovery_codes WHERE user_id=?').run(u.id);
@@ -124,7 +129,7 @@ export function mountAccount(app) {
         .run(id, u.id, 'reset_password', 'link', s.email, hash(id + token), now(), now() + 30 * 60e3);
       const link = `${BASE}/redefinir-senha?t=${id}.${token}`;
       const to = [s.email, s.recovery_email_verified ? s.recovery_email : null].filter(Boolean);
-      for (const t of to) { try { await S.sendMail(t, 'Kukylink: redefinir senha', `Para criar uma nova senha, abra o link abaixo (vale 30 minutos e só uma vez):\n${link}\n\nSe você não pediu, ignore este e-mail: sua senha continua a mesma.`); } catch {} }
+      for (const t of to) { try { await S.sendMail(t, 'Redefinir sua senha do Kukylink', 'Recebemos um pedido para criar uma nova senha para a sua conta. O link vale 30 minutos e funciona uma única vez.\n\nSe você não pediu, ignore este e-mail: sua senha continua a mesma.', {title: 'Redefinir sua senha', button: {label: 'Criar nova senha', url: link}}); } catch {} }
       S.auditSec(u.id, 'pedido_redefinir_senha');
     }
     res.redirect(303, '/esqueci-senha?ok=1'); // same answer whether the account exists or not
@@ -165,7 +170,7 @@ export function mountAccount(app) {
     const others = db.prepare('SELECT count(*) n FROM sessions WHERE user_id=? AND csrf<>? AND expires_at>?').get(u.id, req.csrf, now()).n;
     const events = db.prepare(`SELECT ts, action, detail FROM audit WHERE user_id=? AND device_id IS NULL ORDER BY ts DESC LIMIT 12`).all(u.id);
     res.send(V.securityPage({user: req.user, csrf: req.csrf, u, qr: pendingQr, secret: pendingQr ? S.unseal(u.totp_secret) : null,
-      left: S.recoveryLeft(u.id), others, events, emailReady: S.emailReady(), smsReady: S.smsReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask, ...extra}));
+      left: S.recoveryLeft(u.id), others, events, emailReady: S.emailReady(), smsReady: S.smsReady(), waReady: S.waReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask, ...extra}));
   };
   app.get('/painel/seguranca', requireUser, (req, res) => page(req, res));
   const needPassword = (req, u) => checkPassword(String(req.body.senha || ''), u.pass);
@@ -247,13 +252,14 @@ export function mountAccount(app) {
     if (!ph) return back(res, '/painel/seguranca#contatos', 'telefone-invalido');
     db.prepare('UPDATE users SET phone=?, phone_verified=0 WHERE id=?').run(ph, u.id);
     S.auditSec(u.id, 'telefone_definido', S.mask.phone(ph));
-    if (!S.smsReady()) return back(res, '/painel/seguranca#contatos', 'telefone-salvo-sem-sms');
+    if (!S.phoneReady()) return back(res, '/painel/seguranca#contatos', 'telefone-salvo-sem-sms');
     if (limited('vsend:' + u.id, 8, 3600e3)) return back(res, '/painel/seguranca#contatos', 'muitos-envios');
-    await sendTo(res, {userId: u.id, purpose: 'verify_phone', channel: 'sms', target: ph}, '#contatos');
+    const via = req.body.via === 'sms' && S.smsReady() ? 'sms' : S.waReady() ? 'whatsapp' : 'sms';
+    await sendTo(res, {userId: u.id, purpose: 'verify_phone', channel: 'phone', via, target: ph}, '#contatos');
   });
   app.post('/painel/seguranca/telefone/confirmar', requireUser, checkCsrf, (req, res) => {
-    const r = S.checkOtp({userId: req.user.id, purpose: 'verify_phone', channel: 'sms', code: req.body.codigo});
-    if (!r.ok) return back(res, '/painel/seguranca?enviado=sms#contatos', r.error);
+    const r = S.checkOtp({userId: req.user.id, purpose: 'verify_phone', channel: 'phone', code: req.body.codigo});
+    if (!r.ok) return back(res, '/painel/seguranca?enviado=phone#contatos', r.error);
     db.prepare('UPDATE users SET phone_verified=1 WHERE id=? AND phone=?').run(req.user.id, r.target);
     S.auditSec(req.user.id, 'telefone_confirmado');
     back(res, '/painel/seguranca#contatos', 'telefone-confirmado');
@@ -273,8 +279,8 @@ export function mountAccount(app) {
   });
 
   // ---------- admin: e-mail and SMS delivery ----------
-  app.get('/admin/canais', requireUser, requireAdmin, (req, res) => res.send(V.channelsPage({user: req.user, csrf: req.csrf, c: S.channelsConfig(),
-    emailReady: S.emailReady(), smsReady: S.smsReady(), outbox: db.prepare('SELECT * FROM outbox ORDER BY id DESC LIMIT 40').all(), msg: req.query.m})));
+  app.get('/admin/canais', requireUser, requireAdmin, async (req, res) => res.send(V.channelsPage({user: req.user, csrf: req.csrf, c: S.channelsConfig(),
+    emailReady: S.emailReady(), smsReady: S.smsReady(), wa: await S.waStatus(), outbox: db.prepare('SELECT * FROM outbox ORDER BY id DESC LIMIT 40').all(), msg: req.query.m})));
   app.post('/admin/canais', requireUser, requireAdmin, checkCsrf, (req, res) => {
     S.saveChannels(req.body);
     S.auditSec(req.user.id, 'admin_canais_salvos');
@@ -282,10 +288,28 @@ export function mountAccount(app) {
   });
   app.post('/admin/canais/teste', requireUser, requireAdmin, checkCsrf, async (req, res) => {
     try {
-      if (req.body.tipo === 'sms') { const ph = S.normPhone(req.body.telefone); if (!ph) throw new Error('Telefone inválido.'); await S.sendSms(ph, 'Kukylink: teste de SMS ok.'); }
-      else await S.sendMail(req.user.email, 'Kukylink: teste de e-mail', 'Se você recebeu este e-mail, o envio está funcionando.');
+      if (req.body.tipo === 'sms' || req.body.tipo === 'whatsapp') {
+        const ph = S.normPhone(req.body.telefone); if (!ph) throw new Error('Telefone inválido.');
+        if (req.body.tipo === 'sms') await S.sendSms(ph, 'Kukylink: teste de SMS ok.');
+        else { await S.waStatus(); await S.sendWhatsApp(ph, '✅ *Kukylink*: teste de WhatsApp ok.'); }
+      } else await S.sendMail(req.user.email, 'Teste de e-mail do Kukylink', 'Se você está lendo isto, o envio de e-mails está funcionando. Os códigos de verificação vão chegar assim:', {title: 'Tudo certo com o envio', code: '123456'});
       back(res, '/admin/canais', 'teste-enviado');
     } catch (e) { back(res, '/admin/canais', e.message); }
+  });
+  // WhatsApp pairing: QR code or 8-character code typed on the phone.
+  app.get('/admin/canais/whatsapp.json', requireUser, requireAdmin, async (req, res) => res.set('Cache-Control', 'no-store').json(await S.waStatus()));
+  app.post('/admin/canais/whatsapp/conectar', requireUser, requireAdmin, checkCsrf, async (req, res) => {
+    try {
+      const ph = req.body.telefone ? S.normPhone(req.body.telefone) : null;
+      if (req.body.telefone && !ph) throw new Error('Telefone inválido.');
+      await S.waCall('POST', '/start', ph ? {phone: ph} : {});
+      S.auditSec(req.user.id, 'admin_whatsapp_conectar');
+      back(res, '/admin/canais#whatsapp');
+    } catch (e) { back(res, '/admin/canais#whatsapp', e.message); }
+  });
+  app.post('/admin/canais/whatsapp/desconectar', requireUser, requireAdmin, checkCsrf, async (req, res) => {
+    try { await S.waCall('POST', '/logout'); await S.waStatus(); S.auditSec(req.user.id, 'admin_whatsapp_desconectar'); back(res, '/admin/canais#whatsapp', 'whatsapp-desconectado'); }
+    catch (e) { back(res, '/admin/canais#whatsapp', e.message); }
   });
   app.post('/admin/usuarios/:id/remover-2fa', requireUser, requireAdmin, checkCsrf, async (req, res) => {
     const u = S.getUserSec(req.params.id);
