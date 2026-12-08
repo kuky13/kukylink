@@ -1,0 +1,10 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "kukylink",
+  "version": "3.0.0",
+  "description": "Lets Claude list, read, search, edit and organize files in a folder you share from any of your computers, and run terminal commands there after your approval. Free.",
+  "author": { "name": "Kuky Solutions", "url": "https://kuky.solutions" },
+  "homepage": "https://mcp.kuky.solutions",
+  "license": "UNLICENSED",
+  "keywords": ["files", "remote", "computer", "mcp"]
+}
