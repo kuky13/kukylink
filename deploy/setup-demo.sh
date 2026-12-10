@@ -12,7 +12,7 @@ python3 - "$CREDS" <<'PY'
 import json, sys, os
 c = json.load(open(sys.argv[1]))
 conf = {"server": "https://mcp.kuky.solutions", "token": c["device_token"], "workspace": "/var/lib/kukylink-demo/pasta",
-        "allow_write": True, "allow_commands": False, "name": c["device"]}
+        "allow_write": True, "allow_commands": False, "admin": "off", "name": c["device"]}
 p = "/var/lib/kukylink-demo/home/config.json"
 open(p, "w").write(json.dumps(conf, indent=2)); os.chmod(p, 0o600); os.chown(p, 1000, 1000)
 PY
