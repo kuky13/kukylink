@@ -10,7 +10,7 @@ import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, c
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
 import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
-import {poll, result, presence, pendingApprovals, decide} from './src/hub.mjs';
+import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
 import QRCode from 'qrcode';
@@ -163,7 +163,7 @@ app.post('/criar-conta', (req, res) => {
 
 // ---------- dashboard ----------
 function dashData(user) {
-  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, ...presence(d.id)}));
+  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, ...presence(d.id), adminUntil: adminStatus(d.id)}));
   const conns = db.prepare(`SELECT c.id client_id, c.name, min(t.created_at) since FROM oauth_tokens t JOIN oauth_clients c ON c.id=t.client_id
     WHERE t.user_id=? AND t.kind='refresh' GROUP BY c.id ORDER BY since DESC`).all(user.id);
   const tokens = db.prepare('SELECT id, name, last_used, full FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
@@ -185,6 +185,10 @@ app.get('/painel/aprovacoes.json', requireUser, (req, res) => res.json(pendingAp
 app.post('/painel/aprovacoes/:id', requireUser, checkCsrf, (req, res) => {
   const ok = decide(req.user.id, req.params.id, req.body.decisao === 'aprovar');
   res.json({ok});
+});
+app.post('/painel/dispositivos/:id/admin/encerrar', requireUser, checkCsrf, (req, res) => {
+  if (endAdmin(req.user.id, req.params.id)) flash(req, 'Modo admin encerrado.');
+  res.redirect(303, '/painel');
 });
 app.post('/painel/dispositivos/:id/renomear', requireUser, checkCsrf, (req, res) => {
   const name = String(req.body.nome || '').trim().slice(0, 60);

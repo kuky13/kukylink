@@ -13,7 +13,7 @@ ws = pathlib.Path(tempfile.mkdtemp(prefix='kl-pasta-'))
 (ws / 'chaves').mkdir()
 (ws / 'chaves' / 'id_ed25519').write_text('SENHA_SECRETA chave\n')
 env = {**os.environ, 'KUKYLINK_HOME': str(home), 'KUKYLINK_NO_SERVICE': '1', 'KUKYLINK_NO_BROWSER': '1', 'NO_COLOR': '1'}
-NPX = ['npx', '-y', '--allow-remote=all', f'{BASE}/kukylink.tgz']
+NPX = ['npx', '-y', '--allow-remote=all', f'{BASE}/kukylink.tgz?t={int(time.time())}']
 
 
 def drippy(*args, timeout=60):
@@ -129,11 +129,67 @@ s, _, _ = req(BASE, browser(), 'POST', '/painel/aprovacoes/x', {'_csrf': 'x', 'd
 check('aprovação exige login', s in (303, 403), s)
 
 # 4. permission toggle and stop
+fora = pathlib.Path(tempfile.mkdtemp(prefix='kl-fora-'))
+(fora / 'longe.txt').write_text('fora da pasta\n')
+(fora / '.env').write_text('SEGREDO=1\n')
+check('/mcp público não tem modo admin', 'start_admin_mode' not in pub and 'admin' not in pub['read_file']['inputSchema'].get('properties', {}), '')
+check('/mcp/avancado tem modo admin', 'start_admin_mode' in adv and 'admin' in adv['read_file']['inputSchema']['properties'], '')
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'), admin=True)
+check('admin desligado por padrão', err and 'desligado' in txt, txt)
 out = drippy('edicao', 'off')
 check('edicao off', 'desligado' in out, out)
+out = drippy('admin', 'on')
+check('admin on', 'aprovada no painel' in out, out)
 time.sleep(27)
 err, txt = tool('write_file', path='x.txt', content='x')
 check('servidor vê edição desligada', err and 'não permite editar' in txt, txt)
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'))
+check('sem admin não lê fora da pasta', err, txt)
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'), admin=True)
+check('admin sem sessão aprovada é recusado', err and 'start_admin_mode' in txt, txt)
+
+def ask_admin(decision):
+    res = {}
+    th = threading.Thread(target=lambda: res.update(zip(('err', 'txt'), tool('start_admin_mode', '/mcp/avancado', reason='organizar a pasta Downloads'))))
+    th.start()
+    pend = []
+    for _ in range(30):
+        pend = [a for a in json.loads(req(BASE, adm, 'GET', '/painel/aprovacoes.json')[2]) if a.get('kind') == 'admin']
+        if pend: break
+        time.sleep(0.5)
+    check('pedido de modo admin aparece no painel', pend and pend[0]['reason'] == 'organizar a pasta Downloads', pend)
+    req(BASE, adm, 'POST', '/painel/aprovacoes/' + pend[0]['id'], {'_csrf': CSRF, 'decisao': decision})
+    th.join(30)
+    return res
+
+r = ask_admin('recusar')
+check('modo admin recusado', r.get('err') and 'recusou' in r.get('txt', ''), r)
+r = ask_admin('aprovar')
+check('modo admin aprovado', not r.get('err') and '30 minutos' in r.get('txt', ''), r)
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'), admin=True)
+check('admin lê fora da pasta', not err and 'fora da pasta' in txt, txt)
+err, txt = tool('write_file', '/mcp/avancado', path=str(fora / 'novo.txt'), content='admin', admin=True)
+check('admin escreve fora da pasta (mesmo com edição desligada)', not err and (fora / 'novo.txt').read_text() == 'admin', txt)
+err, txt = tool('run_command', '/mcp/avancado', command='echo admin-sem-aprovacao', cwd=str(fora), admin=True)
+check('admin roda comando sem aprovar cada um', not err and 'admin-sem-aprovacao' in txt, txt)
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / '.env'), admin=True)
+check('admin ainda recusa credenciais', err and 'segurança' in txt, txt)
+err, txt = tool('delete_path', '/mcp/avancado', path=str(fora / 'novo.txt'), admin=True)
+check('admin apaga para a lixeira', not err and not (fora / 'novo.txt').exists(), txt)
+err, txt = tool('delete_path', '/mcp/avancado', path='/', admin=True)
+check('admin nunca apaga a raiz do disco', err, txt)
+s, _, page = req(BASE, adm, 'GET', '/painel')
+check('painel mostra modo admin ativo', 'modo admin ativo' in page and 'Encerrar modo admin' in page, '')
+err, txt = tool('end_admin_mode', '/mcp/avancado')
+check('end_admin_mode', not err and 'encerrado' in txt, txt)
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'), admin=True)
+check('depois de encerrar, admin volta a pedir aprovação', err and 'start_admin_mode' in txt, txt)
+out = drippy('admin', 'sempre')
+check('admin sempre avisa do risco', 'Atenção' in out, out)
+time.sleep(27)
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'), admin=True)
+check('admin sempre: sem pedir aprovação', not err and 'fora da pasta' in txt, txt)
+drippy('admin', 'off')
 out = drippy('stop')
 time.sleep(1)
 st = drippy('status')

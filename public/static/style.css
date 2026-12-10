@@ -54,7 +54,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;colo
 td{padding:8px 8px 8px 0;border-bottom:1px solid #2a2530;vertical-align:middle}tr.off td{opacity:.5}td form{display:inline}
 .log td{font-size:13px}.trunc{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--s2);border:1px solid var(--line);color:var(--m)}
-.badge.yes{color:var(--g);border-color:#2d5a24}.badge.err{color:var(--r);border-color:#5a2a2a}
+.badge.yes{color:var(--g);border-color:#2d5a24}.badge.warn{color:#ffb020;border-color:#6a4a10}.badge.err{color:var(--r);border-color:#5a2a2a}
 .devs{list-style:none;padding:0;margin:0;display:grid;gap:10px}.dev{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .devhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dev details{margin-top:8px;font-size:14px}.dev summary{cursor:pointer;color:var(--m)}.dev form{margin-top:8px}
@@ -158,3 +158,5 @@ h2 .logo{width:22px;height:22px;margin-right:4px;vertical-align:-4px}
 .pick.off{opacity:.55;cursor:not-allowed}
 .flash .logo{margin-right:2px}
 .form .pick,.pick{display:flex;flex-direction:row;align-items:center;font-weight:400;margin:0}.pick span{line-height:1.35}
+
+.approval.admin{border-color:#ffb020}

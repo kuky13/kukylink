@@ -177,12 +177,16 @@ function connectBlock() {
 </div>`;
 }
 
+const adminBadge = d => d.caps.admin === 'always' ? '<span class="badge warn">admin sempre ligado</span>'
+  : d.adminUntil ? '<span class="badge warn">modo admin ativo</span>' : d.caps.admin === 'ask' ? '<span class="badge">admin com aprovação</span>' : '';
+
 export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}}) {
   const u = {...user, csrf};
   const dev = devices.map(d => `<li class="dev"><div class="devhead"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'online' : 'offline'}"></span>
     <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app v' + esc(d.agent.replace(/-node$/, '')) + (newer(agentVersion(), d.agent.replace(/-node$/, '')) ? ' <span class="badge">atualizando</span>' : '') : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
     <div class="badges"><span class="badge">${d.online ? 'online' : 'visto ' + ago(d.last_seen)}</span>${d.workspace ? `<span class="badge">pasta: ${esc(d.workspace)}</span>` : ''}
-    <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? 'yes' : ''}">${d.caps.commands ? 'comandos com aprovação' : 'sem comandos'}</span></div>
+    <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? 'yes' : ''}">${d.caps.commands ? 'comandos com aprovação' : 'sem comandos'}</span>${adminBadge(d)}</div>
+    ${d.adminUntil && d.caps.admin !== 'always' ? `<form method="post" action="/painel/dispositivos/${d.id}/admin/encerrar" class="row">${csrfField(csrf)}<span class="muted small">Modo admin ativo até ${new Date(d.adminUntil).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Encerrar modo admin</button></form>` : ''}
     <details><summary>Gerenciar</summary><form method="post" action="/painel/dispositivos/${d.id}/renomear" class="row">${csrfField(csrf)}<input name="nome" value="${esc(d.name)}" maxlength="60" required><button class="btn sm ghost">Renomear</button></form>
     <form method="post" action="/painel/dispositivos/${d.id}/remover" data-confirm="Remover ${esc(d.name)}? O app desse computador vai precisar ser pareado de novo.">${csrfField(csrf)}<button class="btn sm danger">Remover computador</button></form></details></li>`).join('');
   return layout({title: 'Painel', user: u, wide: true, body: `

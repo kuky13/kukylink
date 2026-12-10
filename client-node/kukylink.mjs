@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Kukylink agent: connects one folder of this computer to your Kukylink account so ChatGPT/Claude can use it.
 //   npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz            install, pair, and run in the background
-//   npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz status     (also: stop, start, logs, pasta, edicao, comandos, desinstalar)
+//   npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz status     (also: stop, start, logs, pasta, edicao, comandos, admin, desinstalar)
 //   kukylink computadores | rodar PC COMANDO | chamar FERRAMENTA JSON | mcp      for the AI running on this computer
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.5.0';
+const VERSION = '3.6.0';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -48,7 +48,11 @@ function writeJson(f, v) {
   fs.writeFileSync(tmp, JSON.stringify(v, null, 2), {mode: 0o600});
   fs.renameSync(tmp, f);
 }
-const conf = () => ({server: 'https://mcp.kuky.solutions', allow_write: true, allow_commands: true, ...readJson(CONF)});
+const conf = () => ({server: 'https://mcp.kuky.solutions', allow_write: true, allow_commands: true, admin: 'off', ...readJson(CONF)});
+// Admin mode lets the AI work on the whole computer. off: never; ask: each session approved by the owner in the dashboard; always: no approval.
+const ADMIN_MODES = ['off', 'ask', 'always'];
+const adminMode = c => ADMIN_MODES.includes(c.admin) ? c.admin : 'off';
+const ADMIN_LABEL = {off: 'desligado', ask: 'ligado (cada sessão aprovada no painel)', always: 'SEMPRE ligado (sem pedir aprovação)'};
 const saveConf = c => writeJson(CONF, c);
 
 function log(msg) {
@@ -80,25 +84,31 @@ class Workspace {
     if (!fs.statSync(this.root).isDirectory()) throw new Error('a pasta não existe');
     let home = HOME; try { home = fs.realpathSync(HOME); } catch {}
     if (this.root === path.parse(this.root).root || this.root === home) throw new Error('escolha uma pasta específica, não a pasta pessoal inteira nem a raiz do disco');
-    this.write = !!write; this.commands = !!commands;
+    this.write = !!write; this.commands = !!commands; this.adminMode = 'off';
+    this.home = home;
   }
+  // A view of this workspace for one admin job: the whole computer, not only the shared folder.
+  asAdmin() { return Object.create(this, {adm: {value: true}}); }
   inside(real) { return real === this.root || real.startsWith(this.root + path.sep); }
   // Resolves a relative path, following symlinks, and guarantees it stays in the workspace.
   resolve(p, mustExist = true) {
     if (typeof p !== 'string' || p.includes('\0')) throw new Error('caminho inválido');
     const norm = p.replaceAll('\\', '/');
-    if (path.isAbsolute(norm) || path.win32.isAbsolute(p) || /^[a-zA-Z]:/.test(p)) throw new Error('use um caminho relativo à pasta compartilhada');
-    const target = path.resolve(this.root, norm);
+    const abs = path.isAbsolute(norm) || path.win32.isAbsolute(p) || /^[a-zA-Z]:/.test(p);
+    if (abs && !this.adm) throw new Error('use um caminho relativo à pasta compartilhada (caminhos absolutos só no modo admin)');
+    const target = this.adm && (norm === '~' || norm.startsWith('~/')) ? path.join(HOME, norm.slice(1)) : path.resolve(this.root, WIN && abs ? p : norm);
     let existing = target; const rest = [];
     while (!fs.existsSync(existing)) { rest.unshift(path.basename(existing)); existing = path.dirname(existing); }
     const real = path.join(fs.realpathSync(existing), ...rest);
-    if (!this.inside(real)) throw new Error('caminho fora da pasta compartilhada');
+    if (!this.adm && !this.inside(real)) throw new Error('caminho fora da pasta compartilhada (só no modo admin)');
     if (isSecret(this.rel(real))) throw new Error('por segurança, arquivos de senhas, chaves e credenciais não são acessados');
     if (mustExist && rest.length) throw new Error(`não existe: ${p}`);
     return real;
   }
-  rel(real) { return path.relative(this.root, real).split(path.sep).join('/') || '.'; }
-  needWrite() { if (!this.write) throw new Error('edição desativada neste computador'); }
+  rel(real) { return this.inside(real) ? path.relative(this.root, real).split(path.sep).join('/') || '.' : real.split(path.sep).join('/'); }
+  needWrite() { if (!this.write && !this.adm) throw new Error('edição desativada neste computador'); }
+  // Even in admin mode the disk root and the home folder themselves are never moved or deleted.
+  vital(real) { return real === this.root || real === path.parse(real).root || real === this.home; }
 
   async run(action, a) {
     const fn = this['do_' + action];
@@ -208,7 +218,7 @@ class Workspace {
   do_move_path(a) {
     this.needWrite();
     const src = this.resolve(a.from), dst = this.resolve(a.to, false);
-    if (src === this.root) throw new Error('não é possível mover a pasta raiz');
+    if (this.vital(src)) throw new Error('não é possível mover essa pasta');
     if (fs.existsSync(dst)) throw new Error('o destino já existe');
     fs.mkdirSync(path.dirname(dst), {recursive: true});
     fs.renameSync(src, dst);
@@ -218,20 +228,21 @@ class Workspace {
   do_delete_path({path: p}) {
     this.needWrite();
     const real = this.resolve(p);
-    if (real === this.root) throw new Error('não é possível apagar a pasta raiz');
-    const bin = path.join(this.root, TRASH, new Date().toISOString().replace(/[-:]/g, '').slice(0, 15));
+    if (this.vital(real)) throw new Error('não é possível apagar essa pasta');
+    const bin = path.join(this.inside(real) ? this.root : HOME, TRASH, new Date().toISOString().replace(/[-:]/g, '').slice(0, 15));
     fs.mkdirSync(bin, {recursive: true});
     const dest = path.join(bin, path.basename(real));
-    fs.renameSync(real, dest);
+    try { fs.renameSync(real, dest); }
+    catch (e) { if (e.code !== 'EXDEV') throw e; fs.cpSync(real, dest, {recursive: true}); fs.rmSync(real, {recursive: true, force: true}); }
     log(`lixeira: ${this.rel(dest)}`);
     return `Enviado para a lixeira: ${this.rel(dest)} (recuperável)`;
   }
   // The owner already approved this command in the web dashboard before the server delivered the job.
   do_run_command({command, cwd = '.', deadline}) {
-    if (!this.commands) throw new Error('comandos desativados neste computador');
+    if (!this.commands && !this.adm) throw new Error('comandos desativados neste computador');
     const wd = this.resolve(cwd);
     const timeout = Math.max(5000, Math.min(120000, (deadline || Date.now() + 125000) - Date.now() - 5000));
-    log(`executando: ${command}`);
+    log(`executando${this.adm ? ' (admin)' : ''}: ${command}`);
     return new Promise(resolve => {
       exec(command, {cwd: wd, timeout, maxBuffer: 20e6, windowsHide: true, encoding: 'utf8'}, (err, stdout, stderr) => {
         const code = err ? (err.killed ? 'tempo esgotado' : err.code ?? 1) : 0;
@@ -299,9 +310,9 @@ async function daemon() {
 
   const c = conf();
   let ws;
-  try { ws = new Workspace(c.workspace, {write: c.allow_write, commands: c.allow_commands}); }
+  try { ws = new Workspace(c.workspace, {write: c.allow_write, commands: c.allow_commands}); ws.adminMode = adminMode(c); }
   catch (e) { log('pasta inválida: ' + e.message); setState({connected: false, error: 'pasta inválida: ' + e.message}); return; }
-  log(`iniciado v${VERSION} · pasta ${ws.root} · edição ${ws.write ? 'sim' : 'não'} · comandos ${ws.commands ? 'sim' : 'não'}`);
+  log(`iniciado v${VERSION} · pasta ${ws.root} · edição ${ws.write ? 'sim' : 'não'} · comandos ${ws.commands ? 'sim' : 'não'} · admin ${ws.adminMode}`);
   let connected = false, backoff = 2000, nextUpdate = Date.now() + 60_000, lastPush = 0;
   while (true) {
     if (!ENV('NO_UPDATE') && Date.now() > nextUpdate) {
@@ -319,11 +330,11 @@ async function daemon() {
     const fresh = readJson(CONF, null);
     if (fresh) {
       if (fresh.token !== c.token) { log('token mudou; saindo'); return; }
-      ws.write = fresh.allow_write !== false; ws.commands = fresh.allow_commands !== false;
+      ws.write = fresh.allow_write !== false; ws.commands = fresh.allow_commands !== false; ws.adminMode = adminMode(fresh);
     }
     try {
       const body = {wait: connected ? 25 : 0, version: VERSION + '-node', workspace: path.basename(ws.root),
-        caps: {write: ws.write, commands: ws.commands, approval: 'web'}};
+        caps: {write: ws.write, commands: ws.commands, approval: 'web', admin: ws.adminMode}};
       const {job, latest} = await post(c.server, '/node/poll', body, c.token, 40000);
       // The server announces each new agent: update right away (retry at most every 10 minutes).
       if (typeof latest === 'string' && newer(latest, VERSION) && Date.now() - lastPush > 600e3) { lastPush = nextUpdate = Date.now(); log(`nova versão ${latest} disponível`); }
@@ -342,7 +353,9 @@ async function handle(c, ws, job) {
   if (job.action === 'run_command') args.deadline = job.deadline;
   let payload;
   try {
-    const r = await ws.run(job.action, args);
+    // The server only sends admin jobs inside a session the owner approved, but this computer decides whether admin exists at all.
+    if (args.admin && ws.adminMode === 'off') throw new Error('modo admin desligado neste computador');
+    const r = await (args.admin ? ws.asAdmin() : ws).run(job.action, args);
     payload = typeof r === 'object' ? {ok: true, ...r} : {ok: true, output: String(r)};
   } catch (e) { payload = {ok: false, output: e.message || String(e)}; }
   payload.output = payload.output.slice(0, payload.kind === 'image' ? 6e6 : 4e5);
@@ -628,7 +641,7 @@ async function status() {
   out(`\n  ${C.o(C.b('kukylink'))} ${C.d('v' + VERSION)}`);
   if (!c.token) { out(`  ${C.r('○ Não pareado.')} Rode: ${NPX}\n`); return; }
   out('  ' + (run ? (s.connected ? C.g('● Conectado') : C.r('○ Rodando, mas sem conexão') + (s.error ? ` (${s.error})` : '')) : C.r('○ Parado') + `  (inicie com: ${NPX} start)`));
-  out(`  Computador: ${c.name || os.hostname()}\n  Pasta:      ${c.workspace}\n  Edição:     ${c.allow_write ? 'ligada' : 'desligada'}\n  Comandos:   ${c.allow_commands ? 'ligados (aprovação no painel)' : 'desligados'}\n  Servidor:   ${c.server}\n`);
+  out(`  Computador: ${c.name || os.hostname()}\n  Pasta:      ${c.workspace}\n  Edição:     ${c.allow_write ? 'ligada' : 'desligada'}\n  Comandos:   ${c.allow_commands ? 'ligados (aprovação no painel)' : 'desligados'}\n  Modo admin: ${ADMIN_LABEL[adminMode(c)]}\n  Servidor:   ${c.server}\n`);
 }
 
 function parseArgs(argv) {
@@ -711,6 +724,14 @@ async function main() {
       c[key] = ['on', 'sim'].includes(v); saveConf(c);
       return out(C.g(`  ✓ ${cmd} ${c[key] ? 'ligado' : 'desligado'}`) + C.d(' (vale em até 30 segundos)'));
     }
+    case 'admin': {
+      const c = conf(), v = (pos[1] || '').toLowerCase();
+      const map = {on: 'ask', sim: 'ask', pedir: 'ask', off: 'off', nao: 'off', 'não': 'off', sempre: 'always', always: 'always'};
+      if (!map[v]) return out(`  Modo admin: ${ADMIN_LABEL[adminMode(c)]}\n\n  ${NPX} admin on       a IA pode pedir o computador inteiro; você aprova cada vez no painel (30 min)\n  ${NPX} admin sempre   a IA usa o computador inteiro sem pedir\n  ${NPX} admin off      só a pasta compartilhada (padrão)\n`);
+      c.admin = map[v]; saveConf(c);
+      return out(C.g(`  ✓ Modo admin ${ADMIN_LABEL[c.admin]}`) + C.d(' (vale em até 30 segundos)') +
+        (c.admin === 'always' ? '\n  ' + C.r('Atenção: qualquer IA da sua conta poderá ler, mudar e apagar arquivos e rodar comandos em todo o computador, sem pedir. Volte com: admin on') : ''));
+    }
     case 'desinstalar': case 'uninstall': {
       await stopBackground(); await disableAutostart();
       const c = conf(); delete c.token; saveConf(c);
@@ -719,7 +740,7 @@ async function main() {
     }
     case 'versao': case 'version': case '--version': case '-v': return out(VERSION);
     default:
-      out(`\n  kukylink v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} atualizar    instala a versão mais nova agora\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
+      out(`\n  kukylink v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} admin on|sempre|off   computador inteiro (com aprovação ou sempre)\n  ${NPX} atualizar    instala a versão mais nova agora\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
   }
 }
 
