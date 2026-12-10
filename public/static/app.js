@@ -34,8 +34,12 @@ if (box) {
   const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const render = list => {
     box.hidden = !list.length;
-    document.title = list.length ? `(${list.length}) Aprovar comando · Kukylink` : baseTitle;
-    box.innerHTML = list.map(a => `<div class="approval"><b>⚠ A IA quer executar um comando em "${esc(a.device)}"</b>
+    document.title = list.length ? `(${list.length}) Aprovar pedido · Kukylink` : baseTitle;
+    box.innerHTML = list.map(a => a.kind === 'admin' ? `<div class="approval admin"><b>⚠ A IA pediu o MODO ADMIN em "${esc(a.device)}"</b>
+      <p>Por 30 minutos ela poderá mexer no computador inteiro (fora da pasta compartilhada) e rodar comandos sem pedir de novo.</p>
+      ${a.reason ? `<p class="muted">Motivo: ${esc(a.reason)}</p>` : ''}
+      <div class="actions"><button class="btn sm" data-decide="${esc(a.id)}" data-v="aprovar">Liberar por 30 min</button>
+      <button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="recusar">Recusar</button></div></div>` : `<div class="approval"><b>⚠ A IA quer executar um comando em "${esc(a.device)}"</b>
       <span class="muted"> · pasta: ${esc(a.cwd)}</span><pre>${esc(a.command)}</pre>
       <div class="actions"><button class="btn sm" data-decide="${esc(a.id)}" data-v="aprovar">Aprovar uma vez</button>
       <button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="recusar">Recusar</button></div></div>`).join('');

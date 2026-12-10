@@ -1,7 +1,8 @@
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod/v4';
 import {db} from './db.mjs';
-import {dispatch, presence} from './hub.mjs';
+import {dispatch, presence, requestAdmin, endAdmin, adminStatus} from './hub.mjs';
+import {notify, getUserSec} from './security.mjs';
 import {BASE} from './session.mjs';
 
 import {VERSION} from './version.mjs';
@@ -80,12 +81,14 @@ const RUN_COMMAND = ['run_command', 'Run terminal command',
   {need: 'commands', destructive: true, open: true, timeout: 180_000}];
 
 const PATH_ARGS = ['path', 'from', 'to', 'cwd'];
+const ADMIN_ARG = z.boolean().default(false).describe('Admin mode: act on the whole computer instead of the shared folder (absolute paths allowed, commands run without per-command approval). Needs start_admin_mode first unless the owner set admin mode to always.');
 
 // advanced=true adds run_command (personal clients at /mcp/avancado); the public /mcp exposes only file tools.
 export function buildServer(user, {advanced = false} = {}) {
   const s = new McpServer({name: 'kukylink', title: 'Kukylink', version: VERSION}, {
     instructions: 'Kukylink gives access to folders the user chose to share on their own computers. Call list_devices to see which computers are online. ' +
-      'Paths are always relative to the shared folder. Editing works only where the owner enabled it' + (advanced ? '; terminal commands need the owner\'s approval in the dashboard.' : '.')
+      'Paths are relative to the shared folder. Editing works only where the owner enabled it' + (advanced ? '; terminal commands need the owner\'s approval in the dashboard. ' +
+      'To work outside the shared folder (the whole computer), call start_admin_mode: the owner approves it, then pass admin=true to the tools for 30 minutes. Call end_admin_mode when done.' : '.')
   });
 
   s.registerTool('list_devices', {
@@ -95,7 +98,9 @@ export function buildServer(user, {advanced = false} = {}) {
   }, async () => {
     const list = devicesOf(user).map(d => ({
       nome: d.name, id: d.id, sistema: d.os || null, online: d.online, pasta: d.workspace,
-      pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands} : {}),
+      pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands,
+        modo_admin: {off: 'desligado', ask: 'com aprovação', always: 'sempre ligado'}[d.caps.admin || 'off'],
+        admin_ativo_ate: adminStatus(d.id) ? new Date(adminStatus(d.id)).toISOString() : null} : {}),
       visto_por_ultimo: d.last_seen ? new Date(d.last_seen).toISOString() : null
     }));
     return text(list.length ? JSON.stringify(list, null, 2) : `Nenhum computador conectado. Instale o Kukylink: ${BASE}/baixar`);
@@ -103,19 +108,45 @@ export function buildServer(user, {advanced = false} = {}) {
 
   for (const [name, title, description, schema, o] of advanced ? [...TOOLS, RUN_COMMAND] : TOOLS) {
     s.registerTool(name, {
-      title, description, inputSchema: {device, ...schema},
+      title, description, inputSchema: {device, ...schema, ...(advanced ? {admin: ADMIN_ARG} : {})},
       annotations: {readOnlyHint: !!o.ro, destructiveHint: !!o.destructive, openWorldHint: !!o.open, idempotentHint: !!o.ro}
-    }, async ({device: ref, ...args}) => {
+    }, async ({device: ref, admin = false, ...args}) => {
       if (name !== 'run_command' && PATH_ARGS.some(k => isSecretPath(args[k])))
         return text('Por segurança, o Kukylink não acessa arquivos de senhas, chaves ou credenciais (.env, chaves SSH, certificados etc.).', true);
       const p = pick(user, ref);
       if (p.error) return text(p.error, true);
       if (p.d.legacy && !['list_directory', 'read_file'].includes(name))
         return text(`"${p.d.name}" usa o agente antigo, que só lista e lê arquivos. Atualize o Kukylink nesse computador.`, true);
-      const r = await dispatch(user, p.d.id, name, args, {timeout: o.timeout || 45_000, need: o.need});
+      if (admin && p.d.legacy) return text(`"${p.d.name}" usa o agente antigo, sem modo admin. Atualize o Kukylink nesse computador.`, true);
+      const r = await dispatch(user, p.d.id, name, args, {timeout: o.timeout || 45_000, need: o.need, admin: advanced && admin});
       if (r.ok && r.kind === 'image' && r.mime?.startsWith('image/'))
         return {content: [{type: 'image', data: r.output, mimeType: r.mime}]};
       return text(r.output || (r.ok ? 'OK' : 'Falhou'), !r.ok);
+    });
+  }
+  if (advanced) {
+    s.registerTool('start_admin_mode', {
+      title: 'Ask for admin mode',
+      description: 'Ask the owner to let this AI work on the whole computer (outside the shared folder, commands without per-command approval) for 30 minutes. ' +
+        'The owner is notified and approves in the Kukylink dashboard; this call waits up to 3 minutes for the answer. Explain in reason what you need to do.',
+      inputSchema: {device, reason: z.string().min(3).max(500).describe('What you need admin mode for, shown to the owner.')},
+      annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true}
+    }, async ({device: ref, reason}) => {
+      const p = pick(user, ref);
+      if (p.error) return text(p.error, true);
+      if (p.d.legacy) return text(`"${p.d.name}" usa o agente antigo, sem modo admin.`, true);
+      const r = await requestAdmin(user, p.d.id, reason, {onAsk: d => notify(getUserSec(user.id), `Kukylink: a IA pediu modo admin em "${d.name}"`,
+        `Uma IA conectada à sua conta pediu acesso ao computador inteiro "${d.name}" por 30 minutos.\nMotivo: ${reason}\nAprove ou recuse em ${BASE}/painel (o pedido expira em 3 minutos). Se não foi você, recuse e apague as chaves de acesso.`)});
+      return text(r.output, !r.ok);
+    });
+    s.registerTool('end_admin_mode', {
+      title: 'End admin mode',
+      description: 'End the admin session on a computer: the AI goes back to the shared folder only.',
+      inputSchema: {device}, annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true}
+    }, async ({device: ref}) => {
+      const p = pick(user, ref);
+      if (p.error) return text(p.error, true);
+      return text(endAdmin(user.id, p.d.id) ? `Modo admin encerrado em "${p.d.name}".` : `Não havia sessão admin ativa em "${p.d.name}".`);
     });
   }
   return s;

@@ -29,6 +29,18 @@ Comandos por essa chave rodam sem aprovação. Remover o computador no painel ap
 
 O agente só enxerga uma pasta (por padrão `~/Kukylink`), nunca lê arquivos de senhas e chaves, manda o que for apagado para uma lixeira recuperável e registra tudo que a IA fez. Comandos de terminal só existem no endereço `/mcp/avancado` e cada um precisa ser aprovado no painel.
 
+### Modo admin (computador inteiro)
+
+Desligado por padrão. Quem decide é o próprio computador:
+
+```
+npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin on      # a IA pede, você aprova no painel (vale 30 min)
+npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin sempre  # a IA usa sem pedir
+npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin off     # só a pasta compartilhada
+```
+
+No endereço `/mcp/avancado` a IA chama `start_admin_mode` com o motivo. Você recebe o aviso (e-mail, WhatsApp ou Discord, como escolheu) e libera ou recusa no painel. Com a sessão aberta, as ferramentas aceitam `admin=true`: caminhos absolutos em qualquer lugar e comandos sem aprovar um por um. A sessão acaba em 30 minutos, com `end_admin_mode` ou no botão "Encerrar modo admin" do painel. Mesmo no modo admin, arquivos de senhas e chaves continuam bloqueados, a raiz do disco e a pasta pessoal não são apagadas, e o que for apagado vai para `~/.kukylink-lixeira`. O agente roda com o seu usuário, nunca como root.
+
 ## Plugin do Claude Code
 
 ```
