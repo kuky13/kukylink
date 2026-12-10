@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.2.0';
+const VERSION = '3.3.0';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -35,7 +35,8 @@ const SECRET = [
 const isSecret = rel => SECRET.some(rx => rx.test(rel));
 const IMAGES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'};
 const TEXT_LIMIT = 256 * 1024, IMAGE_LIMIT = 4 * 1024 * 1024;
-const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
+const WIN = process.platform === 'win32', MAC = process.platform === 'darwin', ANDROID = process.platform === 'android' || !!process.env.TERMUX_VERSION;
+const TERMUX_BOOT = path.join(HOME, '.termux', 'boot', 'kukylink');
 const NO_SERVICE = !!ENV('NO_SERVICE'); // tests: skip autostart registration
 const NPX = 'npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz';
 
@@ -376,6 +377,13 @@ async function enableAutostart() {
 </dict></plist>\n`);
     return 'launchd';
   }
+  if (ANDROID) {
+    // Termux: keeps the phone from pausing Termux, and starts with the phone if the Termux:Boot app is installed.
+    spawn('termux-wake-lock', [], {stdio: 'ignore', detached: true}).on('error', () => {}).unref();
+    fs.mkdirSync(path.dirname(TERMUX_BOOT), {recursive: true});
+    fs.writeFileSync(TERMUX_BOOT, `#!/data/data/com.termux/files/usr/bin/sh\ntermux-wake-lock\nexec "${node}" "${INSTALLED}" run\n`, {mode: 0o755});
+    return 'termux';
+  }
   if (await hasSystemd()) {
     fs.mkdirSync(path.dirname(unitPath), {recursive: true});
     fs.writeFileSync(unitPath, `[Unit]\nDescription=Kukylink (IA no seu computador)\nAfter=network-online.target\n\n[Service]\n${ENV('HOME') ? `Environment="KUKYLINK_HOME=${DIR}"\n` : ''}ExecStart="${node}" "${INSTALLED}" run\nRestart=on-failure\nRestartSec=10\n\n[Install]\nWantedBy=default.target\n`);
@@ -387,6 +395,7 @@ async function enableAutostart() {
 }
 async function disableAutostart() {
   if (WIN) { try { fs.unlinkSync(startupVbs()); } catch {} }
+  if (ANDROID) { try { fs.unlinkSync(TERMUX_BOOT); } catch {} spawn('termux-wake-unlock', [], {stdio: 'ignore'}).on('error', () => {}); }
   if (MAC && fs.existsSync(plistPath)) { await sh('launchctl', ['unload', '-w', plistPath]); fs.unlinkSync(plistPath); }
   if (!WIN && !MAC && fs.existsSync(unitPath)) { await sh('systemctl', ['--user', 'disable', '--now', 'kukylink.service']); fs.unlinkSync(unitPath); await sh('systemctl', ['--user', 'daemon-reload']); }
 }
@@ -505,7 +514,8 @@ async function setup(flags) {
   out('\n  ' + C.o(C.b('kukylink')) + C.d(` v${VERSION}`) + '  ·  sua IA nos arquivos deste computador');
   if (flags.servidor && readJson(CONF).server && readJson(CONF).server !== c.server) delete c.token;
   if (flags.pasta) c.workspace = expand(flags.pasta);
-  if (!c.workspace) c.workspace = path.join(HOME, 'Kukylink');
+  // On Android the folder goes to the phone's normal storage (visible in the Files app) when Termux has access to it.
+  if (!c.workspace) c.workspace = ANDROID && fs.existsSync(path.join(HOME, 'storage', 'shared')) ? path.join(HOME, 'storage', 'shared', 'Kukylink') : path.join(HOME, 'Kukylink');
   if (!fs.existsSync(c.workspace)) {
     fs.mkdirSync(c.workspace, {recursive: true});
     fs.writeFileSync(path.join(c.workspace, 'LEIA-ME.txt'), 'Esta é a pasta que a sua IA (ChatGPT/Claude) consegue acessar pelo Kukylink.\nColoque aqui os arquivos com que você quer que ela trabalhe.\n');
@@ -531,7 +541,7 @@ async function setup(flags) {
   await startBackground();
   out('  Iniciando em segundo plano…');
   if (await waitConnected()) {
-    out('\n  ' + C.g(C.b('● Conectado!')) + ' O Kukylink está rodando em segundo plano' + (mode !== 'none' ? ' e liga sozinho quando o computador iniciar.' : '.'));
+    out('\n  ' + C.g(C.b('● Conectado!')) + ' O Kukylink está rodando em segundo plano' + (mode === 'termux' ? '. Para ligar sozinho quando o celular iniciar, instale o app Termux:Boot.' : mode !== 'none' ? ' e liga sozinho quando o computador iniciar.' : '.'));
   } else {
     out('\n  ' + C.r('○ Ainda não conectou.') + ` Veja o motivo com: ${NPX} logs`);
   }
