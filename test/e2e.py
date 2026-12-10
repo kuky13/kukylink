@@ -156,7 +156,7 @@ s, r = mcp('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, '
 check('MCP initialize', s == 200 and r['result']['serverInfo']['name'] == 'kukylink', r)
 s, r = mcp('tools/list')
 names = [x['name'] for x in r['result']['tools']]
-check('11 ferramentas de arquivo em /mcp', len(names) == 11 and 'run_command' not in names, names)
+check('13 ferramentas em /mcp (arquivos + modo admin)', len(names) == 13 and 'run_command' not in names and 'start_admin_mode' in names, names)
 err, txt, _ = tool('list_devices')
 check('list_devices mostra PC online', 'PC-Teste' in txt and '"online": true' in txt, txt)
 err, txt, _ = tool('list_directory', path='.')

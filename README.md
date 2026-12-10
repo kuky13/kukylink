@@ -31,15 +31,15 @@ O agente só enxerga uma pasta (por padrão `~/Kukylink`), nunca lê arquivos de
 
 ### Modo admin (computador inteiro)
 
-Desligado por padrão. Quem decide é o próprio computador:
+Vem ligado com aprovação: a IA pede e você libera cada sessão. Quem decide o modo é o próprio computador:
 
 ```
-npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin on      # a IA pede, você aprova no painel (vale 30 min)
+npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin on      # padrão: a IA pede, você aprova no painel (vale 30 min)
 npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin sempre  # a IA usa sem pedir
 npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin off     # só a pasta compartilhada
 ```
 
-No endereço `/mcp/avancado` a IA chama `start_admin_mode` com o motivo. Você recebe o aviso (e-mail, WhatsApp ou Discord, como escolheu) e libera ou recusa no painel. Com a sessão aberta, as ferramentas aceitam `admin=true`: caminhos absolutos em qualquer lugar e comandos sem aprovar um por um. A sessão acaba em 30 minutos, com `end_admin_mode` ou no botão "Encerrar modo admin" do painel. Mesmo no modo admin, arquivos de senhas e chaves continuam bloqueados, a raiz do disco e a pasta pessoal não são apagadas, e o que for apagado vai para `~/.kukylink-lixeira`. O agente roda com o seu usuário, nunca como root.
+Em qualquer conector (`/mcp` ou `/mcp/avancado`) a IA chama `start_admin_mode` com o motivo. Você recebe o aviso (e-mail, WhatsApp ou Discord, como escolheu) e libera ou recusa no painel. Com a sessão aberta, as ferramentas aceitam `admin=true`: caminhos absolutos em qualquer lugar e comandos sem aprovar um por um. A sessão acaba em 30 minutos, com `end_admin_mode` ou no botão "Encerrar modo admin" do painel. Mesmo no modo admin, arquivos de senhas e chaves continuam bloqueados, a raiz do disco e a pasta pessoal não são apagadas, e o que for apagado vai para `~/.kukylink-lixeira`. A IA que roda num computador pareado (chave de acesso total) usa o modo admin sem pedir. O agente roda com o seu usuário, nunca como root.
 
 ## Plugin do Claude Code
 

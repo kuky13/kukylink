@@ -108,7 +108,8 @@ export const pendingApprovals = userId => [...approvals.values()].filter(a => a.
 function adminBlocked(user, d, p) {
   const mode = p.caps.admin || 'off';
   if (mode === 'off') return `O modo admin está desligado no computador "${d.name}". O dono pode ligar nele com: npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz admin on`;
-  if (mode === 'always') return null;
+  // "always" on the computer, or the full-access key of the AI living on a paired computer: no approval.
+  if (mode === 'always' || user.full) return null;
   const a = adminSessions.get(d.id);
   if (a && a.userId === user.id && a.until > now()) return null;
   return `O modo admin não está ativo em "${d.name}". Use start_admin_mode para pedir a aprovação do dono.`;
@@ -128,7 +129,7 @@ export function requestAdmin(user, deviceId, reason, {timeout = 180_000, onAsk} 
   const mode = p.caps.admin || 'off';
   if (mode === 'off') return Promise.resolve({ok: false, output: adminBlocked(user, d, p)});
   const until = adminStatus(d.id);
-  if (mode === 'always') return Promise.resolve({ok: true, output: `Modo admin sempre ligado em "${d.name}": pode usar admin=true direto.`});
+  if (mode === 'always' || user.full) return Promise.resolve({ok: true, output: `Modo admin liberado sem aprovação em "${d.name}": pode usar admin=true direto.`});
   if (until && adminSessions.get(d.id).userId === user.id) return Promise.resolve({ok: true, output: `Modo admin já ativo em "${d.name}" até ${new Date(until).toISOString()}.`});
   const id = randomUUID();
   return new Promise(resolve => {

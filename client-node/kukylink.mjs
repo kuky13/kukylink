@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.6.0';
+const VERSION = '3.6.1';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -48,10 +48,10 @@ function writeJson(f, v) {
   fs.writeFileSync(tmp, JSON.stringify(v, null, 2), {mode: 0o600});
   fs.renameSync(tmp, f);
 }
-const conf = () => ({server: 'https://mcp.kuky.solutions', allow_write: true, allow_commands: true, admin: 'off', ...readJson(CONF)});
+const conf = () => ({server: 'https://mcp.kuky.solutions', allow_write: true, allow_commands: true, admin: 'ask', ...readJson(CONF)});
 // Admin mode lets the AI work on the whole computer. off: never; ask: each session approved by the owner in the dashboard; always: no approval.
 const ADMIN_MODES = ['off', 'ask', 'always'];
-const adminMode = c => ADMIN_MODES.includes(c.admin) ? c.admin : 'off';
+const adminMode = c => ADMIN_MODES.includes(c.admin) ? c.admin : 'ask';
 const ADMIN_LABEL = {off: 'desligado', ask: 'ligado (cada sessão aprovada no painel)', always: 'SEMPRE ligado (sem pedir aprovação)'};
 const saveConf = c => writeJson(CONF, c);
 
@@ -84,7 +84,7 @@ class Workspace {
     if (!fs.statSync(this.root).isDirectory()) throw new Error('a pasta não existe');
     let home = HOME; try { home = fs.realpathSync(HOME); } catch {}
     if (this.root === path.parse(this.root).root || this.root === home) throw new Error('escolha uma pasta específica, não a pasta pessoal inteira nem a raiz do disco');
-    this.write = !!write; this.commands = !!commands; this.adminMode = 'off';
+    this.write = !!write; this.commands = !!commands; this.adminMode = 'ask';
     this.home = home;
   }
   // A view of this workspace for one admin job: the whole computer, not only the shared folder.
@@ -727,7 +727,7 @@ async function main() {
     case 'admin': {
       const c = conf(), v = (pos[1] || '').toLowerCase();
       const map = {on: 'ask', sim: 'ask', pedir: 'ask', off: 'off', nao: 'off', 'não': 'off', sempre: 'always', always: 'always'};
-      if (!map[v]) return out(`  Modo admin: ${ADMIN_LABEL[adminMode(c)]}\n\n  ${NPX} admin on       a IA pode pedir o computador inteiro; você aprova cada vez no painel (30 min)\n  ${NPX} admin sempre   a IA usa o computador inteiro sem pedir\n  ${NPX} admin off      só a pasta compartilhada (padrão)\n`);
+      if (!map[v]) return out(`  Modo admin: ${ADMIN_LABEL[adminMode(c)]}\n\n  ${NPX} admin on       a IA pode pedir o computador inteiro; você aprova cada vez no painel (30 min, padrão)\n  ${NPX} admin sempre   a IA usa o computador inteiro sem pedir\n  ${NPX} admin off      só a pasta compartilhada\n`);
       c.admin = map[v]; saveConf(c);
       return out(C.g(`  ✓ Modo admin ${ADMIN_LABEL[c.admin]}`) + C.d(' (vale em até 30 segundos)') +
         (c.admin === 'always' ? '\n  ' + C.r('Atenção: qualquer IA da sua conta poderá ler, mudar e apagar arquivos e rodar comandos em todo o computador, sem pedir. Volte com: admin on') : ''));
