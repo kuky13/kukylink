@@ -77,7 +77,7 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need} 
       : 'O computador não respondeu a tempo.'}), timeout);
     jobs.set(id, {id, device: d.id, action, args, deadline: now() + timeout, delivered: false, finish});
     // Agents without a screen (npx) ask the owner in the web dashboard before a command runs.
-    if (need === 'commands' && p.caps.approval === 'web') {
+    if (need === 'commands' && p.caps.approval === 'web' && !user.full) {
       approvals.set(id, {id, userId: user.id, device: d.name, command: String(args.command || ''), cwd: String(args.cwd || '.'), created: now()});
       return;
     }

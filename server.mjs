@@ -164,7 +164,7 @@ function dashData(user) {
   const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, ...presence(d.id)}));
   const conns = db.prepare(`SELECT c.id client_id, c.name, min(t.created_at) since FROM oauth_tokens t JOIN oauth_clients c ON c.id=t.client_id
     WHERE t.user_id=? AND t.kind='refresh' GROUP BY c.id ORDER BY since DESC`).all(user.id);
-  const tokens = db.prepare('SELECT id, name, last_used FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
+  const tokens = db.prepare('SELECT id, name, last_used, full FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
   const activity = db.prepare(`SELECT a.ts, a.action, a.detail, a.outcome, d.name device_name FROM audit a LEFT JOIN devices d ON d.id=a.device_id
     WHERE a.user_id=? ORDER BY a.ts DESC LIMIT 40`).all(user.id);
   return {devices, conns, tokens, activity};
@@ -191,6 +191,7 @@ app.post('/painel/dispositivos/:id/renomear', requireUser, checkCsrf, (req, res)
 });
 app.post('/painel/dispositivos/:id/remover', requireUser, checkCsrf, (req, res) => {
   const r = db.prepare('DELETE FROM devices WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  if (r.changes) db.prepare('DELETE FROM api_tokens WHERE device_id=? AND user_id=?').run(req.params.id, req.user.id);
   if (r.changes) { audit(req.user.id, null, 'computador_removido', req.params.id, 'ok'); flash(req, 'Computador removido.'); }
   res.redirect(303, '/painel');
 });
@@ -203,7 +204,7 @@ app.post('/painel/tokens', requireUser, checkCsrf, (req, res) => {
   const name = String(req.body.nome || '').trim().slice(0, 60) || 'Token';
   if (db.prepare('SELECT count(*) n FROM api_tokens WHERE user_id=?').get(req.user.id).n >= 20) { flash(req, 'Limite de 20 tokens.'); return res.redirect(303, '/painel'); }
   const token = 'drp_' + secret();
-  db.prepare('INSERT INTO api_tokens VALUES(?,?,?,?,?,NULL)').run(randomUUID(), req.user.id, name, hash(token), now());
+  db.prepare('INSERT INTO api_tokens(id,user_id,name,token,created_at) VALUES(?,?,?,?,?)').run(randomUUID(), req.user.id, name, hash(token), now());
   audit(req.user.id, null, 'token_criado', name, 'ok');
   flashes.set(req.csrf, {token}); res.redirect(303, '/painel');
 });
@@ -244,7 +245,11 @@ app.post('/api/pair/start', (req, res) => {
   const name = String(req.body?.name || 'Computador').trim().slice(0, 60) || 'Computador';
   const os = String(req.body?.os || '').slice(0, 60);
   const device_code = secret(), code = userCode();
-  db.prepare('INSERT INTO pairings VALUES(?,?,?,?,?,?,NULL,NULL,NULL)').run(hash(device_code), code, name, os, now(), now() + 600e3);
+  // An agent already paired can ask only for the AI key: it proves which computer it is with its device token.
+  const dt = typeof req.body?.device_token === 'string' && db.prepare('SELECT id, name FROM devices WHERE token=?').get(hash(req.body.device_token));
+  if (req.body?.device_token && !dt) return res.status(401).json({error: 'computador não encontrado'});
+  db.prepare('INSERT INTO pairings(device_code,user_code,name,os,created_at,expires_at,device_id) VALUES(?,?,?,?,?,?,?)')
+    .run(hash(device_code), code, dt ? dt.name : name, os, now(), now() + 600e3, dt ? dt.id : null);
   res.json({device_code, user_code: code, verification_uri: BASE + '/parear', verification_uri_complete: BASE + '/parear?codigo=' + code, expires_in: 600, interval: 3});
 });
 app.post('/api/pair/poll', (req, res) => {
@@ -254,7 +259,7 @@ app.post('/api/pair/poll', (req, res) => {
   if (p.user_id === 'denied') { db.prepare('DELETE FROM pairings WHERE device_code=?').run(h); return res.json({status: 'denied'}); }
   if (!p.token) return res.json({status: 'pending'});
   db.prepare('DELETE FROM pairings WHERE device_code=?').run(h);
-  res.json({status: 'approved', token: p.token, device_id: p.device_id, name: p.name});
+  res.json({status: 'approved', token: p.token === 'existing' ? undefined : p.token, ai_token: p.ai_token || undefined, device_id: p.device_id, name: p.name});
 });
 
 app.get('/parear', requireUser, (req, res) => {
@@ -272,12 +277,21 @@ app.post('/parear', requireUser, checkCsrf, (req, res) => {
     db.prepare("UPDATE pairings SET user_id='denied' WHERE device_code=?").run(p.device_code);
     return res.redirect(303, '/painel');
   }
-  if (db.prepare('SELECT count(*) n FROM devices WHERE user_id=?').get(req.user.id).n >= 20)
+  const existing = p.device_id && db.prepare('SELECT id FROM devices WHERE id=? AND user_id=?').get(p.device_id, req.user.id);
+  if (p.device_id && !existing) return res.send(V.pairPage({user: req.user, csrf: req.csrf, error: 'Esse computador está em outra conta.'}));
+  if (!existing && db.prepare('SELECT count(*) n FROM devices WHERE user_id=?').get(req.user.id).n >= 20)
     return res.send(V.pairPage({user: req.user, csrf: req.csrf, error: 'Limite de 20 computadores por conta. Remova algum no painel.'}));
-  const id = randomUUID(), token = 'drd_' + secret();
-  db.prepare('INSERT INTO devices VALUES(?,?,?,?,?,?,NULL,NULL,0)').run(id, req.user.id, p.name, p.os, hash(token), now());
-  db.prepare('UPDATE pairings SET user_id=?, device_id=?, token=? WHERE device_code=?').run(req.user.id, id, token, p.device_code);
-  audit(req.user.id, id, 'computador_pareado', p.name, 'ok');
+  let id = existing?.id, token = 'existing';
+  if (!existing) {
+    id = randomUUID(); token = 'drd_' + secret();
+    db.prepare('INSERT INTO devices(id,user_id,name,os,token,created_at) VALUES(?,?,?,?,?,?)').run(id, req.user.id, p.name, p.os, hash(token), now());
+  }
+  // The AI running on that computer (Muse, Codex, a VM agent...) gets full access to the account through this key.
+  const ai = 'dka_' + secret();
+  db.prepare('DELETE FROM api_tokens WHERE device_id=? AND user_id=?').run(id, req.user.id);
+  db.prepare('INSERT INTO api_tokens(id,user_id,name,token,created_at,full,device_id) VALUES(?,?,?,?,?,1,?)').run(randomUUID(), req.user.id, 'IA em ' + p.name, hash(ai), now(), id);
+  db.prepare('UPDATE pairings SET user_id=?, device_id=?, token=?, ai_token=? WHERE device_code=?').run(req.user.id, id, token, ai, p.device_code);
+  audit(req.user.id, id, existing ? 'ia_conectada' : 'computador_pareado', p.name, 'ok');
   res.send(V.pairPage({user: req.user, csrf: req.csrf, done: p.name}));
 });
 

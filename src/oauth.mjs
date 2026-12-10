@@ -73,10 +73,10 @@ export function bearerUser(req) {
   let row = db.prepare(`SELECT u.id, u.email, u.name, u.is_admin FROM oauth_tokens t JOIN users u ON u.id=t.user_id
     WHERE t.token=? AND t.kind='access' AND t.expires_at>? AND u.disabled=0`).get(h, now());
   if (!row) {
-    row = db.prepare('SELECT u.id, u.email, u.name, u.is_admin, t.id tid FROM api_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=? AND u.disabled=0').get(h);
+    row = db.prepare('SELECT u.id, u.email, u.name, u.is_admin, t.id tid, t.full FROM api_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=? AND u.disabled=0').get(h);
     if (row) db.prepare('UPDATE api_tokens SET last_used=? WHERE id=?').run(now(), row.tid);
   }
-  return row ? {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin} : null;
+  return row ? {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, full: !!row.full} : null;
 }
 
 export function mountOAuth(app) {

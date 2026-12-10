@@ -2,13 +2,14 @@
 // Kukylink agent: connects one folder of this computer to your Kukylink account so ChatGPT/Claude can use it.
 //   npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz            install, pair, and run in the background
 //   npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz status     (also: stop, start, logs, pasta, edicao, comandos, desinstalar)
+//   kukylink computadores | rodar PC COMANDO | chamar FERRAMENTA JSON | mcp      for the AI running on this computer
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -443,12 +444,15 @@ function openBrowser(url) {
 
 function installSelf() {
   fs.mkdirSync(APP, {recursive: true});
-  if (path.resolve(SELF) !== path.resolve(INSTALLED)) fs.copyFileSync(SELF, INSTALLED);
+  // npx can hand us an old cached copy: never downgrade an install that already self-updated.
+  const ver = f => { try { return (/const VERSION = '([\d.]+)'/.exec(fs.readFileSync(f, 'utf8')) || [])[1] || '0'; } catch { return '0'; } };
+  const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  if (path.resolve(SELF) !== path.resolve(INSTALLED) && !newer(ver(INSTALLED), VERSION)) fs.copyFileSync(SELF, INSTALLED);
   fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({type: 'module', private: true}));
 }
 
-async function pair(c) {
-  const r = await post(c.server, '/api/pair/start', {name: os.hostname().replace(/\.local$/, ''), os: `${os.type()} ${os.release()}`});
+async function pair(c, extra = {}) {
+  const r = await post(c.server, '/api/pair/start', {name: os.hostname().replace(/\.local$/, ''), os: `${os.type()} ${os.release()}`, ...extra});
   out('\n  ' + C.b('Confirme este computador na sua conta Kukylink:'));
   out('\n      ' + C.o(C.b(r.user_code)) + '\n');
   out('  Abrindo o navegador em ' + C.o(r.verification_uri_complete));
@@ -504,12 +508,19 @@ async function setup(flags) {
   if (flags['sem-comandos']) c.allow_commands = false;
   new Workspace(c.workspace); // validates the folder
   installSelf();
+  if (c.token && !c.ai_token) {
+    // Paired before AI access existed: one more approval gives the AI on this computer its key.
+    out('\n  ' + C.b('Falta liberar a IA deste computador.'));
+    try { const p = await pair(c, {device_token: c.token}); c.ai_token = p.ai_token; }
+    catch (e) { if (e.status !== 401) throw e; delete c.token; } // computer was removed: pair from scratch
+  }
   if (!c.token) {
     const p = await pair(c);
-    c.token = p.token; c.name = p.name;
+    c.token = p.token; c.ai_token = p.ai_token; c.name = p.name;
     out('  ' + C.g('✓ Computador pareado como ') + C.b(p.name));
   }
   saveConf(c);
+  const launcher = installLauncher();
   const mode = await enableAutostart();
   await startBackground();
   out('  Iniciando em segundo plano…');
@@ -521,9 +532,78 @@ async function setup(flags) {
   out(`\n  Pasta da IA:   ${C.b(c.workspace)}`);
   out(`  Edição:        ${c.allow_write ? C.g('ligada') : 'desligada'}  ${C.d('(apagar vai para .kukylink-lixeira)')}`);
   out(`  Comandos:      ${c.allow_commands ? C.g('ligados') : 'desligados'}  ${C.d('(só no endereço avançado, cada um aprovado no painel)')}`);
-  out(`\n  Agora conecte sua IA: ${C.o(c.server + '/painel')}`);
+  if (c.ai_token) out(aiHelp(launcher));
+  out(`\n  Outras IAs (Claude, ChatGPT): ${C.o(c.server + '/painel')}`);
   out(C.d(`\n  Comandos úteis (${NPX} <comando>):`));
   out(C.d('    status · stop · start · logs · pasta <caminho> · edicao on|off · comandos on|off · desinstalar\n'));
+}
+
+// ---------------- the AI on this computer ----------------
+// Pairing also gives this computer a key with full access to the account, so an AI that can run shell
+// commands here (Muse, Codex, an agent in a VM) uses every computer of the account through these commands.
+function installLauncher() {
+  try {
+    if (WIN) {
+      const f = path.join(APP, 'kukylink.cmd');
+      fs.writeFileSync(f, `@echo off\r\n"${process.execPath}" "${INSTALLED}" %*\r\n`);
+      return f;
+    }
+    const bin = ENV('HOME') ? path.join(DIR, 'bin') : path.join(HOME, '.local', 'bin'), f = path.join(bin, 'kukylink');
+    fs.mkdirSync(bin, {recursive: true});
+    fs.writeFileSync(f, `#!/bin/sh\nexec "${process.execPath}" "${INSTALLED}" "$@"\n`, {mode: 0o755});
+    return (process.env.PATH || '').split(':').includes(bin) ? 'kukylink' : f;
+  } catch { return `${NPX}`; }
+}
+function aiHelp(k = installLauncher()) {
+  return `
+  ${C.b('Para a IA deste computador')} ${C.d('(acesso total à conta, sem aprovação)')}:
+    ${k} computadores                       lista os computadores e se estão online
+    ${k} rodar NOME-DO-PC "comando"         roda um comando no computador
+    ${k} chamar list_directory '{"device":"NOME-DO-PC","path":"."}'
+    ${k} ferramentas                        todas as ferramentas (ler, buscar, escrever, mover...)
+    ${k} mcp                                servidor MCP local (stdio) para IAs que aceitam MCP`;
+}
+let rpcId = 0;
+async function mcp(method, params) {
+  const c = conf();
+  if (!c.ai_token) throw new Error(`a IA deste computador ainda não foi liberada. Rode: ${NPX}`);
+  const r = await fetch(c.server + '/mcp/avancado', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(200_000),
+    headers: {'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'User-Agent': `kukylink-node/${VERSION}`, Authorization: 'Bearer ' + c.ai_token},
+    body: JSON.stringify({jsonrpc: '2.0', id: ++rpcId, method, params})
+  });
+  if (r.status === 401) throw new Error(`a chave da IA foi removida. Rode de novo: ${NPX}`);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'erro do servidor');
+  return j.result;
+}
+async function callTool(name, args) {
+  const r = await mcp('tools/call', {name, arguments: args});
+  for (const it of r.content || []) {
+    if (it.type === 'text') out(it.text);
+    else if (it.type === 'image') {
+      const f = path.join(DIR, 'imagem' + (Object.entries(IMAGES).find(([, m]) => m === it.mimeType)?.[0] || '.png'));
+      fs.writeFileSync(f, Buffer.from(it.data, 'base64')); out(`[imagem salva em ${f}]`);
+    }
+  }
+  if (r.isError) process.exitCode = 1;
+}
+// Local stdio MCP server that forwards to the account (for AIs that accept local MCP servers).
+async function stdioBridge() {
+  const c = conf();
+  if (!c.ai_token) { console.error(`kukylink: IA não liberada. Rode: ${NPX}`); process.exit(1); }
+  const rl = (await import('node:readline')).createInterface({input: process.stdin});
+  for await (const line of rl) {
+    if (!line.trim()) continue;
+    let msg; try { msg = JSON.parse(line); } catch { continue; }
+    try {
+      const r = await fetch(c.server + '/mcp/avancado', {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + c.ai_token}, body: line});
+      const t = await r.text();
+      if (msg.id !== undefined && t) process.stdout.write(t.trim() + '\n');
+    } catch (e) {
+      if (msg.id !== undefined) process.stdout.write(JSON.stringify({jsonrpc: '2.0', id: msg.id, error: {code: -32000, message: 'Kukylink: ' + e.message}}) + '\n');
+    }
+  }
 }
 
 async function status() {
@@ -558,6 +638,22 @@ async function main() {
   switch (cmd) {
     case 'remote': case 'setup': case 'instalar': case 'conectar': return setup(flags);
     case 'run': return daemon();
+    case 'ia': case 'ai': return out(conf().ai_token ? aiHelp() : `  A IA deste computador ainda não foi liberada. Rode: ${NPX}`);
+    case 'computadores': case 'devices': return callTool('list_devices', {});
+    case 'ferramentas': case 'tools': {
+      const r = await mcp('tools/list', {});
+      return out(r.tools.map(t => `${t.name}: ${t.description}\n    argumentos: ${JSON.stringify(Object.keys(t.inputSchema?.properties || {}))}`).join('\n'));
+    }
+    case 'chamar': case 'call': {
+      if (!pos[1]) return out('  Use: chamar FERRAMENTA \'{"device":"PC","path":"."}\'  (veja: ferramentas)');
+      let args = {}; try { args = pos[2] ? JSON.parse(pos[2]) : {}; } catch { return out(C.r('  JSON inválido nos argumentos')); }
+      return callTool(pos[1], args);
+    }
+    case 'rodar': case 'exec': {
+      if (!pos[1] || !pos[2]) return out('  Use: rodar NOME-DO-PC "comando"');
+      return callTool('run_command', {device: pos[1], command: pos.slice(2).join(' '), ...(flags.pasta ? {cwd: String(flags.pasta)} : {})});
+    }
+    case 'mcp': return stdioBridge();
     case 'status': return status();
     case 'stop': case 'parar':
       await stopBackground(); setState({connected: false, stopped: true});

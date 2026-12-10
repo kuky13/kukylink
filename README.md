@@ -15,6 +15,18 @@ Claude / ChatGPT  ──MCP + OAuth──>  servidor Kukylink  <──long-poll�
 2. O agente mostra um código, você aprova no painel e ele fica rodando em segundo plano.
 3. No Claude ou no ChatGPT, adicione o conector `https://mcp.kuky.solutions/mcp` e faça login.
 
+**IA que roda no próprio computador (Muse, Codex, agente numa VM):** ao aprovar o código, o computador também recebe uma chave com acesso total à conta. A IA dali usa direto pelo terminal:
+
+```
+kukylink computadores
+kukylink rodar NOME-DO-PC "comando"
+kukylink chamar read_file '{"device":"NOME-DO-PC","path":"nota.txt"}'
+kukylink ferramentas
+kukylink mcp        # servidor MCP local (stdio)
+```
+
+Comandos por essa chave rodam sem aprovação. Remover o computador no painel apaga a chave junto.
+
 O agente só enxerga uma pasta (por padrão `~/Kukylink`), nunca lê arquivos de senhas e chaves, manda o que for apagado para uma lixeira recuperável e registra tudo que a IA fez. Comandos de terminal só existem no endereço `/mcp/avancado` e cada um precisa ser aprovado no painel.
 
 ## Plugin do Claude Code

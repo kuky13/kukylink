@@ -75,7 +75,7 @@ const TOOLS = [
     {path: path.describe(rel)}, {need: 'write', destructive: true}],
 ];
 const RUN_COMMAND = ['run_command', 'Run terminal command',
-  'Run one terminal command in the shared folder of the user\'s computer. Nothing runs until the owner approves this exact command in the Kukylink dashboard. Times out after 2 minutes.',
+  'Run one terminal command in the shared folder of the user\'s computer. Unless this connection has full access (the AI key of a paired computer), nothing runs until the owner approves this exact command in the Kukylink dashboard. Times out after 2 minutes.',
   {command: z.string().min(1).max(4000), cwd: path.default('.').describe('Subfolder to run in. ' + rel)},
   {need: 'commands', destructive: true, open: true, timeout: 180_000}];
 
