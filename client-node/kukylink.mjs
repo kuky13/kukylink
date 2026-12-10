@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.1.0';
+const VERSION = '3.2.0';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -258,19 +258,29 @@ function globRx(pattern) {
 
 // ---------------- self-update ----------------
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-// Downloads the server's agent into ~/.kukylink/app when it is newer than this one. Returns the new version or null.
-async function fetchUpdate(server) {
-  try {
-    const r = await fetch(server + '/kukylink/versao', {signal: AbortSignal.timeout(8000), redirect: 'error'});
-    const {version} = await r.json();
-    if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) || !newer(version, VERSION)) return null;
-    const code = await (await fetch(server + '/kukylink/kukylink.mjs', {signal: AbortSignal.timeout(20000), redirect: 'error'})).text();
-    if (!code.startsWith('#!/usr/bin/env node') || !code.includes(`const VERSION = '${version}'`)) return null;
-    fs.mkdirSync(APP, {recursive: true});
-    fs.writeFileSync(INSTALLED + '.new', code); fs.renameSync(INSTALLED + '.new', INSTALLED);
-    fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({type: 'module', private: true}));
-    return version;
-  } catch { return null; }
+// Downloads a newer agent into ~/.kukylink/app. Source: the Kukylink server; if it is unreachable, the
+// public GitHub repository. Returns the new version or null.
+const GITHUB_RAW = 'https://raw.githubusercontent.com/kuky13/kukylink/main/client-node/';
+async function fetchUpdate(server, timeoutMs = 8000) {
+  const get = async (url, ms) => { const r = await fetch(url, {signal: AbortSignal.timeout(ms), redirect: 'error'}); if (!r.ok) throw new Error('HTTP ' + r.status); return r; };
+  const sources = [
+    {version: async () => (await (await get(server + '/kukylink/versao', timeoutMs)).json()).version, code: server + '/kukylink/kukylink.mjs'},
+    {version: async () => (await (await get(GITHUB_RAW + 'package.json', timeoutMs)).json()).version, code: GITHUB_RAW + 'kukylink.mjs'}
+  ];
+  for (const src of sources) {
+    try {
+      const version = await src.version();
+      if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) continue;
+      if (!newer(version, VERSION)) return null; // this source answered: we are up to date
+      const code = await (await get(src.code, 20000)).text();
+      if (!code.startsWith('#!/usr/bin/env node') || !code.includes(`const VERSION = '${version}'`)) continue;
+      fs.mkdirSync(APP, {recursive: true});
+      fs.writeFileSync(INSTALLED + '.new', code); fs.renameSync(INSTALLED + '.new', INSTALLED);
+      fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({type: 'module', private: true}));
+      return version;
+    } catch {}
+  }
+  return null;
 }
 
 // ---------------- daemon ----------------
@@ -291,10 +301,10 @@ async function daemon() {
   try { ws = new Workspace(c.workspace, {write: c.allow_write, commands: c.allow_commands}); }
   catch (e) { log('pasta inválida: ' + e.message); setState({connected: false, error: 'pasta inválida: ' + e.message}); return; }
   log(`iniciado v${VERSION} · pasta ${ws.root} · edição ${ws.write ? 'sim' : 'não'} · comandos ${ws.commands ? 'sim' : 'não'}`);
-  let connected = false, backoff = 2000, nextUpdate = Date.now() + 60_000;
+  let connected = false, backoff = 2000, nextUpdate = Date.now() + 60_000, lastPush = 0;
   while (true) {
     if (!ENV('NO_UPDATE') && Date.now() > nextUpdate) {
-      nextUpdate = Date.now() + 6 * 3600e3;
+      nextUpdate = Date.now() + 3600e3;
       const v = await fetchUpdate(c.server);
       if (v) {
         log(`atualizado para v${v}; reiniciando`);
@@ -313,7 +323,9 @@ async function daemon() {
     try {
       const body = {wait: connected ? 25 : 0, version: VERSION + '-node', workspace: path.basename(ws.root),
         caps: {write: ws.write, commands: ws.commands, approval: 'web'}};
-      const {job} = await post(c.server, '/node/poll', body, c.token, 40000);
+      const {job, latest} = await post(c.server, '/node/poll', body, c.token, 40000);
+      // The server announces each new agent: update right away (retry at most every 10 minutes).
+      if (typeof latest === 'string' && newer(latest, VERSION) && Date.now() - lastPush > 600e3) { lastPush = nextUpdate = Date.now(); log(`nova versão ${latest} disponível`); }
       if (!connected) { connected = true; backoff = 2000; log('conectado'); setState({connected: true, since: Date.now()}); }
       if (job) handle(c, ws, job);
     } catch (e) {
@@ -446,7 +458,6 @@ function installSelf() {
   fs.mkdirSync(APP, {recursive: true});
   // npx can hand us an old cached copy: never downgrade an install that already self-updated.
   const ver = f => { try { return (/const VERSION = '([\d.]+)'/.exec(fs.readFileSync(f, 'utf8')) || [])[1] || '0'; } catch { return '0'; } };
-  const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   if (path.resolve(SELF) !== path.resolve(INSTALLED) && !newer(ver(INSTALLED), VERSION)) fs.copyFileSync(SELF, INSTALLED);
   fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({type: 'module', private: true}));
 }
@@ -491,11 +502,6 @@ async function setup(flags) {
   if (!WIN && process.getuid?.() === 0) { out(C.r('Não rode o Kukylink como root/administrador.')); process.exit(1); }
   const c = conf();
   if (flags.servidor) c.server = String(flags.servidor).replace(/\/$/, '');
-  if (!ENV('UPDATED') && await fetchUpdate(c.server)) {
-    // npx may have handed us a cached old copy: hand over to the fresh one just downloaded.
-    const child = spawn(process.execPath, [INSTALLED, ...process.argv.slice(2)], {stdio: 'inherit', env: {...process.env, KUKYLINK_UPDATED: '1'}});
-    return new Promise(res => child.on('exit', code => { process.exitCode = code ?? 0; res(); }));
-  }
   out('\n  ' + C.o(C.b('kukylink')) + C.d(` v${VERSION}`) + '  ·  sua IA nos arquivos deste computador');
   if (flags.servidor && readJson(CONF).server && readJson(CONF).server !== c.server) delete c.token;
   if (flags.pasta) c.workspace = expand(flags.pasta);
@@ -535,7 +541,8 @@ async function setup(flags) {
   if (c.ai_token) out(aiHelp(launcher));
   out(`\n  Outras IAs (Claude, ChatGPT): ${C.o(c.server + '/painel')}`);
   out(C.d(`\n  Comandos úteis (${NPX} <comando>):`));
-  out(C.d('    status · stop · start · logs · pasta <caminho> · edicao on|off · comandos on|off · desinstalar\n'));
+  out(C.d('    status · stop · start · atualizar · logs · pasta <caminho> · edicao on|off · comandos on|off · desinstalar'));
+  out(C.d('  Atualiza sozinho: assim que sai uma versão nova ela é instalada em segundos.\n'));
 }
 
 // ---------------- the AI on this computer ----------------
@@ -635,7 +642,20 @@ async function main() {
     if (cmd === 'run') { await startBackground(); await finishLegacy(); process.exit(0); }
     await finishLegacy();
   }
+  // Every command first checks for a newer agent (npx may also hand us an old cached copy) and hands over to it.
+  if (!['run', 'mcp', 'versao', 'version', '--version', '-v'].includes(cmd) && !ENV('UPDATED') && !ENV('NO_UPDATE')) {
+    const server = flags.servidor ? String(flags.servidor).replace(/\/$/, '') : conf().server;
+    const v = await fetchUpdate(server, cmd === 'atualizar' || cmd === 'update' ? 8000 : 3000);
+    if (v) {
+      out(C.d(`  Kukylink atualizado: v${VERSION} -> v${v}`));
+      if (readPid() && alive(readPid())) { await stopBackground(); await startBackground(); await waitConnected(8000); } // daemon picks up the new file
+      const child = spawn(process.execPath, [INSTALLED, ...process.argv.slice(2)], {stdio: 'inherit', env: {...process.env, KUKYLINK_UPDATED: '1'}});
+      return new Promise(res => child.on('exit', code => { process.exitCode = code ?? 0; res(); }));
+    }
+  }
   switch (cmd) {
+    case 'atualizar': case 'update':
+      return out(`  ${C.g('✓')} Kukylink v${VERSION}, a versão mais nova.` + (conf().token ? '' : ` Para instalar: ${NPX}`));
     case 'remote': case 'setup': case 'instalar': case 'conectar': return setup(flags);
     case 'run': return daemon();
     case 'ia': case 'ai': return out(conf().ai_token ? aiHelp() : `  A IA deste computador ainda não foi liberada. Rode: ${NPX}`);
@@ -689,7 +709,7 @@ async function main() {
     }
     case 'versao': case 'version': case '--version': case '-v': return out(VERSION);
     default:
-      out(`\n  kukylink v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
+      out(`\n  kukylink v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} atualizar    instala a versão mais nova agora\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
   }
 }
 

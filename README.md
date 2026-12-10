@@ -77,6 +77,14 @@ O envio de e-mail (SMTP) e o WhatsApp são configurados pelo painel em `/admin/c
 
 Para o agente apontar para o seu servidor, gere o pacote com `deploy/build-agent.sh` e use `npx -y --allow-remote=all https://seu.dominio/kukylink.tgz`.
 
+## Versões e atualizações
+
+- **Versão:** `deploy/versao.sh` mostra a atual; `deploy/versao.sh 3.3.0` troca em todos os arquivos (site, app dos computadores, plugins). A versão aparece no rodapé do site, no painel (cada computador), no admin, nos e-mails, no WhatsApp, em `/health` e no `kukylink status`.
+- **Servidor:** o `kukylink-update.timer` procura commits novos no `main` do GitHub a cada 5 minutos (`deploy/atualizar-servidor.sh`). A versão nova só entra no ar se subir num teste rápido; se o servidor não voltar, ele restaura a anterior.
+- **Computadores:** cada resposta do servidor diz qual é o app mais novo, então os computadores conectados se atualizam em segundos depois que a versão nova entra no ar. Qualquer comando (`kukylink status`, `start`...) também confere antes de rodar, e `kukylink atualizar` força. Se o servidor estiver fora do ar, o app busca a atualização direto no GitHub.
+
+Para lançar: `deploy/versao.sh X.Y.Z`, commit e push. O resto é automático.
+
 ## Testes
 
 ```bash

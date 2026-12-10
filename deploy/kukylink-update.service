@@ -1,0 +1,10 @@
+[Unit]
+Description=Kukylink: atualiza o servidor a partir do GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Runs a copy, because the update replaces the script's own file while it runs.
+ExecStart=/bin/bash -c 'install -m700 /opt/drippy-mcp-v2/deploy/atualizar-servidor.sh /run/kukylink-atualizar.sh && exec /run/kukylink-atualizar.sh'
+TimeoutStartSec=15min

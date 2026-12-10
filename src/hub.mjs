@@ -1,5 +1,9 @@
 // Device presence and job routing. Devices long-poll /node/poll; tools enqueue jobs here.
 import {db, now, randomUUID, audit} from './db.mjs';
+import {agentVersion} from './version.mjs';
+
+// Every poll reply carries the newest agent version: agents update themselves as soon as a new one is deployed.
+const reply = (res, o) => res.json({...o, latest: agentVersion()});
 
 const ONLINE_MS = 40_000;
 const state = new Map();   // deviceId -> {seen, caps, workspace, waiter:{res,timer}|null, queue:[jobId]}
@@ -21,7 +25,7 @@ function deliver(deviceId) {
     if (!j || j.delivered) continue;
     j.delivered = true;
     const {res, timer} = s.waiter; clearTimeout(timer); s.waiter = null;
-    res.json({job: {id: j.id, action: j.action, args: j.args, deadline: j.deadline}});
+    reply(res, {job: {id: j.id, action: j.action, args: j.args, deadline: j.deadline}});
     return;
   }
 }
@@ -36,9 +40,9 @@ export function poll(device, body, res) {
     const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
     db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent) WHERE id=?').run(now(), agent, device.id);
   }
-  if (s.waiter) { clearTimeout(s.waiter.timer); s.waiter.res.json({job: null}); s.waiter = null; }
+  if (s.waiter) { clearTimeout(s.waiter.timer); reply(s.waiter.res, {job: null}); s.waiter = null; }
   const wait = Math.min(Math.max(Number(body?.wait) || 0, 0), 25);
-  const timer = setTimeout(() => { if (s.waiter?.res === res) { s.waiter = null; s.seen = now(); res.json({job: null}); } }, wait * 1000);
+  const timer = setTimeout(() => { if (s.waiter?.res === res) { s.waiter = null; s.seen = now(); reply(res, {job: null}); } }, wait * 1000);
   s.waiter = {res, timer};
   res.on('close', () => { if (s.waiter?.res === res) { clearTimeout(timer); s.waiter = null; s.seen = now(); } });
   deliver(device.id);

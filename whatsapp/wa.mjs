@@ -107,7 +107,7 @@ async function sendButtonCard(jid, card) {
   const content = {interactiveMessage: I.create({
     header: I.Header.create({title: '🔐 Kukylink · Código de verificação', hasMediaAttachment: !!media, ...(media ? {imageMessage: media.imageMessage} : {})}),
     body: I.Body.create({text: `*${card.purpose || 'Seu código'}*\n\nSeu código é *${code}*. Ele vale por ${card.ttlMin || 10} minutos.\nNão compartilhe com ninguém.${card.pix ? `\n\n*Que tal agradecer a equipe com um cafezinho?* O Kukylink é grátis: um Pix de qualquer valor (até 1 real pro pãozinho 🥖) ajuda a manter tudo no ar.\nChave Pix: ${card.pix.key} · ${card.pix.name}` : ''}`}),
-    footer: I.Footer.create({text: 'Kukylink · mensagem automática de segurança'}),
+    footer: I.Footer.create({text: `Kukylink${card.version ? ' v' + card.version : ''} · mensagem automática de segurança`}),
     nativeFlowMessage: I.NativeFlowMessage.create({buttons, messageVersion: 1})
   })};
   const msg = generateWAMessageFromContent(jid, content, {userJid: sock.user.id});
@@ -132,7 +132,7 @@ http.createServer(async (req, res) => {
       if (phone && !/^\d{10,15}$/.test(phone)) return out(400, {error: 'Número inválido.'});
       await start({phone}); return out(200, {ok: true});
     }
-    if (req.method === 'POST' && req.url === '/send') { const b = await body(req); await send(b.to, {text: String(b.text || '').slice(0, 1000), card: b.card ? {code: String(b.card.code), purpose: String(b.card.purpose || '').slice(0, 60), ttlMin: Number(b.card.ttlMin) || 10, pix: b.card.pix && /^[0-9A-Za-z .@*-]{20,300}$/.test(String(b.card.pix.code)) ? {key: String(b.card.pix.key).slice(0, 80), name: String(b.card.pix.name).slice(0, 60), code: String(b.card.pix.code)} : null, mode: ['button', 'text'].includes(b.card.mode) ? b.card.mode : undefined} : null}); return out(200, {ok: true}); }
+    if (req.method === 'POST' && req.url === '/send') { const b = await body(req); await send(b.to, {text: String(b.text || '').slice(0, 1000), card: b.card ? {code: String(b.card.code), purpose: String(b.card.purpose || '').slice(0, 60), ttlMin: Number(b.card.ttlMin) || 10, pix: b.card.pix && /^[0-9A-Za-z .@*-]{20,300}$/.test(String(b.card.pix.code)) ? {key: String(b.card.pix.key).slice(0, 80), name: String(b.card.pix.name).slice(0, 60), code: String(b.card.pix.code)} : null, mode: ['button', 'text'].includes(b.card.mode) ? b.card.mode : undefined, version: /^\d+\.\d+\.\d+$/.test(String(b.card.version)) ? String(b.card.version) : undefined} : null}); return out(200, {ok: true}); }
     if (req.method === 'POST' && req.url === '/logout') { try { await sock?.logout?.(); } catch {} wipe(); stop('idle'); lastError = null; return out(200, {ok: true}); }
     out(404, {error: 'not found'});
   } catch (e) { out(e.status || 500, {error: e.message || String(e)}); }
