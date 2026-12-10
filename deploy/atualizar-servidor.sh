@@ -43,4 +43,5 @@ if ! health 18771; then
   [ $wa_changed = 1 ] && systemctl restart kukylink-whatsapp || true
   exit 1
 fi
+systemctl try-restart kukylink-demo || true  # the demo computer runs the agent file from this folder
 echo "kukylink: no ar $(curl -fs 127.0.0.1:18771/health)"
