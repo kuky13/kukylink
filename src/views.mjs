@@ -49,27 +49,69 @@ ${copy(code, 'copiar')}
 <p class="muted small">Doação voluntária: não dá acesso a nenhum recurso extra e não tem reembolso. Valeu demais! 🧡</p></section>`});
 }
 
+// Install steps per system, shared by the home page, the download page and the empty dashboard.
+// app.js opens the tab of the visitor's own system.
+const TERMUX_CMD = 'pkg install -y nodejs && termux-setup-storage; ' + CMD;
+export function installTabs() {
+  const step = (prep, cmd, where) => `<ol class="howto">
+<li>${prep}</li>
+<li>${where} e cole este comando:${copy(cmd)}</li>
+<li>Aparece um código. Clique em <b>Aprovar</b> na página que abre. Pronto, conectado.</li></ol>`;
+  return `<div class="tabs ostabs" data-tabs data-os-tabs>
+<div class="tablist"><button type="button" data-tab="win" class="on">Windows</button><button type="button" data-tab="mac">Mac</button><button type="button" data-tab="linux">Linux</button><button type="button" data-tab="android">Android</button></div>
+<div class="tab on" data-panel="win">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>, avançar até o fim). Só na primeira vez.', CMD, 'Abra o <b>PowerShell</b> (procure no menu Iniciar)')}</div>
+<div class="tab" data-panel="mac">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>). Só na primeira vez.', CMD, 'Abra o <b>Terminal</b> (Cmd + Espaço, digite Terminal)')}</div>
+<div class="tab" data-panel="linux">${step('Instale o Node.js 18 ou mais novo pelo gerenciador de pacotes (ex.: <code>sudo apt install nodejs npm</code>).', CMD, 'Abra o terminal')}</div>
+<div class="tab" data-panel="android">${step('Instale o <a href="https://f-droid.org/packages/com.termux/" rel="noopener">Termux</a> (pelo F-Droid). Quando o comando pedir, permita o acesso aos arquivos.', TERMUX_CMD, 'Abra o <b>Termux</b>')}
+<p class="muted small">A pasta da IA fica em <b>Kukylink</b>, no armazenamento do celular. Para ligar sozinho quando o celular reinicia, instale também o app <a href="https://f-droid.org/packages/com.termux.boot/" rel="noopener">Termux:Boot</a>.</p></div>
+</div>
+<p class="muted small">iPhone e iPad não são suportados: a Apple não deixa apps rodarem em segundo plano. Mas dá para usar o ChatGPT ou o Claude no iPhone para mexer no seu computador ou Android conectado.</p>`;
+}
+
 export function landing(user) {
-  return layout({title: 'Sua IA no seu computador', user, body: `
+  const start = user ? '<a class="btn" href="/painel">Abrir painel</a>' : '<a class="btn" href="/criar-conta">Começar grátis</a><a class="btn ghost" href="/entrar">Já tenho conta</a>';
+  return layout({title: 'Conecte qualquer IA ao seu computador', user, body: `
 <section class="hero">
-  <div><p class="eyebrow">Kukylink · ChatGPT · Claude · Codex</p>
-  <h1>Sua IA trabalhando <em>nos arquivos do seu computador.</em></h1>
-  <p class="lead">Rode um comando no computador, aprove o código e conecte o ChatGPT ou o Claude. A IA lê, procura, organiza e edita os seus arquivos, só na pasta que você liberou e só com as permissões que você ativou.</p>
-  <div class="actions">${user ? '<a class="btn" href="/painel">Abrir painel</a>' : '<a class="btn" href="/criar-conta">Criar conta</a><a class="btn ghost" href="/entrar">Já tenho conta</a>'}<a class="btn ghost" href="/baixar">Baixar app</a></div></div>
-  <div class="window"><div class="titlebar"><span>kukylink · fluxo</span><span class="ok">● online</span></div><div class="diagram">
-    <div class="node"><b>✦</b><div><strong>Claude / ChatGPT</strong><small>"organize meus PDFs por cliente"</small></div></div><div class="wire"></div>
-    <div class="node hub"><b>◆</b><div><strong>mcp.kuky.solutions</strong><small>login, permissões e registro</small></div></div><div class="wire"></div>
-    <div class="node"><b>▣</b><div><strong>Seu computador</strong><small>só a pasta que você escolheu</small></div></div></div></div>
+  <div><p class="eyebrow">Grátis · Windows · Mac · Linux · Android</p>
+  <h1>Conecte qualquer IA <em>ao seu computador.</em></h1>
+  <p class="lead">O ChatGPT, o Claude ou qualquer IA que aceite conectores passa a achar, ler e organizar os arquivos do seu computador ou celular. Um comando, um código, pronto.</p>
+  <div class="actions">${start}</div></div>
+  <div class="chat" aria-label="Exemplo de conversa">
+    <p class="msg me">Acha o contrato do João que baixei mês passado e me diz o valor.</p>
+    <p class="msg ai"><span class="tool">kukylink · procurou em 3 pastas</span>Achei <b>Downloads/contrato-joao.pdf</b>. O valor é <b>R$ 2.400</b>, com pagamento até dia 10.</p>
+    <p class="msg me">Põe ele numa pasta Contratos junto com os outros.</p>
+    <p class="msg ai"><span class="tool">kukylink · moveu 4 arquivos</span>Pronto: criei <b>Contratos</b> e movi os 4 contratos para lá.</p>
+  </div>
 </section>
-<section class="steps">
-  <div class="step"><span class="num">01</span><h3>Crie a conta e rode um comando</h3><p>No terminal:<code class="cmd">${esc(CMD)}</code>Ele mostra um código, você aprova no site e pronto: fica rodando em segundo plano.</p></div>
-  <div class="step"><span class="num">02</span><h3>Escolha a pasta</h3><p>Só ela fica acessível (por padrão, a pasta <code>Kukylink</code>). Dá para deixar só leitura com um comando.</p></div>
-  <div class="step"><span class="num">03</span><h3>Conecte sua IA</h3><p>Cole<code class="cmd">${esc(MCP_URL)}</code>como conector no Claude ou no ChatGPT e faça login.</p></div>
+
+<section class="card">
+  <h2>1. Conecte seu computador ou celular</h2>
+  ${installTabs()}
 </section>
+
+<section class="card">
+  <h2>2. Conecte sua IA</h2>
+  <p>Funciona com qualquer IA que aceite <b>conectores</b>, <b>plugins</b> ou <b>MCP</b>: ChatGPT, Claude e outras. Nas configurações da IA, adicione um conector com este link e entre com a sua conta Kukylink:</p>
+  ${copy(MCP_URL)}
+  <p class="muted small">Passo a passo de cada IA no seu <a href="/painel">painel</a>. Se a IA roda no próprio computador (Codex, Muse, agentes), o passo 1 já basta: ela ganha o comando <code>kukylink</code>.</p>
+</section>
+
+<section class="card">
+  <h2>3. Peça o que quiser</h2>
+  <div class="prompts">
+    <p>"Organiza minha pasta Downloads por tipo de arquivo."</p>
+    <p>"Lê esse PDF e me faz um resumo de 5 linhas."</p>
+    <p>"Acha todas as fotos de 2024 e junta numa pasta."</p>
+    <p>"Cria uma planilha com os gastos dessas notas fiscais."</p>
+    <p>"Qual arquivo está ocupando mais espaço?"</p>
+    <p>"Renomeia essas fotos com a data de cada uma."</p>
+  </div>
+</section>
+
 <section class="grid3">
-  <div class="card"><h3>O que a IA consegue fazer</h3><ul class="ticks"><li>Listar, procurar e ler arquivos e imagens</li><li>Buscar texto dentro de documentos</li><li>Criar, editar, mover e renomear arquivos*</li><li>Rodar comandos, aprovados por você no painel**</li></ul><p class="muted">* se a edição estiver ligada no computador · ** só no endereço avançado</p></div>
-  <div class="card"><h3>Você no controle</h3><ul class="ticks"><li>Acesso preso a uma única pasta</li><li>Apagar manda para uma lixeira recuperável</li><li>Arquivos de senhas e chaves nunca são lidos</li><li>Registro de tudo que a IA fez</li></ul></div>
-  <div class="card"><h3>Funciona com</h3><ul class="ticks"><li>Claude (web, desktop e celular)</li><li>ChatGPT</li><li>Claude Code, Codex, Cursor</li><li>Qualquer cliente MCP com OAuth</li></ul></div>
+  <div class="card"><h3>Você no controle</h3><ul class="ticks"><li>A IA só vê a pasta que você escolher</li><li>Apagar vai para uma lixeira recuperável</li><li>Senhas e chaves nunca são lidas</li></ul></div>
+  <div class="card"><h3>Tudo registrado</h3><ul class="ticks"><li>Veja no painel tudo que a IA fez</li><li>Corte o acesso com um clique</li><li>Você decide quem pode rodar comandos</li></ul></div>
+  <div class="card"><h3>Simples de manter</h3><ul class="ticks"><li>Liga sozinho com o computador</li><li>Atualiza sozinho</li><li>Grátis e <a href="https://github.com/kuky13/kukylink">código aberto</a></li></ul></div>
 </section>
 ${cafeCard()}`});
 }
@@ -105,11 +147,12 @@ export function consentPage({user, csrf, client, params, redirectHost}) {
 
 function connectBlock() {
   return `<div class="tabs" data-tabs>
-  <div class="tablist"><button type="button" data-tab="claude" class="on">Claude</button><button type="button" data-tab="chatgpt">ChatGPT</button><button type="button" data-tab="code">Claude Code</button><button type="button" data-tab="other">Codex / outros</button></div>
+  <div class="tablist"><button type="button" data-tab="claude" class="on">Claude</button><button type="button" data-tab="chatgpt">ChatGPT</button><button type="button" data-tab="code">Claude Code</button><button type="button" data-tab="other">Outras IAs</button><button type="button" data-tab="local">IA no computador</button></div>
   <div class="tab on" data-panel="claude"><ol><li>No claude.ai, abra <b>Configurações → Conectores</b>.</li><li>Clique em <b>Adicionar conector personalizado</b>, dê o nome <b>Kukylink</b> e cole a URL:<br>${copy(MCP_URL)}</li><li>Clique em <b>Conectar</b>, entre com esta conta e aperte <b>Permitir</b>.</li><li>Na conversa, ative o Kukylink no menu de ferramentas e peça, por exemplo: "liste os arquivos do meu computador".</li></ol><p class="muted">Vale também para o Claude Desktop e o app de celular, que usam a mesma conta.</p></div>
   <div class="tab" data-panel="chatgpt"><ol><li>No ChatGPT, abra <b>Configurações → Apps e Conectores → Configurações avançadas</b> e ative o <b>Modo desenvolvedor</b>.</li><li>Volte e clique em <b>Criar</b>. Nome: <b>Kukylink</b>. URL do servidor MCP:<br>${copy(MCP_URL)}</li><li>Autenticação: <b>OAuth</b>. Confirme, entre com esta conta e aperte <b>Permitir</b>.</li></ol></div>
   <div class="tab" data-panel="code"><p>Instale o plugin (gratuito) dentro do Claude Code:</p>${copy(`/plugin marketplace add ${BASE}/claude.git`)}${copy('/plugin install kukylink@kukylink')}<p>Ou só o servidor MCP, no terminal:</p>${copy(`claude mcp add --transport http kukylink ${MCP_ADV}`)}<p>Depois rode <code>/mcp</code> dentro do Claude Code, escolha <b>kukylink</b> e faça login.</p><p class="muted">Este endereço (<code>/mcp/avancado</code>) inclui a ferramenta de comandos de terminal, que você aprova no painel. O endereço normal <code>/mcp</code> tem só as ferramentas de arquivos.</p></div>
-  <div class="tab" data-panel="other"><p>Para clientes sem OAuth, crie um <b>token de API</b> abaixo e configure:</p>${copy(MCP_URL)}<p class="muted">Com comandos de terminal (aprovados no painel): <code>${esc(MCP_ADV)}</code></p><p>Cabeçalho: <code>Authorization: Bearer SEU_TOKEN</code>. No Codex (<code>~/.codex/config.toml</code>):</p>
+  <div class="tab" data-panel="local"><p>Se a IA roda no próprio computador (Codex, Muse, agentes numa VM), conecte esse computador com o comando de instalação. Ao aprovar o código, a IA dali ganha acesso total à conta e usa:</p>${copy('kukylink computadores')}${copy('kukylink rodar NOME-DO-PC "comando"')}<p class="muted">Também tem <code>kukylink ferramentas</code>, <code>kukylink chamar</code> e <code>kukylink mcp</code> (MCP local). Não precisa de token.</p></div>
+  <div class="tab" data-panel="other"><p>Qualquer IA que aceite <b>conectores</b>, <b>plugins</b> ou <b>servidores MCP</b>: adicione um com este link e, quando ela pedir login, entre com esta conta.</p>${copy(MCP_URL)}<p>Se a IA pedir uma <b>chave</b> em vez de login, crie um <b>token de API</b> abaixo e configure:</p>${copy(MCP_URL)}<p class="muted">Com comandos de terminal (aprovados no painel): <code>${esc(MCP_ADV)}</code></p><p>Cabeçalho: <code>Authorization: Bearer SEU_TOKEN</code>. No Codex (<code>~/.codex/config.toml</code>):</p>
   <pre>[mcp_servers.kukylink]\nurl = "${esc(MCP_ADV)}"\nbearer_token_env_var = "KUKYLINK_TOKEN"</pre></div>
 </div>`;
 }
@@ -128,7 +171,7 @@ ${!sec.mfa || !sec.recovery ? `<p class="nudge">🔒 <b>Proteja sua conta:</b> $
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
 <div class="cols">
 <section class="card"><div class="cardhead"><h2>Computadores</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
-${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b></p><p>No computador que você quer conectar, abra o terminal e rode:</p>${copy(CMD)}<p class="muted">O navegador abre com um código: é só aprovar. Sem Node.js? <a href="/baixar">Veja outras opções</a>.</p></div>`}</section>
+${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b> Conecte o primeiro:</p>${installTabs()}</div>`}</section>
 <section class="card"><h2>Conectar sua IA</h2>${connectBlock()}</section>
 </div>
 <div class="cols">
@@ -166,28 +209,21 @@ function dlItem(file, label, hint) {
 }
 export function downloadPage(user) {
   const cmd = CMD;
-  const exe = dlItem('Kukylink-Windows.exe', 'Windows (.exe)', 'Windows 10 e 11, não precisa instalar nada');
-  const mac = dlItem('Kukylink-macOS.zip', 'macOS (app)', 'Apple Silicon e Intel');
-  return layout({title: 'Baixar app', user, body: `<section class="card narrow wide-ish"><h1>Conectar um computador</h1>
-<p>Abra o terminal no computador (no Windows: <b>PowerShell</b>; no Mac: <b>Terminal</b>) e rode:</p>
-<div class="bigcmd">${copy(cmd)}</div>
-<ol><li>Ele mostra um código e abre o navegador. Entre na sua conta e clique em <b>Aprovar</b>.</li>
-<li>Pronto: o Kukylink fica rodando em segundo plano e liga sozinho quando o computador inicia.</li>
-<li>A IA usa a pasta <code>Kukylink</code> dentro da sua pasta pessoal. Coloque lá os arquivos que ela pode acessar.</li></ol>
-<p class="muted">Precisa do <a href="https://nodejs.org" rel="noopener">Node.js</a> 18 ou mais novo (o mesmo exigido pelo Claude Code). Arquivos de senhas e chaves (<code>.env</code>, chaves SSH, certificados) nunca são acessados.</p>
-<p class="muted">No Android (Termux): instale com <code>pkg install nodejs</code> e rode <code>termux-wake-lock</code> antes, para o Kukylink não parar quando a tela apaga.</p>
-<details><summary><b>Comandos úteis</b></summary><table>
+  return layout({title: 'Conectar computador', user, body: `<section class="card narrow wide-ish"><h1>Conectar computador ou celular</h1>
+${installTabs()}
+<details class="mt"><summary><b>Comandos úteis</b></summary><p class="muted small">Rode no mesmo terminal. Depois da instalação também funciona só <code>kukylink</code> no lugar do comando longo.</p><table>
 <tr><td><code>${esc(cmd)} status</code></td><td>está conectado?</td></tr>
-<tr><td><code>${esc(cmd)} pasta C:\\Projetos</code></td><td>trocar a pasta da IA</td></tr>
+<tr><td><code>${esc(cmd)} pasta CAMINHO</code></td><td>trocar a pasta da IA</td></tr>
 <tr><td><code>${esc(cmd)} edicao off</code></td><td>só leitura</td></tr>
 <tr><td><code>${esc(cmd)} comandos off</code></td><td>bloqueia comandos de terminal</td></tr>
-<tr><td><code>${esc(cmd)} logs</code></td><td>ver registros</td></tr>
+<tr><td><code>${esc(cmd)} atualizar</code></td><td>atualiza agora (ele já se atualiza sozinho)</td></tr>
 <tr><td><code>${esc(cmd)} stop</code> / <code>start</code></td><td>parar / iniciar</td></tr>
 <tr><td><code>${esc(cmd)} desinstalar</code></td><td>remover deste computador</td></tr></table>
-<p class="muted">Na instalação também dá para usar <code>--pasta CAMINHO</code>, <code>--somente-leitura</code> e <code>--sem-comandos</code>.</p></details>
-<h2 class="mt">Sem Node.js? App com janela</h2>
-<div class="dls">${exe}${mac}${dlItem('drippy-app.zip', 'Windows, Mac e Linux (.zip)', 'app com janela; no Windows o INICIAR.bat instala o Python sozinho')}</div>
-<p class="muted">Esse app antigo ainda usa o nome Drippy. Abra o app, clique em <b>Parear</b>, aprove no navegador, escolha a pasta e clique em <b>Conectar</b>.</p></section>
+<p class="muted small">Na instalação também dá para usar <code>--pasta CAMINHO</code>, <code>--somente-leitura</code> e <code>--sem-comandos</code>.</p></details>
+<details><summary><b>Sem Node.js? App antigo com janela</b></summary>
+<div class="dls">${dlItem('drippy-app.zip', 'Windows, Mac e Linux (.zip)', 'no Windows o INICIAR.bat instala o Python sozinho')}</div>
+<p class="muted small">Esse app ainda usa o nome Drippy e só lista e lê arquivos. Abra, clique em <b>Parear</b>, aprove no navegador e escolha a pasta.</p></details>
+</section>
 ${cafeCard(true)}`});
 }
 

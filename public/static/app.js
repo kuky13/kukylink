@@ -88,3 +88,14 @@ if (liveBox) {
   };
   tick();
 })();
+
+// Install tabs open on the visitor's own system.
+(() => {
+  const ua = navigator.userAgent, os = /Android/i.test(ua) ? 'android' : /Mac|iPhone|iPad/i.test(ua) ? 'mac' : /Linux|CrOS/i.test(ua) ? 'linux' : 'win';
+  document.querySelectorAll('[data-os-tabs]').forEach(box => {
+    const t = box.querySelector(`[data-tab="${os}"]`);
+    if (!t) return;
+    box.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === t));
+    box.querySelectorAll('[data-panel]').forEach(x => x.classList.toggle('on', x.dataset.panel === os));
+  });
+})();

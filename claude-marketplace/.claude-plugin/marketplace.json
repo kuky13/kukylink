@@ -2,13 +2,13 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "kukylink",
   "owner": { "name": "Kuky Solutions", "url": "https://kuky.solutions" },
-  "metadata": { "description": "Kukylink: Claude Code nos arquivos dos seus computadores. 100% gratuito.", "version": "3.2.0" },
+  "metadata": { "description": "Kukylink: Claude Code nos arquivos dos seus computadores. 100% gratuito.", "version": "3.3.0" },
   "plugins": [
     {
       "name": "kukylink",
       "source": "./plugins/kukylink",
       "description": "Lets Claude list, read, search, edit and organize files in a folder you share from any of your computers, and run terminal commands there after your approval.",
-      "version": "3.2.0",
+      "version": "3.3.0",
       "category": "productivity",
       "homepage": "https://mcp.kuky.solutions",
       "keywords": ["files", "remote", "computer", "mcp"]
