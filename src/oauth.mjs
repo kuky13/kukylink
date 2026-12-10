@@ -4,6 +4,7 @@ import {createHash, timingSafeEqual} from 'node:crypto';
 import {db, hash, secret, now, randomUUID, audit} from './db.mjs';
 import {BASE, limited} from './session.mjs';
 import {consentPage, loginPage, errorPage} from './views.mjs';
+import {notify, getUserSec} from './security.mjs';
 
 const ACCESS_TTL = 3600e3, REFRESH_TTL = 60 * 864e5, CODE_TTL = 120e3;
 export const RESOURCE = BASE + '/mcp';
@@ -134,6 +135,7 @@ export function mountOAuth(app) {
     const code = secret();
     db.prepare('INSERT INTO oauth_codes VALUES(?,?,?,?,?,?,?)').run(hash(code), v.c.id, req.user.id, p.redirect_uri, p.code_challenge, p.scope || 'mcp', now() + CODE_TTL);
     audit(req.user.id, null, 'conexao_autorizada', v.c.name, 'ok');
+    notify(getUserSec(req.user.id), 'Kukylink: nova IA conectada', `O aplicativo "${v.c.name}" recebeu acesso aos computadores da sua conta.\nSe não foi você, revogue a conexão no painel (${BASE}/painel) e troque sua senha.`);
     u.searchParams.set('code', code); if (p.state) u.searchParams.set('state', p.state);
     u.searchParams.set('iss', BASE);
     res.redirect(303, u.href);

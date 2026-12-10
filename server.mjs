@@ -16,7 +16,8 @@ import * as T from './src/traffic.mjs';
 import QRCode from 'qrcode';
 import {PIX, PIX_CODE} from './src/pix.mjs';
 import {mountAccount, afterPassword, welcome, securityStatus} from './src/account.mjs';
-import {cleanupSecurity} from './src/security.mjs';
+import {cleanupSecurity, notify, notifyLogin, getUserSec} from './src/security.mjs';
+import {mountSocial} from './src/social.mjs';
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -130,6 +131,8 @@ app.post('/entrar', (req, res) => {
     return res.status(401).send(V.loginPage({next, email, error: 'E-mail ou senha incorretos.'}));
   if (afterPassword(req, res, u.id, next)) return; // two-step login: asks for the authenticator code
   startSession(res, u.id);
+  audit(u.id, null, 'login', 'com e-mail e senha', 'ok');
+  notifyLogin(u.id, req, 'com e-mail e senha');
   res.redirect(303, next);
 });
 app.post('/sair', checkCsrf, (req, res) => { endSession(req, res); res.redirect(303, '/'); });
@@ -205,6 +208,7 @@ app.post('/painel/tokens', requireUser, checkCsrf, (req, res) => {
   const token = 'drp_' + secret();
   db.prepare('INSERT INTO api_tokens(id,user_id,name,token,created_at) VALUES(?,?,?,?,?)').run(randomUUID(), req.user.id, name, hash(token), now());
   audit(req.user.id, null, 'token_criado', name, 'ok');
+  notify(getUserSec(req.user.id), 'Kukylink: nova chave de acesso criada', `Uma chave de acesso chamada "${name}" foi criada na sua conta. Ela permite que um programa use seus computadores.\nSe não foi você, apague a chave no painel (${BASE}/painel) e troque sua senha.`);
   flashes.set(req.csrf, {token}); res.redirect(303, '/painel');
 });
 app.post('/painel/tokens/:id/remover', requireUser, checkCsrf, (req, res) => {
@@ -212,8 +216,9 @@ app.post('/painel/tokens/:id/remover', requireUser, checkCsrf, (req, res) => {
   flash(req, 'Token apagado.'); res.redirect(303, '/painel');
 });
 app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
-  const u = db.prepare('SELECT pass FROM users WHERE id=?').get(req.user.id);
-  if (!checkPassword(String(req.body.senha || ''), u.pass)) { flash(req, 'Senha incorreta. A conta não foi apagada.'); return res.redirect(303, '/painel'); }
+  const u = db.prepare('SELECT pass, has_password FROM users WHERE id=?').get(req.user.id);
+  const ok = u.has_password ? checkPassword(String(req.body.senha || ''), u.pass) : String(req.body.confirmar || '').trim().toUpperCase() === 'APAGAR';
+  if (!ok) { flash(req, u.has_password ? 'Senha incorreta. A conta não foi apagada.' : 'Digite APAGAR para confirmar. A conta não foi apagada.'); return res.redirect(303, '/painel'); }
   db.prepare('DELETE FROM audit WHERE user_id=?').run(req.user.id);
   db.prepare('DELETE FROM support WHERE user_id=?').run(req.user.id);
   db.prepare(`DELETE FROM outbox WHERE target IN (SELECT email FROM users WHERE id=? UNION SELECT recovery_email FROM users WHERE id=? UNION SELECT phone FROM users WHERE id=?)`).run(req.user.id, req.user.id, req.user.id);
@@ -222,14 +227,15 @@ app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
   res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados. Para remover o agente de um computador, rode nele o comando de instalação com "desinstalar".'));
 });
 app.post('/painel/senha', requireUser, checkCsrf, (req, res) => {
-  const u = db.prepare('SELECT pass FROM users WHERE id=?').get(req.user.id);
+  const u = db.prepare('SELECT pass, has_password FROM users WHERE id=?').get(req.user.id);
   const nova = String(req.body.nova || '');
-  if (!checkPassword(String(req.body.atual || ''), u.pass)) flash(req, 'Senha atual incorreta.');
+  if (u.has_password && !checkPassword(String(req.body.atual || ''), u.pass)) flash(req, 'Senha atual incorreta.');
   else if (nova.length < 10) flash(req, 'A nova senha precisa ter 10+ caracteres.');
   else {
-    db.prepare('UPDATE users SET pass=? WHERE id=?').run(hashPassword(nova), req.user.id);
+    db.prepare('UPDATE users SET pass=?, has_password=1 WHERE id=?').run(hashPassword(nova), req.user.id);
     db.prepare('DELETE FROM sessions WHERE user_id=? AND csrf<>?').run(req.user.id, req.csrf);
-    flash(req, 'Senha alterada. Outras sessões foram encerradas.');
+    flash(req, u.has_password ? 'Senha alterada. Outras sessões foram encerradas.' : 'Senha criada. Agora você também pode entrar com e-mail e senha.');
+    notify(getUserSec(req.user.id), u.has_password ? 'Kukylink: sua senha foi alterada' : 'Kukylink: senha criada na sua conta', `A senha da sua conta foi ${u.has_password ? 'alterada' : 'criada'} e as outras sessões foram encerradas.\nSe não foi você, use "Esqueci minha senha" em ${BASE}/entrar e fale com o suporte.`);
   }
   res.redirect(303, '/painel');
 });
@@ -291,6 +297,8 @@ app.post('/parear', requireUser, checkCsrf, (req, res) => {
   db.prepare('INSERT INTO api_tokens(id,user_id,name,token,created_at,full,device_id) VALUES(?,?,?,?,?,1,?)').run(randomUUID(), req.user.id, 'IA em ' + p.name, hash(ai), now(), id);
   db.prepare('UPDATE pairings SET user_id=?, device_id=?, token=?, ai_token=? WHERE device_code=?').run(req.user.id, id, token, ai, p.device_code);
   audit(req.user.id, id, existing ? 'ia_conectada' : 'computador_pareado', p.name, 'ok');
+  notify(getUserSec(req.user.id), existing ? 'Kukylink: chave de IA criada' : 'Kukylink: novo computador conectado',
+    `${existing ? `Uma chave de acesso total foi criada para a IA do computador "${p.name}".` : `O computador "${p.name}"${p.os ? ` (${p.os})` : ''} foi conectado à sua conta, com uma chave de acesso total para a IA dele.`}\nSe não foi você, remova o computador no painel (${BASE}/painel) e troque sua senha.`);
   res.send(V.pairPage({user: req.user, csrf: req.csrf, done: p.name}));
 });
 
@@ -335,6 +343,7 @@ app.post('/mcp/avancado', mcpAuth, mcpHandler(true));
 app.all(['/mcp', '/mcp/avancado'], mcpAuth, (_q, r) => r.status(405).set('Allow', 'POST').json({jsonrpc: '2.0', id: null, error: {code: -32000, message: 'Use POST'}}));
 
 mountOAuth(app);
+mountSocial(app, {signup: SIGNUP});
 mountAccount(app);
 
 // ---------- admin ----------

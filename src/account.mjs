@@ -34,6 +34,7 @@ function finishLogin(req, res, p, to) {
   db.prepare('DELETE FROM mfa_pending WHERE id=?').run(p.id);
   setMfaCookie(res, '', 0);
   startSession(res, p.user_id);
+  S.notifyLogin(p.user_id, req, 'com verificação em 2 etapas');
   res.redirect(303, to || p.next || '/painel');
 }
 // The verified channels a user can receive recovery codes on.
@@ -168,11 +169,14 @@ export function mountAccount(app) {
     const pendingQr = !u.totp_enabled && u.totp_secret ? await S.totpQr(u.email, S.unseal(u.totp_secret)) : null;
     const others = db.prepare('SELECT count(*) n FROM sessions WHERE user_id=? AND csrf<>? AND expires_at>?').get(u.id, req.csrf, now()).n;
     const events = db.prepare(`SELECT ts, action, detail FROM audit WHERE user_id=? AND device_id IS NULL ORDER BY ts DESC LIMIT 12`).all(u.id);
+    const ids = db.prepare('SELECT provider, email, username FROM identities WHERE user_id=?').all(u.id);
     res.send(V.securityPage({user: req.user, csrf: req.csrf, u, qr: pendingQr, secret: pendingQr ? S.unseal(u.totp_secret) : null,
-      left: S.recoveryLeft(u.id), others, events, emailReady: S.emailReady(), waReady: S.waReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask, ...extra}));
+      left: S.recoveryLeft(u.id), others, events, emailReady: S.emailReady(), waReady: S.waReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask,
+      ids, providers: {google: S.googleReady(), discord: S.discordLoginReady()}, notices: S.noticeChannels(u), ...extra}));
   };
   app.get('/painel/seguranca', requireUser, (req, res) => page(req, res));
-  const needPassword = (req, u) => checkPassword(String(req.body.senha || ''), u.pass);
+  // Accounts created with Google/Discord have no password yet: the session is enough for them.
+  const needPassword = (req, u) => !u.has_password || checkPassword(String(req.body.senha || ''), u.pass);
 
   app.post('/painel/seguranca/2fa/iniciar', requireUser, checkCsrf, (req, res) => {
     const u = S.getUserSec(req.user.id);
@@ -270,6 +274,21 @@ export function mountAccount(app) {
     S.auditSec(u.id, 'contato_removido', req.params.qual);
     back(res, '/painel/seguranca#contatos', 'removido');
   });
+  // Where security notices go: any mix of e-mail, WhatsApp and Discord.
+  app.post('/painel/seguranca/avisos', requireUser, checkCsrf, (req, res) => {
+    const on = k => [].concat(req.body.canal || []).includes(k) ? 1 : 0;
+    const pick = {email: on('email'), whatsapp: on('whatsapp'), discord: on('discord')};
+    const none = !pick.email && !pick.whatsapp && !pick.discord;
+    if (none) pick.email = 1; // never left without notices
+    db.prepare('UPDATE users SET notify_email=?, notify_whatsapp=?, notify_discord=? WHERE id=?').run(pick.email, pick.whatsapp, pick.discord, req.user.id);
+    S.auditSec(req.user.id, 'avisos_alterados', Object.entries(pick).filter(([, v]) => v).map(([k]) => k).join(', '));
+    back(res, '/painel/seguranca#avisos', none ? 'avisos-minimo' : 'avisos-salvos');
+  });
+  app.post('/painel/seguranca/avisos/teste', requireUser, checkCsrf, async (req, res) => {
+    if (limited('noticetest:' + req.user.id, 3, 600e3)) return back(res, '/painel/seguranca#avisos', 'muitos-envios');
+    await S.notify(S.getUserSec(req.user.id), 'Kukylink: aviso de teste', 'Este é um aviso de teste. Os avisos de segurança da sua conta vão chegar assim, nos canais que você escolheu.');
+    back(res, '/painel/seguranca#avisos', 'aviso-teste');
+  });
   app.post('/painel/seguranca/sessoes', requireUser, checkCsrf, (req, res) => {
     db.prepare('DELETE FROM sessions WHERE user_id=? AND csrf<>?').run(req.user.id, req.csrf);
     S.auditSec(req.user.id, 'outras_sessoes_encerradas');
@@ -278,15 +297,20 @@ export function mountAccount(app) {
 
   // ---------- admin: e-mail and WhatsApp delivery ----------
   app.get('/admin/canais', requireUser, requireAdmin, async (req, res) => res.send(V.channelsPage({user: req.user, csrf: req.csrf, c: S.channelsConfig(),
-    emailReady: S.emailReady(), wa: await S.waStatus(), outbox: db.prepare('SELECT * FROM outbox ORDER BY id DESC LIMIT 40').all(), msg: req.query.m})));
-  app.post('/admin/canais', requireUser, requireAdmin, checkCsrf, (req, res) => {
+    emailReady: S.emailReady(), wa: await S.waStatus(), dc: await S.dcStatus(), google: S.googleReady(), discordLogin: S.discordLoginReady(), me: S.getUserSec(req.user.id), outbox: db.prepare('SELECT * FROM outbox ORDER BY id DESC LIMIT 40').all(), msg: req.query.m})));
+  app.post('/admin/canais', requireUser, requireAdmin, checkCsrf, async (req, res) => {
     S.saveChannels(req.body);
     S.auditSec(req.user.id, 'admin_canais_salvos');
-    back(res, '/admin/canais', 'salvo');
+    if (req.body.discord_bot_token || 'discord_guild_id' in req.body) { try { await S.dcConfigure(); await new Promise(r => setTimeout(r, 1500)); await S.dcStatus(); } catch {} }
+    back(res, '/admin/canais' + (req.body.secao ? '#' + String(req.body.secao).replace(/\W/g, '') : ''), 'salvo');
   });
   app.post('/admin/canais/teste', requireUser, requireAdmin, checkCsrf, async (req, res) => {
     try {
-      if (req.body.tipo === 'whatsapp') {
+      if (req.body.tipo === 'discord') {
+        const me = S.getUserSec(req.user.id);
+        if (!me.discord_id) throw new Error('Ligue o seu Discord na página Segurança para receber o teste.');
+        await S.dcStatus(); await S.sendDiscord(me.discord_id, {kind: 'code', title: 'Teste de envio pelo Discord', code: String(Math.floor(100000 + Math.random() * 900000)), text: 'Se você está lendo isto, o bot está funcionando.'});
+      } else if (req.body.tipo === 'whatsapp') {
         const ph = S.normPhone(req.body.telefone); if (!ph) throw new Error('Telefone inválido.');
         await S.waStatus(); await S.sendWhatsApp(ph, 'Kukylink: teste.', {code: String(Math.floor(100000 + Math.random() * 900000)), purpose: 'Teste de envio pelo WhatsApp', ttlMin: 10});
       } else await S.sendMail(req.user.email, 'Teste de e-mail do Kukylink', 'Se você está lendo isto, o envio de e-mails está funcionando. Os códigos de verificação vão chegar assim:', {title: 'Tudo certo com o envio', code: '123456'});
@@ -328,5 +352,5 @@ export async function welcome(userId) {
 }
 export const securityStatus = uid => {
   const u = S.getUserSec(uid);
-  return {mfa: !!u.totp_enabled, recovery: !!(u.recovery_email_verified || u.phone_verified), emailVerified: !!u.email_verified};
+  return {mfa: !!u.totp_enabled, recovery: !!(u.recovery_email_verified || u.phone_verified), emailVerified: !!u.email_verified, hasPassword: !!u.has_password};
 };

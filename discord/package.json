@@ -1,0 +1,1 @@
+{"name":"kukylink-discord","version":"1.0.0","private":true,"type":"module","main":"dc.mjs","engines":{"node":">=22"},"dependencies":{"discord.js":"^14.28.1"}}

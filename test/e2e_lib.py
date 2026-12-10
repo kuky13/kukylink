@@ -26,7 +26,7 @@ def req(base, op, method, path, data=None, headers=None, form=True):
     h, body = dict(headers or {}), None
     if data is not None:
         if form:
-            body = urllib.parse.urlencode(data).encode(); h['Content-Type'] = 'application/x-www-form-urlencoded'
+            body = urllib.parse.urlencode(data, doseq=True).encode(); h['Content-Type'] = 'application/x-www-form-urlencoded'
         else:
             body = json.dumps(data).encode(); h['Content-Type'] = 'application/json'
     r = urllib.request.Request(base + path, data=body, method=method, headers=h)

@@ -1,0 +1,116 @@
+// Kukylink Discord bot: a small local service that keeps the bot online and sends one-time codes and
+// security notices by direct message. Same design as whatsapp/wa.mjs: listens only on 127.0.0.1 and
+// requires a bearer token. The bot token comes from the main server (admin page) through POST /config.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import {randomBytes, timingSafeEqual} from 'node:crypto';
+import {Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ActivityType} from 'discord.js';
+
+const DIR = process.env.DC_DIR || '/var/lib/kukylink-dc';
+const PORT = Number(process.env.DC_PORT || 18791);
+const TOKEN_FILE = path.join(DIR, 'token'), CONF_FILE = path.join(DIR, 'bot.json');
+fs.mkdirSync(DIR, {recursive: true, mode: 0o700});
+if (!fs.existsSync(TOKEN_FILE)) fs.writeFileSync(TOKEN_FILE, randomBytes(32).toString('base64url'), {mode: 0o600});
+const TOKEN = Buffer.from(fs.readFileSync(TOKEN_FILE, 'utf8').trim());
+const ORANGE = 0xff6a00;
+
+let client = null, state = 'unconfigured', lastError = null, conf = null;
+const sentLog = [];
+const readConf = () => { try { return JSON.parse(fs.readFileSync(CONF_FILE, 'utf8')); } catch { return null; } };
+
+async function start() {
+  await stop();
+  conf = readConf();
+  if (!conf?.token) { state = 'unconfigured'; return; }
+  state = 'connecting'; lastError = null;
+  const c = new Client({intents: [GatewayIntentBits.Guilds]});
+  client = c;
+  c.once('clientReady', () => {
+    if (c !== client) return;
+    state = 'open';
+    c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: '🔐 Protegendo seu Kukylink'}], status: 'online'});
+  });
+  c.on('error', e => { lastError = String(e?.message || e); });
+  c.on('shardDisconnect', () => { if (c === client) state = 'connecting'; });
+  c.on('shardResume', () => { if (c === client) state = 'open'; });
+  try { await c.login(conf.token); }
+  catch (e) { if (c === client) { state = 'error'; lastError = /TOKEN_INVALID|invalid token/i.test(String(e)) ? 'Token do bot inválido.' : String(e?.message || e); client = null; } }
+}
+async function stop() { const c = client; client = null; try { await c?.destroy(); } catch {} }
+
+function guild() { return conf?.guild ? client?.guilds.cache.get(conf.guild) : null; }
+
+async function send(b) {
+  if (state !== 'open' || !client) throw Object.assign(new Error('O bot do Discord não está online.'), {status: 503});
+  const now = Date.now();
+  while (sentLog.length && sentLog[0] < now - 60e3) sentLog.shift();
+  if (sentLog.length >= 30) throw Object.assign(new Error('Limite de envios por minuto atingido.'), {status: 429});
+  if (!/^\d{15,22}$/.test(String(b.user))) throw Object.assign(new Error('Usuário inválido.'), {status: 400});
+  const user = await client.users.fetch(String(b.user)).catch(() => null);
+  if (!user) throw Object.assign(new Error('Usuário do Discord não encontrado.'), {status: 404});
+  const base = /^https?:\/\/[^\s]+$/.test(String(b.base || '')) ? String(b.base).replace(/\/$/, '') : null;
+  const footer = {text: `Kukylink${/^\d+\.\d+\.\d+$/.test(String(b.version)) ? ' v' + b.version : ''} · mensagem automática de segurança`};
+  const e = new EmbedBuilder().setColor(ORANGE).setFooter(footer).setTimestamp();
+  if (base) e.setAuthor({name: 'Kukylink', iconURL: base + '/static/icon.png', url: base});
+  const title = String(b.title || '').slice(0, 200), text = String(b.text || '').slice(0, 1500);
+  try {
+    if (b.kind === 'code' && /^\d{4,8}$/.test(String(b.code))) {
+      e.setTitle('🔐 Código de verificação').setDescription(`**${title}**\n\n# \`${b.code}\`\n\n⏱️ ${text}\n🚫 Não compartilhe com ninguém, nem com o suporte.`);
+      await user.send({embeds: [e]});
+      await user.send(String(b.code)); // alone, so it can be copied with one tap on the phone
+    } else {
+      e.setTitle('🔔 Aviso de segurança').setDescription(`**${title}**\n\n${text}`);
+      const url = /^https?:\/\/[^\s]+$/.test(String(b.url || '')) ? String(b.url) : null;
+      await user.send({embeds: [e], components: url ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ver a segurança da conta').setURL(url))] : []});
+    }
+  } catch (err) {
+    // 50007: the user blocks DMs or shares no server with the bot.
+    throw Object.assign(new Error(err?.code === 50007 ? 'Não dá para mandar mensagem para esse usuário (sem servidor em comum ou DMs fechadas).' : String(err?.message || err)), {status: 502});
+  }
+  sentLog.push(now);
+}
+
+// Adds a user (who just authorized with the guilds.join scope) to the Kukylink server.
+async function join(b) {
+  const g = guild();
+  if (!g) throw Object.assign(new Error('Servidor do Discord não configurado ou o bot não está nele.'), {status: 409});
+  await g.members.add(String(b.user), {accessToken: String(b.access_token)});
+}
+
+const body = req => new Promise((ok, bad) => {
+  let s = ''; req.on('data', c => { s += c; if (s.length > 2e4) { bad(new Error('grande demais')); req.destroy(); } });
+  req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { bad(e); } });
+});
+const authed = req => {
+  const t = Buffer.from(String(req.headers.authorization || '').replace(/^Bearer /, ''));
+  return t.length === TOKEN.length && timingSafeEqual(t, TOKEN);
+};
+http.createServer(async (req, res) => {
+  const out = (code, obj) => { res.writeHead(code, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); res.end(JSON.stringify(obj)); };
+  if (!authed(req)) return out(401, {error: 'unauthorized'});
+  try {
+    if (req.method === 'GET' && req.url === '/status') {
+      const g = guild();
+      return out(200, {state, error: lastError, tag: client?.user?.tag || null, id: client?.user?.id || null, guild: conf?.guild || null, guildName: g?.name || null,
+        inGuild: conf?.guild ? !!g : null});
+    }
+    if (req.method === 'POST' && req.url === '/config') {
+      const b = await body(req), token = String(b.token || '').trim(), g = String(b.guild || '').trim();
+      if (!/^[\w.-]{50,100}$/.test(token)) return out(400, {error: 'Token do bot inválido.'});
+      if (g && !/^\d{15,22}$/.test(g)) return out(400, {error: 'ID do servidor inválido.'});
+      const old = readConf();
+      fs.writeFileSync(CONF_FILE, JSON.stringify({token, guild: g}), {mode: 0o600});
+      if (old?.token !== token || state !== 'open') start().catch(e => { lastError = String(e); });
+      else conf = {token, guild: g};
+      return out(200, {ok: true});
+    }
+    if (req.method === 'POST' && req.url === '/send') { await send(await body(req)); return out(200, {ok: true}); }
+    if (req.method === 'POST' && req.url === '/join') { await join(await body(req)); return out(200, {ok: true}); }
+    out(404, {error: 'not found'});
+  } catch (e) { out(e.status || 500, {error: e.message || String(e)}); }
+}).listen(PORT, '127.0.0.1', () => {
+  console.log(`kukylink-discord em 127.0.0.1:${PORT}`);
+  start().catch(e => { lastError = String(e); });
+});
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { await stop(); process.exit(0); });
