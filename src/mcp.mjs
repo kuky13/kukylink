@@ -81,14 +81,14 @@ const RUN_COMMAND = ['run_command', 'Run terminal command',
   {need: 'commands', destructive: true, open: true, timeout: 180_000}];
 
 const PATH_ARGS = ['path', 'from', 'to', 'cwd'];
-const ADMIN_ARG = z.boolean().default(false).describe('Admin mode: act on the whole computer instead of the shared folder (absolute paths allowed, commands run without per-command approval). Needs start_admin_mode first unless the owner set admin mode to always.');
+const ADMIN_ARG = z.boolean().default(false).describe('Admin mode: act on the whole computer instead of the shared folder (absolute paths allowed; terminal commands run without per-command approval). Needs start_admin_mode first unless the owner set admin mode to always.');
 
 // advanced=true adds run_command (personal clients at /mcp/avancado); the public /mcp exposes only file tools.
 export function buildServer(user, {advanced = false} = {}) {
   const s = new McpServer({name: 'kukylink', title: 'Kukylink', version: VERSION}, {
     instructions: 'Kukylink gives access to folders the user chose to share on their own computers. Call list_devices to see which computers are online. ' +
-      'Paths are relative to the shared folder. Editing works only where the owner enabled it' + (advanced ? '; terminal commands need the owner\'s approval in the dashboard. ' +
-      'To work outside the shared folder (the whole computer), call start_admin_mode: the owner approves it, then pass admin=true to the tools for 30 minutes. Call end_admin_mode when done.' : '.')
+      'Paths are relative to the shared folder. Editing works only where the owner enabled it' + (advanced ? '; terminal commands need the owner\'s approval in the dashboard.' : '.') +
+      ' To work outside the shared folder (the whole computer), call start_admin_mode: the owner approves it, then pass admin=true to the tools for 30 minutes. Call end_admin_mode when done.'
   });
 
   s.registerTool('list_devices', {
@@ -98,9 +98,9 @@ export function buildServer(user, {advanced = false} = {}) {
   }, async () => {
     const list = devicesOf(user).map(d => ({
       nome: d.name, id: d.id, sistema: d.os || null, online: d.online, pasta: d.workspace,
-      pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands,
-        modo_admin: {off: 'desligado', ask: 'com aprovação', always: 'sempre ligado'}[d.caps.admin || 'off'],
-        admin_ativo_ate: adminStatus(d.id) ? new Date(adminStatus(d.id)).toISOString() : null} : {}),
+      pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands} : {}),
+      modo_admin: {off: 'desligado', ask: 'com aprovação', always: 'sempre ligado'}[d.caps.admin || 'off'],
+      admin_ativo_ate: adminStatus(d.id) ? new Date(adminStatus(d.id)).toISOString() : null,
       visto_por_ultimo: d.last_seen ? new Date(d.last_seen).toISOString() : null
     }));
     return text(list.length ? JSON.stringify(list, null, 2) : `Nenhum computador conectado. Instale o Kukylink: ${BASE}/baixar`);
@@ -108,7 +108,7 @@ export function buildServer(user, {advanced = false} = {}) {
 
   for (const [name, title, description, schema, o] of advanced ? [...TOOLS, RUN_COMMAND] : TOOLS) {
     s.registerTool(name, {
-      title, description, inputSchema: {device, ...schema, ...(advanced ? {admin: ADMIN_ARG} : {})},
+      title, description, inputSchema: {device, ...schema, admin: ADMIN_ARG},
       annotations: {readOnlyHint: !!o.ro, destructiveHint: !!o.destructive, openWorldHint: !!o.open, idempotentHint: !!o.ro}
     }, async ({device: ref, admin = false, ...args}) => {
       if (name !== 'run_command' && PATH_ARGS.some(k => isSecretPath(args[k])))
@@ -118,13 +118,13 @@ export function buildServer(user, {advanced = false} = {}) {
       if (p.d.legacy && !['list_directory', 'read_file'].includes(name))
         return text(`"${p.d.name}" usa o agente antigo, que só lista e lê arquivos. Atualize o Kukylink nesse computador.`, true);
       if (admin && p.d.legacy) return text(`"${p.d.name}" usa o agente antigo, sem modo admin. Atualize o Kukylink nesse computador.`, true);
-      const r = await dispatch(user, p.d.id, name, args, {timeout: o.timeout || 45_000, need: o.need, admin: advanced && admin});
+      const r = await dispatch(user, p.d.id, name, args, {timeout: o.timeout || 45_000, need: o.need, admin});
       if (r.ok && r.kind === 'image' && r.mime?.startsWith('image/'))
         return {content: [{type: 'image', data: r.output, mimeType: r.mime}]};
       return text(r.output || (r.ok ? 'OK' : 'Falhou'), !r.ok);
     });
   }
-  if (advanced) {
+  {
     s.registerTool('start_admin_mode', {
       title: 'Ask for admin mode',
       description: 'Ask the owner to let this AI work on the whole computer (outside the shared folder, commands without per-command approval) for 30 minutes. ' +

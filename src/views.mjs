@@ -52,7 +52,8 @@ ${copy(code, 'copiar')}
 
 // Install steps per system, shared by the home page, the download page and the empty dashboard.
 // app.js opens the tab of the visitor's own system.
-const TERMUX_CMD = 'pkg install -y nodejs && termux-setup-storage; ' + CMD;
+// pkg upgrade first: installing nodejs over old libraries breaks it ("libicui18n.so.NN not found").
+const TERMUX_CMD = 'pkg update -y && yes | pkg upgrade -y && pkg install -y nodejs && { [ -d ~/storage ] || termux-setup-storage; }; ' + CMD;
 export function installTabs() {
   const step = (prep, cmd, where) => `<ol class="howto">
 <li>${prep}</li>
