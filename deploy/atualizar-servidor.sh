@@ -18,12 +18,13 @@ echo "kukylink: atualizando ${cur:0:7} -> ${new:0:7}"
 as git reset -q --hard "$new"
 as npm ci --omit=dev --no-audit --no-fund --silent
 (cd whatsapp && as npm ci --omit=dev --no-audit --no-fund --silent)
+(cd discord && as npm ci --omit=dev --no-audit --no-fund --silent)
 as bash deploy/build-agent.sh >/dev/null
 as bash deploy/build-marketplace.sh >/dev/null
 
 # teste rápido: a versão nova precisa subir com um banco vazio antes de ir para o ar
 tmp=$(mktemp -d); chown "$RUNAS" "$tmp"
-as env DRIPPY_DB="$tmp/t.sqlite" KUKYLINK_KEY_FILE="$tmp/t.key" KUKYLINK_WA_TOKEN_FILE=/nonexistent \
+as env DRIPPY_DB="$tmp/t.sqlite" KUKYLINK_KEY_FILE="$tmp/t.key" KUKYLINK_WA_TOKEN_FILE=/nonexistent KUKYLINK_DC_TOKEN_FILE=/nonexistent \
   PORT=$TESTPORT DRIPPY_BASE_URL=http://127.0.0.1:$TESTPORT timeout 45 node server.mjs >"$tmp/log" 2>&1 &
 if ! health $TESTPORT; then echo "kukylink: a versão nova não subiu no teste; nada foi trocado"; cat "$tmp/log"; rm -rf "$tmp"; exit 1; fi
 home=$(curl -fs "127.0.0.1:$TESTPORT/" || true)
@@ -31,12 +32,19 @@ home=$(curl -fs "127.0.0.1:$TESTPORT/" || true)
 kill %1 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$tmp"
 
 wa_changed=0; diff -rq --exclude node_modules "$SRC/whatsapp" "$APP/whatsapp" >/dev/null 2>&1 || wa_changed=1
+dc_changed=0; diff -rq --exclude node_modules "$SRC/discord" "$APP/discord" >/dev/null 2>&1 || dc_changed=1
 rsync -a --delete "$APP/" "$PREV/"
 rsync -a --delete --exclude .git --exclude test "$SRC/" "$APP/"
 echo "$new" > "$APP/.commit"
 chown -R "$RUNAS:$RUNAS" "$APP"
 systemctl restart drippy-mcp
 [ $wa_changed = 1 ] && systemctl restart kukylink-whatsapp || true
+# Discord bot: installed on the first update that brings it, restarted when its code changes
+if ! cmp -s "$APP/deploy/kukylink-discord.service" /etc/systemd/system/kukylink-discord.service; then
+  install -m 644 "$APP/deploy/kukylink-discord.service" /etc/systemd/system/; install -d -o "$RUNAS" -g "$RUNAS" -m 700 /var/lib/kukylink-dc
+  systemctl daemon-reload; systemctl enable -q kukylink-discord; dc_changed=1
+fi
+[ $dc_changed = 1 ] && systemctl restart kukylink-discord || true
 if ! health 18771; then
   echo "kukylink: servidor não subiu; voltando a versão anterior"
   rsync -a --delete "$PREV/" "$APP/"; systemctl restart drippy-mcp

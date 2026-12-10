@@ -1,5 +1,5 @@
 // Screens for two-step login, account recovery and the Security page.
-import {layout, esc, csrfField, copy, date, adminTabs} from './views.mjs';
+import {layout, esc, csrfField, copy, date, adminTabs, LOGO} from './views.mjs';
 
 const MSG = {
   'codigo-enviado': ['ok', 'Código enviado. Ele vale 10 minutos.'],
@@ -15,7 +15,11 @@ const MSG = {
   'recuperado': ['ok', 'Acesso recuperado. A verificação em 2 etapas foi desligada: ative de novo abaixo.'],
   'poucos-codigos': ['err', 'Restam poucos códigos de recuperação. Gere novos abaixo.'],
   'codigo-incorreto': ['err', 'Código incorreto ou expirado.'], 'canal-invalido': ['err', 'Escolha uma das opções.'],
-  'salvo': ['ok', 'Configuração salva.'], 'whatsapp-desconectado': ['ok', 'WhatsApp desconectado.'], 'novo': ['ok', 'Conta criada! Antes de tudo, proteja sua conta: ative a verificação em 2 etapas e cadastre um contato de recuperação.'], 'teste-enviado': ['ok', 'Mensagem de teste enviada.'],
+  'salvo': ['ok', 'Configuração salva.'], 'ultimo-metodo': ['err', 'Esse é o único jeito de entrar na sua conta. Ligue outro (ou crie uma senha) antes de desligar.'],
+  'google-ligado': ['ok', 'Google ligado. Agora você pode entrar com ele.'], 'discord-ligado': ['ok', 'Discord ligado. Agora você pode entrar com ele e receber códigos e avisos por lá.'],
+  'google-desligado': ['ok', 'Google desligado da sua conta.'], 'discord-desligado': ['ok', 'Discord desligado da sua conta.'],
+  'avisos-salvos': ['ok', 'Pronto. Os avisos vão chegar nos canais marcados.'], 'avisos-minimo': ['err', 'Pelo menos um canal precisa ficar ligado, então deixamos o e-mail.'],
+  'aviso-teste': ['ok', 'Aviso de teste enviado para os canais marcados.'], 'whatsapp-desconectado': ['ok', 'WhatsApp desconectado.'], 'novo': ['ok', 'Conta criada! Antes de tudo, proteja sua conta: ative a verificação em 2 etapas e cadastre um contato de recuperação.'], 'teste-enviado': ['ok', 'Mensagem de teste enviada.'],
 };
 const flash = m => { if (!m) return ''; const [k, t] = MSG[m] || ['err', m]; return `<p class="${k === 'ok' ? 'flash' : 'alert'}">${esc(t)}</p>`; };
 const codeInput = (name = 'codigo', ph = '123 456') => `<input name="${name}" inputmode="numeric" autocomplete="one-time-code" placeholder="${ph}" maxlength="12" required class="codeinput">`;
@@ -41,6 +45,23 @@ ${sent.length ? `<form method="post" action="/entrar/recuperar/confirmar" class=
 <p class="muted"><a href="/entrar/verificar">Voltar e digitar um código do app</a></p></section>`});
 }
 
+// Login with a one-time code sent by WhatsApp or by the Discord bot.
+export function codeLoginPage({whatsapp, discord, next = '/painel', contato = '', sent, error}) {
+  const where = [whatsapp && 'WhatsApp', discord && 'Discord'].filter(Boolean);
+  const hint = whatsapp && discord ? 'Número do WhatsApp com DDD ou usuário do Discord' : whatsapp ? 'Número do WhatsApp com DDD' : 'Seu usuário do Discord';
+  return layout({title: 'Entrar com código', body: `<section class="card narrow"><h1>Entrar com código</h1>${error ? `<p class="alert">${esc(error)}</p>` : ''}
+${!where.length ? '<p>Entrar com código está indisponível agora. <a href="/entrar">Use outra forma de entrar</a>.</p>'
+  : sent ? `<p class="flash">${LOGO[sent.toLowerCase()] || ''} Se esse contato estiver ligado a uma conta, mandamos um código de 6 dígitos no <b>${esc(sent)}</b>. Ele vale 10 minutos.</p>
+<form method="post" action="/entrar/codigo/confirmar" class="form"><label>Código${codeInput()}</label><button class="btn">Entrar</button></form>
+<p class="muted"><a href="/entrar/codigo">Não chegou? Pedir de novo</a></p>`
+  : `<p>Sem senha: mandamos um código para o seu ${where.map(w => `${LOGO[w.toLowerCase()]} <b>${w}</b>`).join(' ou ')}.</p>
+<form method="post" action="/entrar/codigo" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
+<label>${hint}<input name="contato" required autocomplete="${whatsapp && !discord ? 'tel' : 'username'}" value="${esc(contato)}" placeholder="${whatsapp ? '(11) 91234-5678' : 'seu_usuario'}" autofocus></label>
+<button class="btn">Mandar código</button></form>
+<p class="muted small">Funciona para quem já confirmou o WhatsApp${discord ? ' ou ligou o Discord' : ''} na página Segurança da conta.</p>`}
+<p class="muted"><a href="/entrar">Voltar para o login</a></p></section>`});
+}
+
 export function forgotPage({sent, error} = {}) {
   return layout({title: 'Esqueci minha senha', body: `<section class="card narrow"><h1>Esqueci minha senha</h1>
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}${sent ? '<p class="flash">Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha (vale 30 minutos). Confira também o spam e o e-mail de recuperação.</p>' : ''}
@@ -63,12 +84,26 @@ const EVENT = {login_2_etapas: 'Login com 2 etapas', login_codigo_recuperacao: '
   codigos_recuperacao_gerados: 'Novos códigos de recuperação', email_confirmado: 'E-mail confirmado', email_recuperacao_definido: 'E-mail de recuperação definido',
   email_recuperacao_confirmado: 'E-mail de recuperação confirmado', telefone_definido: 'Telefone definido', telefone_confirmado: 'Telefone confirmado',
   contato_removido: 'Contato removido', outras_sessoes_encerradas: 'Outras sessões encerradas', pedido_redefinir_senha: 'Pedido de nova senha',
-  senha_redefinida: 'Senha redefinida', conta_criada: 'Conta criada', conexao_autorizada: 'IA conectada'};
+  senha_redefinida: 'Senha redefinida', conta_criada: 'Conta criada', conexao_autorizada: 'IA conectada', login: 'Entrou na conta',
+  google_ligado: 'Google ligado', google_desligado: 'Google desligado', discord_ligado: 'Discord ligado', discord_desligado: 'Discord desligado', avisos_alterados: 'Canais de aviso alterados'};
 
-export function securityPage({user, csrf, u, qr, secret, codes, left, others, events, emailReady, waReady, msg, sent, mask}) {
+export function securityPage({user, csrf, u, qr, secret, codes, left, others, events, emailReady, waReady, msg, sent, mask, ids = [], providers = {}, notices = []}) {
   const phoneReady = waReady, how = 'WhatsApp';
   const viaButtons = '<button class="btn sm">Enviar código pelo WhatsApp</button>';
-  const pw = `<label>Sua senha<input type="password" name="senha" required autocomplete="current-password"></label>`;
+  const pw = u.has_password ? `<label>Sua senha<input type="password" name="senha" required autocomplete="current-password"></label>` : '';
+  const idOf = p => ids.find(i => i.provider === p);
+  const way = (logo, name, status, action) => `<div class="contact"><div class="way">${logo}<span><b>${name}</b><br>${status}</span></div><div>${action}</div></div>`;
+  const prov = (p, name) => providers[p] || idOf(p) ? way(LOGO[p], name, idOf(p) ? `<span class="muted">${esc(idOf(p).email || idOf(p).username || '')}</span> <span class="badge yes">ligado</span>` : '<span class="muted">não ligado</span>',
+    idOf(p) ? `<form method="post" action="/painel/seguranca/desligar/${p}" data-confirm="Desligar o login com ${name}?">${csrfField(csrf)}<button class="btn sm ghost">Desligar</button></form>` : `<a class="btn sm" href="/entrar/${p}?ligar=1">Ligar</a>`) : '';
+  const waysCard = `<section class="card" id="entrar"><h2>Formas de entrar</h2><p class="muted">Ligue quantas quiser. Todas continuam pedindo a verificação em 2 etapas, se ela estiver ativada.</p>
+${prov('google', 'Google')}${prov('discord', 'Discord')}
+${way(LOGO.whatsapp, 'Código no WhatsApp', u.phone && u.phone_verified ? `<span class="muted">${esc(mask.phone(u.phone))}</span> <span class="badge yes">ligado</span>` : '<span class="muted">confirme seu número em Contatos, abaixo</span>', u.phone && u.phone_verified ? '' : '<a class="btn sm ghost" href="#contatos">Configurar</a>')}
+${way(LOGO.email, 'E-mail e senha', u.has_password ? `<span class="muted">${esc(u.email)}</span> <span class="badge yes">ligado</span>` : '<span class="muted">sem senha ainda</span>', u.has_password ? '' : '<a class="btn sm ghost" href="/painel#conta">Criar senha</a>')}</section>`;
+  const noticeCard = `<section class="card" id="avisos"><h2>Onde receber avisos de segurança</h2>
+<p class="muted">Avisamos na hora quando alguém entra na sua conta, cria uma chave de acesso, conecta um computador ou uma IA, muda a senha ou a verificação em 2 etapas. Escolha um, dois ou os três.</p>
+<form method="post" action="/painel/seguranca/avisos" class="form">${csrfField(csrf)}<div class="pickers">${notices.map(c => `<label class="pick${c.ready ? '' : ' off'}"><input type="checkbox" name="canal" value="${c.id}"${c.on && c.ready ? ' checked' : ''}${c.ready ? '' : ' disabled'}>${LOGO[c.id]}<span><b>${c.label}</b><br><small class="muted">${c.ready ? esc(c.id === 'email' ? c.target : c.id === 'whatsapp' ? mask.phone(c.target) : 'mensagem direta do bot') : c.id === 'whatsapp' ? 'confirme o número em Contatos' : 'ligue o Discord em Formas de entrar'}</small></span></label>`).join('')}</div>
+<div class="row"><button class="btn sm">Salvar</button></div></form>
+<form method="post" action="/painel/seguranca/avisos/teste">${csrfField(csrf)}<button class="link small">Mandar um aviso de teste</button></form></section>`;
   const score = [u.totp_enabled, u.email_verified, u.recovery_email_verified || u.phone_verified].filter(Boolean).length;
   const check = (ok, text) => `<li class="${ok ? 'done' : 'todo'}">${ok ? '✓' : '○'} ${text}</li>`;
   return layout({title: 'Segurança da conta', user: {...user, csrf}, body: `<h1 class="pagetitle">Segurança da conta</h1>${flash(msg)}
@@ -77,6 +112,8 @@ export function securityPage({user, csrf, u, qr, secret, codes, left, others, ev
 
 ${codes ? `<section class="card secret" id="codigos"><h2>Seus códigos de recuperação</h2><p><b>Guarde agora</b> (imprima ou salve num gerenciador de senhas). Cada código funciona uma vez, quando você estiver sem o celular. Eles não serão mostrados de novo.</p>
 <div class="rcodes">${codes.map(c => `<code>${esc(c)}</code>`).join('')}</div>${copy(codes.join('\n'), 'copiar todos')}</section>` : ''}
+
+${waysCard}
 
 <section class="card" id="2fa"><h2>Verificação em 2 etapas</h2>
 ${u.totp_enabled ? `<p><span class="badge yes">ativada</span> O login pede a senha e o código do app autenticador. Códigos de recuperação restantes: <b>${left}</b>.</p>
@@ -111,6 +148,8 @@ ${u.phone && !u.phone_verified && phoneReady && sent !== 'phone' ? `<form method
 ${u.phone ? `<form method="post" action="/painel/seguranca/remover/telefone" class="form inline-form">${csrfField(csrf)}${pw}<button class="btn sm ghost">Remover</button></form>` : ''}</details></div></div>
 </section>
 
+${noticeCard}
+
 <div class="cols"><section class="card" id="sessoes"><h2>Sessões</h2><p>${others ? `Sua conta está aberta em mais <b>${others}</b> navegador(es) além deste.` : 'Sua conta está aberta só neste navegador.'}</p>
 ${others ? `<form method="post" action="/painel/seguranca/sessoes">${csrfField(csrf)}<button class="btn sm ghost">Sair de todos os outros</button></form>` : ''}
 <p class="muted">Para trocar a senha, use <a href="/painel">Painel → Conta e senha</a>.</p></section>
@@ -118,8 +157,30 @@ ${others ? `<form method="post" action="/painel/seguranca/sessoes">${csrfField(c
 }
 
 const WA_STATE = {open: 'conectado', qr: 'aguardando QR', pairing: 'aguardando código', connecting: 'conectando', idle: 'desconectado', logged_out: 'desconectado', offline: 'serviço parado'};
-export function channelsPage({user, csrf, c, emailReady, wa = {state: 'offline'}, outbox, msg}) {
-  return layout({title: 'E-mail e WhatsApp', user: {...user, csrf}, wide: true, body: `${adminTabs('canais')}<h1 class="pagetitle">E-mail e WhatsApp</h1>${flash(msg)}
+const DC_STATE = {open: 'online', connecting: 'conectando', unconfigured: 'sem token', error: 'erro', offline: 'serviço parado'};
+export function channelsPage({user, csrf, c, emailReady, wa = {state: 'offline'}, dc = {state: 'offline'}, google, discordLogin, me = {}, outbox, msg}) {
+  const secretField = (k, label) => `<label>${label}${c[k + '_set'] ? ' <small class="muted">(guardado criptografado; deixe vazio para manter)</small>' : ''}<input name="${k}" type="password" autocomplete="new-password"></label>`;
+  const invite = c.discord_client_id ? `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(c.discord_client_id)}&permissions=1&scope=bot` : '';
+  const BASE_URL = (process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
+  const social = `<div class="cols"><section class="card" id="google"><h2>${LOGO.google} Entrar com Google ${google ? '<span class="badge yes">ligado</span>' : '<span class="badge err">desligado</span>'}</h2>
+<ol class="setup small"><li>Abra <b>console.cloud.google.com</b> → APIs e serviços → <b>Credenciais</b> → Criar credenciais → <b>ID do cliente OAuth</b> (tipo: Aplicativo da Web).</li>
+<li>Em <b>URIs de redirecionamento autorizados</b>, cole:${copy(BASE_URL + '/entrar/google/retorno')}</li><li>Na tela de consentimento, deixe o app <b>em produção</b> e cole aqui o ID e a chave secreta:</li></ol>
+<form method="post" action="/admin/canais" class="form">${csrfField(csrf)}<input type="hidden" name="secao" value="google">
+<label>ID do cliente<input name="google_client_id" value="${esc(c.google_client_id)}" autocomplete="off" placeholder="123-abc.apps.googleusercontent.com"></label>${secretField('google_client_secret', 'Chave secreta do cliente')}
+<button class="btn">Salvar</button></form></section>
+
+<section class="card" id="discord"><h2>${LOGO.discord} Discord <span class="badge ${dc.state === 'open' ? 'yes' : 'err'}">bot ${esc(DC_STATE[dc.state] || dc.state)}</span> ${discordLogin ? '<span class="badge yes">login ligado</span>' : ''}</h2>
+${dc.error && dc.state !== 'open' ? `<p class="alert">${esc(dc.error)}</p>` : ''}${dc.state === 'open' ? `<p>Bot online como <b>${esc(dc.tag || '')}</b>${dc.guildName ? ` no servidor <b>${esc(dc.guildName)}</b>` : ''}.</p>` : ''}
+<ol class="setup small"><li>Abra <b>discord.com/developers/applications</b> → New Application (nome: Kukylink).</li>
+<li>Em <b>OAuth2</b>: copie o Client ID e o Client Secret e adicione o redirect:${copy(BASE_URL + '/entrar/discord/retorno')}</li>
+<li>Em <b>Bot</b>: Reset Token e copie o token.</li>
+<li>Crie um servidor no Discord (por exemplo "Kukylink"), ative o modo desenvolvedor, clique com o botão direito no servidor → Copiar ID.${invite ? ` Depois <a href="${esc(invite)}" target="_blank" rel="noopener">convide o bot para o servidor</a>.` : ''}<br><small class="muted">O Discord só deixa o bot mandar mensagem para quem está num servidor em comum. Quem liga o Discord entra nesse servidor sozinho.</small></li></ol>
+<form method="post" action="/admin/canais" class="form">${csrfField(csrf)}<input type="hidden" name="secao" value="discord">
+<label>Client ID<input name="discord_client_id" value="${esc(c.discord_client_id)}" autocomplete="off" inputmode="numeric"></label>${secretField('discord_client_secret', 'Client Secret')}${secretField('discord_bot_token', 'Token do bot')}
+<label>ID do servidor<input name="discord_guild_id" value="${esc(c.discord_guild_id)}" autocomplete="off" inputmode="numeric"></label>
+<button class="btn">Salvar</button></form>
+${dc.state === 'open' ? `<form method="post" action="/admin/canais/teste" class="row">${csrfField(csrf)}<input type="hidden" name="tipo" value="discord"><button class="btn sm ghost" ${me.discord_id ? '' : 'disabled'}>Enviar teste para o meu Discord</button>${me.discord_id ? '' : '<small class="muted">ligue seu Discord na página Segurança</small>'}</form>` : ''}</section></div>`;
+  return layout({title: 'Canais de envio e login', user: {...user, csrf}, wide: true, body: `${adminTabs('canais')}<h1 class="pagetitle">Canais de envio e login</h1>${flash(msg)}
 <div class="cols"><section class="card"><h2>E-mail (SMTP) ${emailReady ? '<span class="badge yes">ligado</span>' : '<span class="badge err">desligado</span>'}</h2>
 <p class="muted">A VPS não pode enviar e-mail direto (a Hostinger bloqueia a porta 25), então o envio passa por um servidor SMTP. Opções gratuitas: <b>Gmail</b> com senha de app (smtp.gmail.com, porta 587, até 500/dia) ou <b>Brevo</b> (smtp-relay.brevo.com, 300/dia).</p>
 <form method="post" action="/admin/canais" class="form">${csrfField(csrf)}
@@ -146,6 +207,7 @@ ${wa.state === 'offline' ? '<p class="muted">O serviço de WhatsApp (kukylink-wh
 <form method="post" action="/admin/canais/whatsapp/conectar">${csrfField(csrf)}<button class="btn">Conectar com QR code</button></form>
 <form method="post" action="/admin/canais/whatsapp/conectar" class="row mt">${csrfField(csrf)}<input type="tel" name="telefone" placeholder="ou: número com DDD para receber um código"><button class="btn sm ghost">Conectar com código</button></form>`}
 <p class="muted small">Funciona pelo WhatsApp Web (biblioteca de código aberto Baileys), sem custo. Não é a API oficial: use só para códigos, em volume baixo, para não arriscar bloqueio do número.</p></section></div>
+${social}
 <section class="card"><h2>Últimos envios</h2><p class="muted">Só registramos destino, assunto e resultado; o conteúdo (códigos) nunca é guardado.</p>
 ${outbox.length ? `<table class="log"><tr><th>Quando</th><th>Canal</th><th>Para</th><th>Assunto</th><th>Resultado</th></tr>${outbox.map(o => `<tr><td>${date(o.ts)}</td><td>${esc(o.channel)}</td><td>${esc(o.target)}</td><td>${esc(o.subject)}</td><td><span class="badge ${o.status === 'enviado' ? 'yes' : 'err'}">${esc(o.status)}</span>${o.error ? `<br><small class="muted">${esc(o.error)}</small>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum envio ainda.</p>'}</section>`});
 }

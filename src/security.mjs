@@ -15,7 +15,9 @@ import {VERSION} from './version.mjs';
 const cols = new Set(db.prepare('PRAGMA table_info(users)').all().map(c => c.name));
 for (const [c, type] of [['totp_secret', 'TEXT'], ['totp_enabled', 'INTEGER NOT NULL DEFAULT 0'], ['totp_last_step', 'INTEGER NOT NULL DEFAULT 0'],
   ['email_verified', 'INTEGER NOT NULL DEFAULT 0'], ['recovery_email', 'TEXT'], ['recovery_email_verified', 'INTEGER NOT NULL DEFAULT 0'],
-  ['phone', 'TEXT'], ['phone_verified', 'INTEGER NOT NULL DEFAULT 0']]) {
+  ['phone', 'TEXT'], ['phone_verified', 'INTEGER NOT NULL DEFAULT 0'], ['has_password', 'INTEGER NOT NULL DEFAULT 1'],
+  ['notify_email', 'INTEGER NOT NULL DEFAULT 1'], ['notify_whatsapp', 'INTEGER NOT NULL DEFAULT 1'], ['notify_discord', 'INTEGER NOT NULL DEFAULT 0'],
+  ['discord_id', 'TEXT'], ['discord_name', 'TEXT']]) {
   if (!cols.has(c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} ${type}`);
 }
 db.exec(`
@@ -26,12 +28,16 @@ CREATE TABLE IF NOT EXISTS otp(id TEXT PRIMARY KEY, user_id TEXT REFERENCES user
   attempts INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mfa_pending(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, next TEXT,
   expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, recovery TEXT);
+CREATE TABLE IF NOT EXISTS identities(provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT, username TEXT, created_at INTEGER NOT NULL, PRIMARY KEY(provider, subject));
+CREATE TABLE IF NOT EXISTS login_flows(id TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, data TEXT, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, channel TEXT NOT NULL, target TEXT NOT NULL,
   subject TEXT NOT NULL, status TEXT NOT NULL, error TEXT);
 `);
 export function cleanupSecurity() {
   db.prepare('DELETE FROM otp WHERE expires_at<?').run(now() - 864e5);
   db.prepare('DELETE FROM mfa_pending WHERE expires_at<?').run(now());
+  db.prepare('DELETE FROM login_flows WHERE expires_at<?').run(now());
   db.prepare('DELETE FROM outbox WHERE ts<?').run(now() - 30 * 864e5);
 }
 
@@ -82,7 +88,8 @@ export async function totpQr(email, secretB32) {
   return {uri, dataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')};
 }
 export const getUserSec = id => db.prepare(`SELECT id, email, name, pass, totp_secret, totp_enabled, totp_last_step, email_verified, recovery_email,
-  recovery_email_verified, phone, phone_verified FROM users WHERE id=?`).get(id);
+  recovery_email_verified, phone, phone_verified, has_password, notify_email, notify_whatsapp, notify_discord, discord_id, discord_name
+  FROM users WHERE id=?`).get(id);
 export function verifyTotpForUser(u, code) {
   const sec = unseal(u.totp_secret);
   const st = sec && totpCheck(sec, String(code).replace(/\s/g, ''), u.totp_last_step);
@@ -117,8 +124,11 @@ export async function sendOtp({userId, purpose, channel, target, ttlMin = 10}) {
   db.prepare('INSERT INTO otp(id,user_id,purpose,channel,target,code,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)')
     .run(id, userId, purpose, channel, target, hash(id + code), now(), now() + ttlMin * 60e3);
   const what = {verify_email: 'confirmar seu e-mail', verify_recovery: 'confirmar seu e-mail de recuperação', verify_phone: 'confirmar seu telefone',
-    login_recovery: 'recuperar o acesso à sua conta', reset_password: 'redefinir sua senha'}[purpose] || 'continuar';
-  if (channel === 'phone') {
+    login_recovery: 'recuperar o acesso à sua conta', reset_password: 'redefinir sua senha', login_code: 'entrar na sua conta',
+    verify_discord: 'ligar seu Discord'}[purpose] || 'continuar';
+  if (channel === 'discord') {
+    await sendDiscord(target, {kind: 'code', title: 'Seu código para ' + what, code, text: `Ele vale ${ttlMin} minutos. Não compartilhe com ninguém.`});
+  } else if (channel === 'phone') {
     await sendWhatsApp(target, `Kukylink: seu código para ${what} é ${code}. Vale ${ttlMin} minutos.`, {code, purpose: 'Para ' + what, ttlMin});
   } else {
     await sendMail(target, `${code} é seu código Kukylink`, `Use o código abaixo para ${what}. Ele vale por ${ttlMin} minutos.\n\nSe não foi você que pediu, ignore este e-mail e troque sua senha.`,
@@ -138,8 +148,9 @@ export function checkOtp({userId, purpose, channel, code}) {
 
 // ---------- outgoing e-mail and WhatsApp ----------
 const sealedSetting = k => { const v = getSetting(k); try { return v ? unseal(v) : ''; } catch { return ''; } };
-const PLAIN = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_from'];
-const SEALED = ['smtp_pass'];
+const PLAIN = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_from', 'google_client_id', 'discord_client_id', 'discord_guild_id'];
+const SEALED = ['smtp_pass', 'google_client_secret', 'discord_client_secret', 'discord_bot_token'];
+export const secretSetting = k => sealedSetting(k);
 export function channelsConfig() {
   const c = {};
   for (const k of PLAIN) c[k] = getSetting(k) || '';
@@ -151,6 +162,7 @@ export function saveChannels(b) {
   for (const k of PLAIN) if (k in b) setSetting(k, String(b[k] || '').trim().slice(0, 200));
   for (const k of SEALED) if (b[k]) setSetting(k, seal(String(b[k]).trim()));
   transport = null;
+  if (b.discord_bot_token) dcConfigure().catch(() => {});
 }
 export const emailReady = () => !!(getSetting('smtp_host') && getSetting('smtp_user') && getSetting('smtp_pass'));
 
@@ -236,17 +248,93 @@ export const waReady = () => waCache.s.state === 'open';
 export const phoneReady = () => waReady();
 setInterval(() => { if (waToken()) waStatus(); }, 15000).unref();
 if (waToken()) waStatus();
-export async function sendWhatsApp(to, text, card = null) {
-  if (!waReady()) { logOut('whatsapp', to, 'código', 'não conectado'); throw new Error('O envio por WhatsApp não está disponível agora.'); }
-  try { await waCall('POST', '/send', {to, text, card: card && {...card, version: VERSION, pix: {key: PIX.key, name: PIX.name, code: PIX_CODE}}}); logOut('whatsapp', to, 'código', 'enviado'); }
-  catch (e) { logOut('whatsapp', to, 'código', 'erro', e.message); throw new Error(/não tem WhatsApp/.test(e.message) ? 'Este número não tem WhatsApp.' : 'Não foi possível enviar pelo WhatsApp agora. Tente de novo.'); }
+export async function sendWhatsApp(to, text, card = null, subject = 'código') {
+  if (!waReady()) { logOut('whatsapp', to, subject, 'não conectado'); throw new Error('O envio por WhatsApp não está disponível agora.'); }
+  try { await waCall('POST', '/send', {to, text, card: card && {...card, version: VERSION, pix: {key: PIX.key, name: PIX.name, code: PIX_CODE}}}); logOut('whatsapp', to, subject, 'enviado'); }
+  catch (e) { logOut('whatsapp', to, subject, 'erro', e.message); throw new Error(/não tem WhatsApp/.test(e.message) ? 'Este número não tem WhatsApp.' : 'Não foi possível enviar pelo WhatsApp agora. Tente de novo.'); }
 }
 
-// Security notice to every verified address of the account. Never throws.
+// Discord goes through the local kukylink-discord bot (see discord/dc.mjs), same design as WhatsApp.
+const DC_URL = (process.env.KUKYLINK_DC_URL || 'http://127.0.0.1:18791').replace(/\/$/, '');
+const DC_TOKEN_FILE = process.env.KUKYLINK_DC_TOKEN_FILE || '/var/lib/kukylink-dc/token';
+const dcToken = () => { try { return fs.readFileSync(DC_TOKEN_FILE, 'utf8').trim(); } catch { return null; } };
+let dcCache = {state: 'offline'};
+export async function dcCall(method, p, body) {
+  const t = dcToken();
+  if (!t) throw new Error('O bot do Discord não está instalado neste servidor.');
+  const r = await fetch(DC_URL + p, {method, signal: AbortSignal.timeout(method === 'GET' ? 3000 : 20000),
+    headers: {Authorization: 'Bearer ' + t, 'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Discord HTTP ' + r.status);
+  return j;
+}
+// Hands the bot token (kept sealed in the settings) to the bot service.
+export async function dcConfigure() {
+  const token = sealedSetting('discord_bot_token');
+  if (token) await dcCall('POST', '/config', {token, guild: getSetting('discord_guild_id') || ''});
+}
+export async function dcStatus() {
+  try {
+    let s = await dcCall('GET', '/status');
+    if (s.state === 'unconfigured' && getSetting('discord_bot_token')) { await dcConfigure(); s = await dcCall('GET', '/status'); }
+    dcCache = s;
+  } catch (e) { dcCache = {state: 'offline', error: e.message}; }
+  return dcCache;
+}
+export const dcReady = () => dcCache.state === 'open';
+setInterval(() => { if (dcToken()) dcStatus(); }, 15000).unref();
+if (dcToken()) dcStatus();
+export async function sendDiscord(userId, msg) {
+  const subject = msg.kind === 'code' ? 'código' : msg.title;
+  if (!dcReady()) { logOut('discord', userId, subject, 'não conectado'); throw new Error('O envio pelo Discord não está disponível agora.'); }
+  try { await dcCall('POST', '/send', {user: userId, ...msg, version: VERSION, base: BASE}); logOut('discord', userId, subject, 'enviado'); }
+  catch (e) { logOut('discord', userId, subject, 'erro', e.message); throw new Error('Não foi possível enviar pelo Discord. Confira se você está no servidor do Kukylink no Discord.'); }
+}
+// Adds someone who connected Discord to the Kukylink server, so the bot can send them direct messages.
+export async function dcJoin(userId, accessToken) { try { await dcCall('POST', '/join', {user: userId, access_token: accessToken}); } catch {} }
+
+// Login with Google / Discord is offered only when the admin filled in the keys.
+export const googleReady = () => !!(getSetting('google_client_id') && getSetting('google_client_secret'));
+export const discordLoginReady = () => !!(getSetting('discord_client_id') && getSetting('discord_client_secret'));
+
+// Where a user can get security notices, and whether each one is on.
+export function noticeChannels(u) {
+  return [
+    {id: 'email', label: 'E-mail', on: !!u.notify_email, ready: true, target: u.email},
+    {id: 'whatsapp', label: 'WhatsApp', on: !!u.notify_whatsapp, ready: !!(u.phone && u.phone_verified), target: u.phone},
+    {id: 'discord', label: 'Discord', on: !!u.notify_discord, ready: !!u.discord_id, target: u.discord_id}
+  ];
+}
+
+// Security notice on the channels the user picked (default: every channel they have). Never throws.
 export async function notify(u, subject, text) {
-  const to = [u.email, u.recovery_email_verified ? u.recovery_email : null].filter(Boolean);
-  const button = {label: 'Ver a segurança da conta', url: BASE + '/painel/seguranca'};
-  for (const t of new Set(to)) { try { await sendMail(t, subject.replace(/^Kukylink: /, ''), text, {title: subject.replace(/^Kukylink: /, ''), button}); } catch {} }
+  u = getUserSec(u.id) || u;
+  const title = subject.replace(/^Kukylink: /, ''), url = BASE + '/painel/seguranca';
+  const chans = noticeChannels(u).filter(c => c.on && c.ready);
+  // Nobody is left without notices: with every channel off, e-mail still gets them.
+  if (!chans.length) chans.push({id: 'email', target: u.email});
+  const jobs = chans.map(async c => {
+    if (c.id === 'email') {
+      const to = [u.email, u.recovery_email_verified ? u.recovery_email : null].filter(Boolean);
+      for (const t of new Set(to)) await sendMail(t, title, text, {title, button: {label: 'Ver a segurança da conta', url}}).catch(() => {});
+    }
+    if (c.id === 'whatsapp' && waReady())
+      await sendWhatsApp(c.target, `🔔 *Kukylink · Aviso de segurança*\n\n*${title}*\n\n${text}\n\n🔐 Ver a segurança da conta: ${url}\n\n_Kukylink v${VERSION} · mensagem automática_`, null, title).catch(() => {});
+    if (c.id === 'discord' && dcReady()) await sendDiscord(c.target, {kind: 'notice', title, text, url}).catch(() => {});
+  });
+  await Promise.all(jobs);
+}
+// "Someone entered your account" notice, with a rough description of the browser.
+export function browserName(ua = '') {
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'navegador';
+  const o = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return o ? `${b} no ${o}` : b;
+}
+export function notifyLogin(userId, req, how) {
+  const u = getUserSec(userId);
+  if (!u) return;
+  const when = new Date().toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo'});
+  notify(u, 'Kukylink: novo acesso à sua conta', `Alguém entrou na sua conta ${how}.\nQuando: ${when}\nOnde: ${browserName(req.get('user-agent'))}, IP ${req.ip}\n\nSe foi você, pode ignorar. Se não foi, troque sua senha e encerre as outras sessões em ${BASE}/painel/seguranca`).catch(() => {});
 }
 
 // ---------- helpers ----------

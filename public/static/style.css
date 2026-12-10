@@ -143,3 +143,18 @@ fieldset.choice{border:1px solid var(--line);border-radius:10px;padding:8px 12px
 .howto .copyrow{display:flex;margin-top:8px}.howto .copyrow code{font-size:13.5px;padding:8px 10px;flex:1;min-width:0}
 .ostabs .tablist button{font-size:14.5px;padding:8px 16px}
 .prompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.prompts p{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:#d9cfdd}
+/* easy login buttons and brand logos */
+.logo{flex:none;vertical-align:middle}
+.socials{display:grid;gap:10px;margin:6px 0 4px}
+.btn.social{background:#fff;color:#1f1f1f;border:1px solid #dadce0;gap:10px;font-weight:600}.btn.social:hover{background:#f1f3f4;color:#1f1f1f}
+.btn.social .logo+.logo{margin-left:-4px}
+.or{display:flex;align-items:center;gap:12px;color:var(--m);font-size:13px;margin:16px 0 6px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.way{display:flex;align-items:center;gap:12px}.way .logo{width:26px;height:26px}
+h2 .logo{width:22px;height:22px;margin-right:4px;vertical-align:-4px}
+.pickers{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.pick{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:var(--s2)}
+.pick:has(input:checked){border-color:var(--o);background:#2a1d14}
+.pick input{width:18px;height:18px;accent-color:var(--o);margin:0}
+.pick.off{opacity:.55;cursor:not-allowed}
+.flash .logo{margin-right:2px}
+.form .pick,.pick{display:flex;flex-direction:row;align-items:center;font-weight:400;margin:0}.pick span{line-height:1.35}

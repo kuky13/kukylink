@@ -2,6 +2,7 @@ import {existsSync, statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {fmtBytes, fmtBps, pct} from './traffic.mjs';
 import {VERSION, agentVersion, newer} from './version.mjs';
+import {googleReady, discordLoginReady, waReady, dcReady} from './security.mjs';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const BASE = (process.env.KUKYLINK_BASE_URL || process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
@@ -116,9 +117,26 @@ export function landing(user) {
 ${cafeCard()}`});
 }
 
+// Brand logos (inline SVG, so they work with the strict CSP). Discord and WhatsApp marks from Simple Icons (CC0).
+export const LOGO = {
+  google: '<svg class="logo" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
+  discord: '<svg class="logo" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#5865F2" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>',
+  whatsapp: '<svg class="logo" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>',
+  email: '<svg class="logo" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="#ff8a33" stroke-width="2" d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>'
+};
+// "Entrar com..." buttons; only the methods the server has configured are shown.
+export function easyLogin(next = '/painel', verb = 'Entrar', codes = true) {
+  const q = next && next !== '/painel' ? '?voltar=' + encodeURIComponent(next) : '';
+  const b = [];
+  if (googleReady()) b.push(`<a class="btn social" href="/entrar/google${q}">${LOGO.google}${verb} com Google</a>`);
+  if (discordLoginReady()) b.push(`<a class="btn social" href="/entrar/discord${q}">${LOGO.discord}${verb} com Discord</a>`);
+  if (codes && (waReady() || dcReady())) b.push(`<a class="btn social" href="/entrar/codigo${q}">${waReady() ? LOGO.whatsapp : ''}${dcReady() ? LOGO.discord : ''}Receber código no ${[waReady() && 'WhatsApp', dcReady() && 'Discord'].filter(Boolean).join(' ou ')}</a>`);
+  return b.length ? `<div class="socials">${b.join('')}</div><p class="or"><span>ou com e-mail</span></p>` : '';
+}
+
 export function loginPage({next = '/painel', error, note, email = ''} = {}) {
   return layout({title: 'Entrar', body: `<section class="card narrow"><h1>Entrar</h1>${note ? `<p>${note}</p>` : ''}${error ? `<p class="alert">${esc(error)}</p>` : ''}
-<form method="post" action="/entrar" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
+${easyLogin(next)}<form method="post" action="/entrar" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
 <label>E-mail<input name="email" type="email" autocomplete="username" required value="${esc(email)}" autofocus></label>
 <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
 <button class="btn">Entrar</button></form><p class="muted"><a href="/esqueci-senha">Esqueci minha senha</a></p><p class="muted">Não tem conta? <a href="/criar-conta?voltar=${encodeURIComponent(next)}">Criar conta</a></p></section>`});
@@ -126,7 +144,7 @@ export function loginPage({next = '/painel', error, note, email = ''} = {}) {
 
 export function signupPage({error, invite = '', name = '', email = '', next = '/painel', mode = 'invite'} = {}) {
   return layout({title: 'Criar conta', body: `<section class="card narrow"><h1>Criar conta</h1>${error ? `<p class="alert">${esc(error)}</p>` : ''}
-<form method="post" action="/criar-conta" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
+${mode === 'open' ? easyLogin(next, 'Criar com', false) : ''}<form method="post" action="/criar-conta" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
 ${mode === 'invite' ? `<label>Código de convite<input name="convite" required value="${esc(invite)}" autocomplete="off"><small>O acesso é por convite. Peça o seu para quem te indicou.</small></label>` : ''}
 <label>Nome<input name="nome" required maxlength="60" value="${esc(name)}" autocomplete="name"></label>
 <label>E-mail<input name="email" type="email" required value="${esc(email)}" autocomplete="email"></label>
@@ -183,10 +201,10 @@ ${tokens.length ? `<table><tr><th>Nome</th><th>Último uso</th><th></th></tr>${t
 <section class="card"><h2>Atividade recente</h2>${activity.length ? `<table class="log"><tr><th>Quando</th><th>Ação</th><th>Detalhe</th></tr>${activity.map(a => `<tr><td>${date(a.ts)}</td><td><span class="badge ${a.outcome === 'ok' ? '' : 'err'}">${esc(a.action)}</span></td><td class="trunc">${esc(a.device_name ? a.device_name + ': ' : '')}${esc(a.detail || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}</section>
 </div>
 ${cafeCard(true)}
-<section class="card"><details><summary><b>Conta e senha</b></summary><p class="muted">${esc(user.email)}</p>
-<form method="post" action="/painel/senha" class="form inline-form">${csrfField(csrf)}<label>Senha atual<input type="password" name="atual" required autocomplete="current-password"></label><label>Nova senha<input type="password" name="nova" minlength="10" required autocomplete="new-password"></label><button class="btn sm">Trocar senha</button></form>
+<section class="card" id="conta"><details><summary><b>Conta e senha</b></summary><p class="muted">${esc(user.email)}</p>
+<form method="post" action="/painel/senha" class="form inline-form">${csrfField(csrf)}${sec.hasPassword === false ? '<p class="muted">Você entra com Google, Discord ou código. Se quiser, crie uma senha para entrar também com e-mail.</p>' : '<label>Senha atual<input type="password" name="atual" required autocomplete="current-password"></label>'}<label>Nova senha<input type="password" name="nova" minlength="10" required autocomplete="new-password"></label><button class="btn sm">${sec.hasPassword === false ? 'Criar senha' : 'Trocar senha'}</button></form>
 <h3 class="mt">Apagar conta</h3><p class="muted">Apaga na hora sua conta, computadores, conexões, tokens e registros. Não dá para desfazer. Seus arquivos continuam nos computadores.</p>
-<form method="post" action="/painel/conta/apagar" class="form inline-form" data-confirm="Apagar sua conta Kukylink para sempre?">${csrfField(csrf)}<label>Senha atual<input type="password" name="senha" required autocomplete="current-password"></label><button class="btn sm danger">Apagar conta</button></form></details></section>`});
+<form method="post" action="/painel/conta/apagar" class="form inline-form" data-confirm="Apagar sua conta Kukylink para sempre?">${csrfField(csrf)}${sec.hasPassword === false ? '<label>Digite APAGAR para confirmar<input name="confirmar" required autocomplete="off"></label>' : '<label>Senha atual<input type="password" name="senha" required autocomplete="current-password"></label>'}<button class="btn sm danger">Apagar conta</button></form></details></section>`});
 }
 
 export function pairPage({user, csrf, code = '', pending, error, done}) {
@@ -268,6 +286,7 @@ export function privacyPage(user) {
 <li><b>Computadores:</b> nome do computador, sistema operacional, versão do agente, nome da pasta compartilhada, permissões e último horário online.</li>
 <li><b>Registro de atividade:</b> data, computador, nome da ação (ex.: "read_file"), o caminho ou texto buscado e se deu certo.</li>
 <li><b>Conexões:</b> nome do aplicativo de IA que você autorizou e tokens de acesso (guardados só como hash).</li>
+<li><b>Entrar com Google ou Discord (opcional):</b> se você usar, recebemos deles só o identificador da conta, o nome, o e-mail e, no Discord, o nome de usuário. Não recebemos sua senha nem acesso a mensagens ou arquivos. Ao ligar o Discord, você entra no servidor do Kukylink no Discord, para o nosso bot poder mandar códigos e avisos por mensagem direta. Dá para desligar quando quiser na página Segurança.</li>
 <li><b>Segurança da conta (opcional):</b> e-mail de recuperação e telefone que você cadastrar, a chave da verificação em 2 etapas (guardada criptografada) e os códigos de recuperação (só o hash). Usamos esses dados apenas para confirmar que é você, recuperar o acesso e enviar avisos de segurança, nunca para marketing. Os e-mails saem por um serviço de envio (SMTP) e os códigos por celular saem pelo WhatsApp, por um número do próprio Kukylink; esses serviços recebem só o destino e a mensagem.</li>
 <li><b>Uso de rede:</b> quantidade de dados e de pedidos por dia, por conta, computador e endereço IP, para medir consumo, aplicar franquias e evitar abuso. Nunca o conteúdo.</li>
 <li><b>Suporte:</b> nome, e-mail e mensagem que você enviar pelo formulário.</li></ul>
@@ -337,7 +356,7 @@ const ICON = {critical: '⛔', serious: '▲', warning: '⚠'};
 const LEVEL = {critical: 'Crítico', serious: 'Sério', warning: 'Atenção'};
 
 export function adminTabs(active) {
-  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">E-mail e WhatsApp</a></nav>`;
+  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a></nav>`;
 }
 
 export function trafficPage({user, csrf, r, online, saved}) {

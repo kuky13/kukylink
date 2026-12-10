@@ -43,7 +43,7 @@ def mails():
 
 def last_code(to, after=0):
     for _ in range(40):
-        ms = [m for m in mails()[after:] if to in m['to']]
+        ms = [m for m in mails()[after:] if to in m['to'] and 'seu código' in m['data']]  # skips security notices
         if ms:
             m = re.search(r'\b(\d{6})\b', ms[-1]['data'])
             if m:

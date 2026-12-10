@@ -44,12 +44,14 @@ O agente só enxerga uma pasta (por padrão `~/Kukylink`), nunca lê arquivos de
 | `src/oauth.mjs` | OAuth 2.1: registro dinâmico, PKCE S256, refresh com rotação, metadados RFC 8414 e 9728 |
 | `src/mcp.mjs` | ferramentas MCP (listar, ler, buscar, escrever, mover, apagar, comandos aprovados) |
 | `src/hub.mjs` | presença dos computadores e fila de tarefas |
-| `src/security.mjs`, `src/account.mjs` | 2 etapas (TOTP), códigos de recuperação, e-mail e WhatsApp de recuperação, troca de senha |
+| `src/security.mjs`, `src/account.mjs` | 2 etapas (TOTP), códigos de recuperação, e-mail e WhatsApp de recuperação, troca de senha, avisos de segurança por canal |
+| `src/social.mjs` | entrar com Google e Discord (OAuth 2.0) e com código pelo WhatsApp ou Discord |
 | `src/traffic.mjs` | monitor de tráfego, franquias e limite de velocidade |
 | `src/views*.mjs`, `public/static` | páginas e estilo |
 | `client-node/kukylink.mjs` | agente do computador (Node, sem dependências) |
 | `client/drippy.py` | agente antigo em Python (só biblioteca padrão) |
-| `whatsapp/` | serviço opcional que envia códigos pelo WhatsApp (Baileys) |
+| `whatsapp/` | serviço opcional que envia códigos e avisos pelo WhatsApp (Baileys) |
+| `discord/` | bot opcional do Discord que envia códigos e avisos por mensagem direta (discord.js) |
 | `claude-marketplace/` | plugin para o Claude Code |
 | `deploy/openai-plugin/` | pacote do app para o ChatGPT |
 | `admin.mjs` | CLI de administração (`create-admin`, `invite`, `set-password`, `list`) |
@@ -73,7 +75,15 @@ Coloque um proxy HTTPS na frente (Caddy, nginx). Variáveis úteis:
 | `PORT` | `18771` | porta HTTP (escuta só em 127.0.0.1) |
 | `KUKYLINK_KEY_FILE` | ao lado do banco | chave que criptografa os segredos de 2 etapas (guarde um backup) |
 
-O envio de e-mail (SMTP) e o WhatsApp são configurados pelo painel em `/admin/canais`.
+O envio de e-mail (SMTP), o WhatsApp, o bot do Discord e o login com Google e Discord são configurados pelo painel em `/admin/canais`, que mostra o passo a passo de cada um. Os botões de login só aparecem depois de configurados.
+
+### Login fácil e avisos de segurança
+
+- **Entrar com Google:** crie um ID do cliente OAuth (Aplicativo da Web) no Google Cloud com o redirect `https://seu.dominio/entrar/google/retorno`.
+- **Entrar com Discord e bot:** crie um app em discord.com/developers com o redirect `https://seu.dominio/entrar/discord/retorno`, gere o token do bot, crie um servidor no Discord e convide o bot. O Discord só deixa bots mandarem mensagem para quem está num servidor em comum; quem liga o Discord entra nesse servidor sozinho. O bot roda como serviço (`deploy/kukylink-discord.service`), igual ao do WhatsApp.
+- **Entrar com código:** quem confirmou o WhatsApp ou ligou o Discord pode entrar recebendo um código, sem senha.
+- Todos os jeitos de entrar continuam pedindo a verificação em 2 etapas, se ela estiver ligada.
+- **Avisos:** login, chave de acesso criada, computador ou IA conectados, senha e 2 etapas alteradas geram aviso. Cada pessoa escolhe em Segurança onde receber (e-mail, WhatsApp, Discord, qualquer combinação). O padrão é e-mail e WhatsApp.
 
 Para o agente apontar para o seu servidor, gere o pacote com `deploy/build-agent.sh` e use `npx -y --allow-remote=all https://seu.dominio/kukylink.tgz`.
 
@@ -91,6 +101,8 @@ Para lançar: `deploy/versao.sh X.Y.Z`, commit e push. O resto é automático.
 node server.mjs &   # com DRIPPY_DB apontando para um banco de teste
 python3 test/e2e.py http://127.0.0.1:18771 admin@exemplo.com SENHA
 ```
+
+`test/e2e_social.py` testa o login com Google, Discord e código usando provedores falsos (`test/mock_providers.py`); as instruções estão no topo do arquivo.
 
 ## Apoie
 
