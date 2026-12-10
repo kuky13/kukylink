@@ -7,3 +7,4 @@ public/claude.git/
 
 client/__pycache__/
 test/__pycache__/
+!deploy/demo-data/**/.env

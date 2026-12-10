@@ -4,7 +4,7 @@ import {db} from './db.mjs';
 import {dispatch, presence} from './hub.mjs';
 import {BASE} from './session.mjs';
 
-const VERSION = '3.0.0';
+import {VERSION} from './version.mjs';
 const text = (t, isError = false) => ({content: [{type: 'text', text: t}], ...(isError ? {isError: true} : {})});
 
 function devicesOf(user) {

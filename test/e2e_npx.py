@@ -49,7 +49,7 @@ check('status mostra conectado', 'Conectado' in st, st)
 
 # 2. tools through MCP with an API token
 s, _, page = req(BASE, adm, 'GET', '/painel')
-check('painel mostra app node', '-node' in page, '')
+check('painel mostra versão do app', 'app v' in page, '')
 s, _, page = req(BASE, adm, 'POST', '/painel/tokens', {'_csrf': csrf_of(page), 'nome': 'npx-test'})
 s, _, page = req(BASE, adm, 'GET', '/painel')
 TOKEN = re.search(r'(drp_[A-Za-z0-9_-]{30,})', page).group(1)

@@ -1,6 +1,7 @@
 import {existsSync, statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {fmtBytes, fmtBps, pct} from './traffic.mjs';
+import {VERSION, agentVersion, newer} from './version.mjs';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const BASE = (process.env.KUKYLINK_BASE_URL || process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
@@ -28,7 +29,7 @@ export function layout({title, user, body, wide = false}) {
 <form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : `<a href="/baixar">Baixar app</a><a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>`}</nav></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
-<footer class="shell foot${wide ? ' wide' : ''}">Kukylink por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a> · <a href="https://github.com/kuky13/kukylink">Código aberto</a> · <a href="/cafe">☕ Pague um café</a></footer></body></html>`;
+<footer class="shell foot${wide ? ' wide' : ''}">Kukylink <span title="versão do site · versão do app dos computadores">v${VERSION}</span> por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a> · <a href="https://github.com/kuky13/kukylink">Código aberto</a> · <a href="/cafe">☕ Pague um café</a></footer></body></html>`;
 }
 
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
@@ -116,7 +117,7 @@ function connectBlock() {
 export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}}) {
   const u = {...user, csrf};
   const dev = devices.map(d => `<li class="dev"><div class="devhead"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'online' : 'offline'}"></span>
-    <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app ' + esc(d.agent) : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
+    <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app v' + esc(d.agent.replace(/-node$/, '')) + (newer(agentVersion(), d.agent.replace(/-node$/, '')) ? ' <span class="badge">atualizando</span>' : '') : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
     <div class="badges"><span class="badge">${d.online ? 'online' : 'visto ' + ago(d.last_seen)}</span>${d.workspace ? `<span class="badge">pasta: ${esc(d.workspace)}</span>` : ''}
     <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? 'yes' : ''}">${d.caps.commands ? 'comandos com aprovação' : 'sem comandos'}</span></div>
     <details><summary>Gerenciar</summary><form method="post" action="/painel/dispositivos/${d.id}/renomear" class="row">${csrfField(csrf)}<input name="nome" value="${esc(d.name)}" maxlength="60" required><button class="btn sm ghost">Renomear</button></form>
@@ -192,6 +193,7 @@ ${cafeCard(true)}`});
 
 export function adminPage({user, csrf, users, invites, stats, newInvite, mode, support = []}) {
   return layout({title: 'Admin', user: {...user, csrf}, wide: true, body: `${adminTabs('admin')}<h1 class="pagetitle">Administração</h1>
+<p class="muted small">Site v${VERSION} · app dos computadores v${agentVersion()} · atualização automática pelo GitHub</p>
 <div class="tiles"><div class="tile"><span>Usuários</span><b>${stats.users}</b></div><div class="tile"><span>Computadores</span><b>${stats.devices}</b></div><div class="tile"><span>Online agora</span><b>${stats.online}</b></div><div class="tile"><span>Ações (24h)</span><b>${stats.actions24}</b></div></div>
 <div class="cols"><section class="card"><h2>Convites</h2><p class="muted">Cadastro: <b>${mode === 'open' ? 'aberto' : 'só com convite'}</b>.</p>
 ${newInvite ? `<div class="secret"><p>Link de convite:</p>${copy(BASE + '/criar-conta?convite=' + newInvite)}</div>` : ''}

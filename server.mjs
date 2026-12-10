@@ -1,4 +1,5 @@
 import express from 'express';
+import {VERSION, agentVersion} from './src/version.mjs';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
@@ -17,7 +18,6 @@ import {PIX, PIX_CODE} from './src/pix.mjs';
 import {mountAccount, afterPassword, welcome, securityStatus} from './src/account.mjs';
 import {cleanupSecurity} from './src/security.mjs';
 
-const VERSION = '3.0.0';
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
 const CHALLENGE_FILE = process.env.KUKYLINK_CHALLENGE_FILE || '/var/lib/drippy-mcp/openai-apps-challenge.txt';
@@ -45,7 +45,6 @@ app.use('/static', express.static(fileURLToPath(new URL('./public/static', impor
 // Agent for `npx`. The /drippy* paths stay for agents installed before the rename (they self-update from them).
 const TGZ = fileURLToPath(new URL('./public/downloads/kukylink.tgz', import.meta.url));
 const AGENT = fileURLToPath(new URL('./client-node/kukylink.mjs', import.meta.url));
-const agentVersion = () => { try { return JSON.parse(readFileSync(fileURLToPath(new URL('./client-node/package.json', import.meta.url)), 'utf8')).version; } catch { return '0.0.0'; } };
 app.get(['/kukylink.tgz', '/drippy.tgz'], (_q, r) => r.sendFile(TGZ, {headers: {'Content-Type': 'application/gzip', 'Cache-Control': 'public, max-age=60'}}));
 app.get(['/kukylink/versao', '/drippy/versao'], (_q, r) => r.set('Access-Control-Allow-Origin', '*').json({version: agentVersion()}));
 app.get(['/kukylink/kukylink.mjs', '/drippy/drippy.mjs'], (_q, r) => r.type('text/javascript').sendFile(AGENT));
@@ -84,7 +83,7 @@ app.use(express.json({limit: '3mb'}));
 app.use(express.urlencoded({extended: false, limit: '64kb'}));
 app.use(loadSession);
 
-app.get('/health', (_q, r) => r.json({service: 'kukylink', version: VERSION, status: 'ok'}));
+app.get('/health', (_q, r) => r.json({service: 'kukylink', version: VERSION, agent: agentVersion(), status: 'ok'}));
 app.get('/', (req, res) => res.send(V.landing(req.user)));
 app.get('/baixar', (req, res) => res.send(V.downloadPage(req.user)));
 app.get('/seguranca', (req, res) => res.send(V.securityPage(req.user)));
