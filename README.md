@@ -81,7 +81,7 @@ O envio de e-mail (SMTP), o WhatsApp, o bot do Discord e o login com Google e Di
 
 - **Entrar com Google:** crie um ID do cliente OAuth (Aplicativo da Web) no Google Cloud com o redirect `https://seu.dominio/entrar/google/retorno`.
 - **Entrar com Discord e bot:** crie um app em discord.com/developers com o redirect `https://seu.dominio/entrar/discord/retorno`, gere o token do bot, crie um servidor no Discord e convide o bot. O Discord só deixa bots mandarem mensagem para quem está num servidor em comum; quem liga o Discord entra nesse servidor sozinho. O bot roda como serviço (`deploy/kukylink-discord.service`), igual ao do WhatsApp.
-- **Entrar com código:** quem confirmou o WhatsApp ou ligou o Discord pode entrar recebendo um código, sem senha.
+- **Entrar só com código:** sem senha, com um código enviado por e-mail, WhatsApp ou Discord, ou só com o código do app autenticador (para quem ativou a verificação em 2 etapas) ou um código de recuperação. Quem perdeu a senha entra assim e cria outra na hora (`/painel/nova-senha`, liberado por 15 minutos depois do login).
 - Todos os jeitos de entrar continuam pedindo a verificação em 2 etapas, se ela estiver ligada.
 - **Avisos:** login, chave de acesso criada, computador ou IA conectados, senha e 2 etapas alteradas geram aviso. Cada pessoa escolhe em Segurança onde receber (e-mail, WhatsApp, Discord, qualquer combinação). O padrão é e-mail e WhatsApp.
 

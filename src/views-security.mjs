@@ -19,6 +19,7 @@ const MSG = {
   'google-ligado': ['ok', 'Google ligado. Agora você pode entrar com ele.'], 'discord-ligado': ['ok', 'Discord ligado. Agora você pode entrar com ele e receber códigos e avisos por lá.'],
   'google-desligado': ['ok', 'Google desligado da sua conta.'], 'discord-desligado': ['ok', 'Discord desligado da sua conta.'],
   'avisos-salvos': ['ok', 'Pronto. Os avisos vão chegar nos canais marcados.'], 'avisos-minimo': ['err', 'Pelo menos um canal precisa ficar ligado, então deixamos o e-mail.'],
+  'senha-nova': ['ok', 'Senha nova salva. As outras sessões foram encerradas.'],
   'aviso-teste': ['ok', 'Aviso de teste enviado para os canais marcados.'], 'whatsapp-desconectado': ['ok', 'WhatsApp desconectado.'], 'novo': ['ok', 'Conta criada! Antes de tudo, proteja sua conta: ative a verificação em 2 etapas e cadastre um contato de recuperação.'], 'teste-enviado': ['ok', 'Mensagem de teste enviada.'],
 };
 const flash = m => { if (!m) return ''; const [k, t] = MSG[m] || ['err', m]; return `<p class="${k === 'ok' ? 'flash' : 'alert'}">${esc(t)}</p>`; };
@@ -45,26 +46,37 @@ ${sent.length ? `<form method="post" action="/entrar/recuperar/confirmar" class=
 <p class="muted"><a href="/entrar/verificar">Voltar e digitar um código do app</a></p></section>`});
 }
 
-// Login with a one-time code sent by WhatsApp or by the Discord bot.
-export function codeLoginPage({whatsapp, discord, next = '/painel', contato = '', sent, error}) {
-  const where = [whatsapp && 'WhatsApp', discord && 'Discord'].filter(Boolean);
-  const hint = whatsapp && discord ? 'Número do WhatsApp com DDD ou usuário do Discord' : whatsapp ? 'Número do WhatsApp com DDD' : 'Seu usuário do Discord';
+// Login with only a code: sent by e-mail, WhatsApp or Discord, or from the authenticator app.
+export function codeLoginPage({whatsapp, discord, email, next = '/painel', contato = '', sent, step, error}) {
+  const chans = [email && ['email', 'e-mail'], whatsapp && ['whatsapp', 'WhatsApp'], discord && ['discord', 'Discord']].filter(Boolean);
+  const hint = ['E-mail', whatsapp && 'número do WhatsApp', discord && 'usuário do Discord'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' ou $1');
   return layout({title: 'Entrar com código', body: `<section class="card narrow"><h1>Entrar com código</h1>${error ? `<p class="alert">${esc(error)}</p>` : ''}
-${!where.length ? '<p>Entrar com código está indisponível agora. <a href="/entrar">Use outra forma de entrar</a>.</p>'
-  : sent ? `<p class="flash">${LOGO[sent.toLowerCase()] || ''} Se esse contato estiver ligado a uma conta, mandamos um código de 6 dígitos no <b>${esc(sent)}</b>. Ele vale 10 minutos.</p>
-<form method="post" action="/entrar/codigo/confirmar" class="form"><label>Código${codeInput()}</label><button class="btn">Entrar</button></form>
-<p class="muted"><a href="/entrar/codigo">Não chegou? Pedir de novo</a></p>`
-  : `<p>Sem senha: mandamos um código para o seu ${where.map(w => `${LOGO[w.toLowerCase()]} <b>${w}</b>`).join(' ou ')}.</p>
+${step ? `${sent ? `<p class="flash">${LOGO[{'e-mail': 'email', WhatsApp: 'whatsapp', Discord: 'discord'}[sent]] || ''} Se esse contato estiver ligado a uma conta, mandamos um código de 6 dígitos ${sent === 'e-mail' ? 'por' : 'no'} <b>${esc(sent)}</b>. Ele vale 10 minutos.</p>` : ''}
+<form method="post" action="/entrar/codigo/confirmar" class="form"><label>${sent ? 'Código recebido' : 'Código'}${codeInput('codigo', '123 456')}</label><button class="btn">Entrar</button></form>
+<p class="muted">${sent ? 'Também vale' : 'Digite'} o <b>código do app autenticador</b> (se você ativou a verificação em 2 etapas) ou um <b>código de recuperação</b> (formato ABCDE-12345).</p>
+<p class="muted"><a href="/entrar/codigo?voltar=${encodeURIComponent(next)}">Não chegou? Pedir de novo</a></p>`
+  : `<p>Sem senha. Mandamos um código ${chans.length ? 'para o seu ' + chans.map(([k, n]) => `${LOGO[k]} <b>${n}</b>`).join(', ').replace(/, ([^,]*)$/, ' ou $1') : ''}${chans.length ? ', ou você' : 'Você'} usa o código do ${LOGO.app} <b>app autenticador</b>.</p>
 <form method="post" action="/entrar/codigo" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
-<label>${hint}<input name="contato" required autocomplete="${whatsapp && !discord ? 'tel' : 'username'}" value="${esc(contato)}" placeholder="${whatsapp ? '(11) 91234-5678' : 'seu_usuario'}" autofocus></label>
-<button class="btn">Mandar código</button></form>
-<p class="muted small">Funciona para quem já confirmou o WhatsApp${discord ? ' ou ligou o Discord' : ''} na página Segurança da conta.</p>`}
+<label>${esc(hint)}<input name="contato" required autocomplete="username" value="${esc(contato)}" placeholder="voce@email.com${whatsapp ? ' ou (11) 91234-5678' : ''}" autofocus></label>
+<button class="btn">Continuar</button></form>
+<p class="muted small">O WhatsApp e o Discord funcionam depois de confirmados na página Segurança da conta. O app autenticador funciona para quem ativou a verificação em 2 etapas.</p>`}
 <p class="muted"><a href="/entrar">Voltar para o login</a></p></section>`});
+}
+
+// Right after a code login, a new password can be set without the old one.
+export function newPasswordPage({user, csrf, error}) {
+  return layout({title: 'Nova senha', user: {...user, csrf}, body: `<section class="card narrow"><h1>Criar nova senha</h1>${error ? `<p class="alert">${esc(error)}</p>` : ''}
+<p>Você entrou com um código, então não precisa da senha antiga.</p>
+<form method="post" action="/painel/nova-senha" class="form">${csrfField(csrf)}<label>Nova senha<input name="nova" type="password" minlength="10" required autocomplete="new-password" autofocus><small>Mínimo de 10 caracteres.</small></label>
+<button class="btn">Salvar nova senha</button></form><p class="muted"><a href="/painel">Agora não</a></p></section>`});
 }
 
 export function forgotPage({sent, error} = {}) {
   return layout({title: 'Esqueci minha senha', body: `<section class="card narrow"><h1>Esqueci minha senha</h1>
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}${sent ? '<p class="flash">Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha (vale 30 minutos). Confira também o spam e o e-mail de recuperação.</p>' : ''}
+<p>O jeito mais rápido: <b>entre com um código</b> (e-mail, WhatsApp, Discord ou app autenticador) e crie uma senha nova na hora.</p>
+<a class="btn" href="/entrar/codigo?voltar=%2Fpainel%2Fnova-senha">Entrar com código e criar senha nova</a>
+<p class="or"><span>ou receba um link por e-mail</span></p>
 <form method="post" action="/esqueci-senha" class="form"><label>E-mail da conta<input name="email" type="email" required autocomplete="email" autofocus></label><button class="btn">Enviar link</button></form>
 <p class="muted"><a href="/entrar">Voltar para o login</a></p></section>`});
 }

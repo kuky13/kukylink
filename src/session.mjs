@@ -30,9 +30,9 @@ export function endSession(req, res) {
 export function loadSession(req, _res, next) {
   const sid = cookies(req)[COOKIE];
   if (sid) {
-    const row = db.prepare(`SELECT s.csrf, u.id, u.email, u.name, u.is_admin FROM sessions s JOIN users u ON u.id=s.user_id
+    const row = db.prepare(`SELECT s.csrf, s.created_at, u.id, u.email, u.name, u.is_admin FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.id=? AND s.expires_at>? AND u.disabled=0`).get(hash(sid), now());
-    if (row) { req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf}; req.csrf = row.csrf; }
+    if (row) { req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf}; req.csrf = row.csrf; req.sessionStart = row.created_at; }
   }
   next();
 }

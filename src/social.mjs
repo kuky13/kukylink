@@ -7,7 +7,7 @@ import {getSetting} from './traffic.mjs';
 import * as S from './security.mjs';
 import {afterPassword} from './account.mjs';
 import {errorPage} from './views.mjs';
-import {codeLoginPage} from './views-security.mjs';
+import {codeLoginPage, newPasswordPage} from './views-security.mjs';
 
 const SECURE = BASE.startsWith('https://');
 const cookieName = k => (SECURE ? '__Host-kl-' : 'kl-') + k;
@@ -146,42 +146,79 @@ export function mountSocial(app, {signup}) {
     res.redirect(303, `/painel/seguranca?m=${name}-desligado#entrar`);
   });
 
-  // ---------- one-time code by WhatsApp or Discord ----------
-  const opts = () => ({whatsapp: S.waReady(), discord: S.dcReady()});
+  // ---------- login with only a code: e-mail, WhatsApp, Discord or the authenticator app ----------
+  // Step 1 names the account (e-mail, phone or Discord user); step 2 takes the code that was sent there,
+  // or the authenticator app code, or a recovery code. No password needed, so a lost password is no problem.
+  const opts = () => ({whatsapp: S.waReady(), discord: S.dcReady(), email: S.emailReady()});
+  const HOW = {email: 'com código por e-mail', phone: 'com código pelo WhatsApp', discord: 'com código pelo Discord'};
+  const SENT = {email: 'e-mail', phone: 'WhatsApp', discord: 'Discord'};
   app.get('/entrar/codigo', (req, res) => res.send(codeLoginPage({...opts(), next: safeNext(req.query.voltar)})));
   app.post('/entrar/codigo', async (req, res) => {
     const raw = String(req.body.contato || '').trim(), next = safeNext(req.body.voltar);
     const again = (error, status = 400) => res.status(status).send(codeLoginPage({...opts(), next, contato: raw, error}));
     if (limited('codelogin:' + req.ip, 10, 900e3) || limited('codelogin:' + raw.toLowerCase(), 4, 900e3)) return again('Muitos pedidos. Espere 15 minutos.', 429);
-    const isPhone = /^[\d\s()+.-]{8,}$/.test(raw);
-    let channel, target, u;
-    if (isPhone) {
+    let channel, target, u, canSend;
+    if (raw.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
+      channel = 'email';
+      u = db.prepare('SELECT id, email FROM users WHERE email=? AND disabled=0').get(raw.toLowerCase());
+      target = u?.email; canSend = S.emailReady();
+    } else if (/^[\d\s()+.-]{8,}$/.test(raw)) {
       const ph = S.normPhone(raw);
       if (!ph) return again('Número inválido. Use DDD + número, ex.: (11) 91234-5678.');
-      if (!S.waReady()) return again('Entrar pelo WhatsApp está indisponível agora. Use outra forma de entrar.', 503);
-      channel = 'phone'; target = ph;
+      channel = 'phone'; target = ph; canSend = S.waReady();
       u = db.prepare('SELECT id FROM users WHERE phone=? AND phone_verified=1 AND disabled=0').get(ph);
     } else {
       const name = raw.replace(/^@/, '').toLowerCase();
-      if (!/^[a-z0-9_.]{2,32}$/.test(name)) return again('Digite o número do WhatsApp com DDD ou o seu usuário do Discord.');
-      if (!S.dcReady()) return again('Entrar pelo Discord está indisponível agora. Use outra forma de entrar.', 503);
+      if (!/^[a-z0-9_.]{2,32}$/.test(name)) return again('Digite seu e-mail, o número do WhatsApp com DDD ou o seu usuário do Discord.');
+      channel = 'discord'; canSend = S.dcReady();
       u = db.prepare('SELECT id, discord_id FROM users WHERE discord_name=? AND discord_id IS NOT NULL AND disabled=0').get(name);
-      channel = 'discord'; target = u?.discord_id;
+      target = u?.discord_id;
     }
     // Same answer whether or not the contact belongs to an account.
-    if (u) { try { await S.sendOtp({userId: u.id, purpose: 'login_code', channel, target}); } catch (e) { return again(e.message, 502); } }
-    newFlow(res, 'code', 'code', u?.id || null, {channel, next, how: channel === 'phone' ? 'com código pelo WhatsApp' : 'com código pelo Discord'});
-    res.send(codeLoginPage({...opts(), next, sent: channel === 'phone' ? 'WhatsApp' : 'Discord'}));
+    if (u && canSend) { try { await S.sendOtp({userId: u.id, purpose: 'login_code', channel, target}); } catch (e) { return again(e.message, 502); } }
+    newFlow(res, 'code', 'code', u?.id || null, {channel, next, sent: !!canSend});
+    res.send(codeLoginPage({...opts(), next, sent: canSend ? SENT[channel] : null, step: true}));
   });
   app.post('/entrar/codigo/confirmar', (req, res) => {
     const f = getFlow(req, 'code', 'code');
     if (!f) return res.status(400).send(codeLoginPage({...opts(), error: 'O código expirou. Peça um novo.'}));
-    const sent = f.data.channel === 'phone' ? 'WhatsApp' : 'Discord';
+    const sent = f.data.sent ? SENT[f.data.channel] : null, back = error => codeLoginPage({...opts(), sent, step: true, error});
     db.prepare('UPDATE login_flows SET attempts=attempts+1 WHERE id=?').run(f.id);
-    if (f.attempts >= 5) { dropFlow(res, 'code', f); return res.status(429).send(codeLoginPage({...opts(), error: 'Muitas tentativas. Peça um novo código.'})); }
-    const r = f.user_id ? S.checkOtp({userId: f.user_id, purpose: 'login_code', channel: f.data.channel, code: req.body.codigo}) : {ok: false, error: 'Código incorreto.'};
-    if (!r.ok) return res.status(401).send(codeLoginPage({...opts(), sent, error: r.error}));
+    if (f.attempts >= 5 || (f.user_id && limited('codecheck:' + f.user_id, 12, 3600e3))) { dropFlow(res, 'code', f); return res.status(429).send(codeLoginPage({...opts(), error: 'Muitas tentativas. Peça um novo código daqui a pouco.'})); }
+    const code = String(req.body.codigo || '').trim(), next = safeNext(f.data.next);
+    const u = f.user_id && S.getUserSec(f.user_id);
+    if (!u) return res.status(401).send(back('Código incorreto.'));
+    // 1) code from the authenticator app, or a recovery code: enough on its own.
+    const digits = code.replace(/\s/g, '');
+    if (u.totp_enabled && /^\d{6}$/.test(digits) && S.verifyTotpForUser(u, digits)) {
+      dropFlow(res, 'code', f); startSession(res, u.id); audit(u.id, null, 'login', 'com código do app autenticador', 'ok');
+      S.notifyLogin(u.id, req, 'com o código do app autenticador'); return res.redirect(303, next);
+    }
+    if (u.totp_enabled && code.replace(/[^A-Za-z0-9]/g, '').length === 10 && S.useRecoveryCode(u.id, code)) {
+      dropFlow(res, 'code', f); startSession(res, u.id); const left = S.recoveryLeft(u.id);
+      audit(u.id, null, 'login', 'com código de recuperação', 'ok'); S.notifyLogin(u.id, req, `com um código de recuperação (restam ${left})`);
+      return res.redirect(303, left <= 2 ? '/painel/seguranca?m=poucos-codigos' : next);
+    }
+    // 2) code sent to the e-mail / WhatsApp / Discord: with 2-step login on, the app code is asked next.
+    const r = f.data.sent ? S.checkOtp({userId: u.id, purpose: 'login_code', channel: f.data.channel, code}) : {ok: false};
+    if (!r.ok) return res.status(401).send(back(r.error && r.error !== 'Código incorreto.' ? r.error : 'Código incorreto.'));
     dropFlow(res, 'code', f);
-    loginAs(req, res, f.user_id, safeNext(f.data.next), f.data.how);
+    if (f.data.channel === 'email') db.prepare('UPDATE users SET email_verified=1 WHERE id=?').run(u.id);
+    loginAs(req, res, u.id, next, HOW[f.data.channel]);
+  });
+
+  // ---------- new password right after a code login (lost password) ----------
+  const fresh = req => req.sessionStart && now() - req.sessionStart < 15 * 60e3;
+  app.get('/painel/nova-senha', requireUser, (req, res) => fresh(req) ? res.send(newPasswordPage({user: req.user, csrf: req.csrf}))
+    : res.redirect(303, '/painel#conta'));
+  app.post('/painel/nova-senha', requireUser, checkCsrf, (req, res) => {
+    if (!fresh(req)) return res.redirect(303, '/painel#conta');
+    const pw = String(req.body.nova || '');
+    if (pw.length < 10) return res.status(400).send(newPasswordPage({user: req.user, csrf: req.csrf, error: 'A senha precisa ter pelo menos 10 caracteres.'}));
+    db.prepare('UPDATE users SET pass=?, has_password=1 WHERE id=?').run(hashPassword(pw), req.user.id);
+    db.prepare('DELETE FROM sessions WHERE user_id=? AND csrf<>?').run(req.user.id, req.csrf);
+    S.auditSec(req.user.id, 'senha_redefinida');
+    S.notify(S.getUserSec(req.user.id), 'Kukylink: sua senha foi alterada', `Sua senha foi trocada depois de um login com código, e as outras sessões foram encerradas.\nSe não foi você, troque a senha de novo em ${BASE}/painel e fale com o suporte.`);
+    res.redirect(303, '/painel/seguranca?m=senha-nova');
   });
 }
