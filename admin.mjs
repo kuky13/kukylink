@@ -33,11 +33,11 @@ if (cmd === 'create-admin' && a && b) {
   let t = 0, d = 0;
   for (const acc of old.prepare('SELECT id, name, token FROM accounts').all()) {
     if (!db.prepare('SELECT 1 FROM api_tokens WHERE token=?').get(acc.token)) {
-      db.prepare('INSERT INTO api_tokens VALUES(?,?,?,?,?,NULL)').run(randomUUID(), admin.id, `Token v1 (${acc.name}) · Codex`, acc.token, now()); t++;
+      db.prepare('INSERT INTO api_tokens(id,user_id,name,token,created_at) VALUES(?,?,?,?,?)').run(randomUUID(), admin.id, `Token v1 (${acc.name}) · Codex`, acc.token, now()); t++;
     }
     for (const dev of old.prepare('SELECT id, name, token FROM devices WHERE owner=?').all(acc.id)) {
       if (!db.prepare('SELECT 1 FROM devices WHERE id=? OR token=?').get(dev.id, dev.token)) {
-        db.prepare('INSERT INTO devices VALUES(?,?,?,?,?,?,NULL,NULL,1)').run(dev.id, admin.id, dev.name, 'Linux (VPS)', dev.token, now()); d++;
+        db.prepare('INSERT INTO devices(id,user_id,name,os,token,created_at,legacy) VALUES(?,?,?,?,?,?,1)').run(dev.id, admin.id, dev.name, 'Linux (VPS)', dev.token, now()); d++;
       }
     }
   }
@@ -46,7 +46,7 @@ if (cmd === 'create-admin' && a && b) {
   // Reviewer/demo account: no invite, no email step, already has one computer.
   const pw = secret(12), uid = randomUUID(), token = secret(), did = randomUUID();
   db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,0,0,?)').run(uid, a.toLowerCase(), b, hashPassword(pw), now());
-  db.prepare('INSERT INTO devices VALUES(?,?,?,?,?,?,NULL,NULL,0)').run(did, uid, c, 'Linux (demo)', hash(token), now());
+  db.prepare('INSERT INTO devices(id,user_id,name,os,token,created_at) VALUES(?,?,?,?,?,?)').run(did, uid, c, 'Linux (demo)', hash(token), now());
   console.log(JSON.stringify({email: a.toLowerCase(), password: pw, device: c, device_token: token}));
 } else if (cmd === 'list') {
   console.log(JSON.stringify({

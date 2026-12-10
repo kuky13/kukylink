@@ -134,7 +134,7 @@ ${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class
 <section class="card"><h2>Conexões de IA autorizadas</h2>${conns.length ? `<table><tr><th>Aplicativo</th><th>Autorizado</th><th></th></tr>${conns.map(c => `<tr><td>${esc(c.name)}</td><td>${date(c.since)}</td><td><form method="post" action="/painel/conexoes/${esc(c.client_id)}/revogar">${csrfField(csrf)}<button class="btn sm ghost">Revogar</button></form></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma ainda. Siga "Conectar sua IA".</p>'}
 <h2 class="mt">Tokens de API</h2>
 ${newToken ? `<div class="secret"><p><b>Copie agora.</b> Este token não será mostrado de novo:</p>${copy(newToken)}</div>` : ''}
-${tokens.length ? `<table><tr><th>Nome</th><th>Último uso</th><th></th></tr>${tokens.map(t => `<tr><td>${esc(t.name)}</td><td>${ago(t.last_used)}</td><td><form method="post" action="/painel/tokens/${t.id}/remover">${csrfField(csrf)}<button class="btn sm ghost">Apagar</button></form></td></tr>`).join('')}</table>` : ''}
+${tokens.length ? `<table><tr><th>Nome</th><th>Último uso</th><th></th></tr>${tokens.map(t => `<tr><td>${esc(t.name)}${t.full ? ' <span class="badge yes">acesso total</span>' : ''}</td><td>${ago(t.last_used)}</td><td><form method="post" action="/painel/tokens/${t.id}/remover">${csrfField(csrf)}<button class="btn sm ghost">Apagar</button></form></td></tr>`).join('')}</table>` : ''}
 <form method="post" action="/painel/tokens" class="row">${csrfField(csrf)}<input name="nome" placeholder="Nome (ex.: Codex no notebook)" maxlength="60" required><button class="btn sm">Criar token</button></form></section>
 <section class="card"><h2>Atividade recente</h2>${activity.length ? `<table class="log"><tr><th>Quando</th><th>Ação</th><th>Detalhe</th></tr>${activity.map(a => `<tr><td>${date(a.ts)}</td><td><span class="badge ${a.outcome === 'ok' ? '' : 'err'}">${esc(a.action)}</span></td><td class="trunc">${esc(a.device_name ? a.device_name + ': ' : '')}${esc(a.detail || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}</section>
 </div>
@@ -147,10 +147,11 @@ ${cafeCard(true)}
 
 export function pairPage({user, csrf, code = '', pending, error, done}) {
   return layout({title: 'Adicionar computador', user: {...user, csrf}, body: `<section class="card narrow"><h1>Adicionar computador</h1>
-${done ? `<p class="flash">Pronto! <b>${esc(done)}</b> foi conectado. Volte ao terminal: ele conecta sozinho em alguns segundos.</p><a class="btn" href="/painel">Ir para o painel</a>` : `
+${done ? `<p class="flash">Pronto! <b>${esc(done)}</b> foi conectado com acesso total. Volte ao terminal: ele conecta sozinho em alguns segundos.</p><a class="btn" href="/painel">Ir para o painel</a>` : `
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}
 ${pending ? `<p>Confirme se este é o seu computador:</p><div class="pairbox"><b>${esc(pending.name)}</b><span class="muted">${esc(pending.os || '')}</span><span class="code">${esc(pending.user_code)}</span></div>
 <p class="muted">Só aprove se o mesmo código aparece agora no computador na sua frente.</p>
+<p class="nudge small">Ao aprovar, este computador entra na conta e a IA que roda nele (Muse, Codex, um agente na VM) ganha <b>acesso total</b> à conta: todos os computadores, arquivos e comandos, sem pedir aprovação. Dá para cortar a qualquer momento removendo o computador no painel.</p>
 <form method="post" action="/parear" class="actions">${csrfField(csrf)}<input type="hidden" name="codigo" value="${esc(pending.user_code)}"><button class="btn" name="acao" value="aprovar">Aprovar</button><button class="btn ghost" name="acao" value="recusar">Recusar</button></form>`
   : `<ol><li>No computador, rode o comando de instalação (veja <a href="/baixar">Conectar computador</a>).</li><li>Ele mostra um código como <code>ABCD-2345</code>.</li><li>Digite o código aqui:</li></ol>
 <form method="get" action="/parear" class="row"><input name="codigo" value="${esc(code)}" placeholder="ABCD-2345" maxlength="9" required autocomplete="off" class="codeinput" autofocus><button class="btn">Continuar</button></form>`}`}</section>`});

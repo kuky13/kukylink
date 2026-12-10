@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS support(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, user_id TEXT, name TEXT, email TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
 `);
 
+// Columns added after launch (ALTER keeps existing databases working).
+const addCols = (t, list) => { const have = new Set(db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name));
+  for (const [c, type] of list) if (!have.has(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${type}`); };
+// api_tokens.full: commands run without dashboard approval (the AI living on a paired computer).
+// api_tokens.device_id: token created by pairing that computer; removed with it.
+addCols('api_tokens', [['full', 'INTEGER NOT NULL DEFAULT 0'], ['device_id', 'TEXT']]);
+addCols('pairings', [['ai_token', 'TEXT']]);
+
 export const now = () => Date.now();
 export const hash = t => createHash('sha256').update(t).digest('hex');
 export const secret = (n = 32) => randomBytes(n).toString('base64url');
