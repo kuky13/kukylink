@@ -26,7 +26,8 @@ tmp=$(mktemp -d); chown "$RUNAS" "$tmp"
 as env DRIPPY_DB="$tmp/t.sqlite" KUKYLINK_KEY_FILE="$tmp/t.key" KUKYLINK_WA_TOKEN_FILE=/nonexistent \
   PORT=$TESTPORT DRIPPY_BASE_URL=http://127.0.0.1:$TESTPORT timeout 45 node server.mjs >"$tmp/log" 2>&1 &
 if ! health $TESTPORT; then echo "kukylink: a versão nova não subiu no teste; nada foi trocado"; cat "$tmp/log"; rm -rf "$tmp"; exit 1; fi
-curl -fs "127.0.0.1:$TESTPORT/" | grep -q "kuky" || { echo "kukylink: página inicial falhou no teste"; rm -rf "$tmp"; exit 1; }
+home=$(curl -fs "127.0.0.1:$TESTPORT/" || true)
+[[ "$home" == *kukylink* || "$home" == *"kuky<em>link"* ]] || { echo "kukylink: página inicial falhou no teste"; rm -rf "$tmp"; exit 1; }
 kill %1 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$tmp"
 
 wa_changed=0; diff -rq --exclude node_modules "$SRC/whatsapp" "$APP/whatsapp" >/dev/null 2>&1 || wa_changed=1
