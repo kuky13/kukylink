@@ -1,6 +1,12 @@
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
-  if (b) { navigator.clipboard.writeText(b.dataset.copy).then(() => { const t = b.textContent; b.textContent = 'copiado!'; setTimeout(() => b.textContent = t, 1400); }); return; }
+  if (b) {
+    navigator.clipboard.writeText(b.dataset.copy).then(() => {
+      if (b.classList.contains('askchip')) { b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 1400); return; }
+      const t = b.textContent; b.textContent = 'copiado!'; setTimeout(() => b.textContent = t, 1400);
+    });
+    return;
+  }
   const tab = e.target.closest('[data-tab]');
   if (tab) {
     const box = tab.closest('[data-tabs]');
@@ -103,3 +109,9 @@ if (liveBox) {
     box.querySelectorAll('[data-panel]').forEach(x => x.classList.toggle('on', x.dataset.panel === os));
   });
 })();
+
+// Header: highlight the page the visitor is on.
+document.querySelectorAll('.pillnav a').forEach(a => {
+  const p = new URL(a.href).pathname;
+  if (p !== '/' && (location.pathname === p || (p !== '/painel' && location.pathname.startsWith(p + '/')))) a.classList.add('on');
+});
