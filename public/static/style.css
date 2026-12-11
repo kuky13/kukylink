@@ -162,3 +162,4 @@ h2 .logo{width:22px;height:22px;margin-right:4px;vertical-align:-4px}
 .approval.admin{border-color:#ffb020}
 .promptbox{margin-top:8px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:10px}.promptbox pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px;font-size:13px;max-height:260px;overflow:auto}
 .ostabs .tablist button{display:inline-flex;align-items:center;gap:7px}.ostabs .tablist button .logo{flex:none}
+.ostabs .tablist button.on .logo path{fill:#1b1820}
