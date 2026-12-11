@@ -71,6 +71,18 @@ nohup ${CMD} > ~/kukylink-instalacao.log 2>&1 &
 3. Eu vou abrir o link e clicar em Aprovar. Depois disso, leia o arquivo de novo a cada 10 segundos até aparecer "Conectado!" e me confirme.
 
 4. Para conferir, rode: kukylink computadores (se o comando não for encontrado, use o caminho completo que aparece no final do arquivo de log).`;
+// Prompt the user pastes into their AI so it connects itself (terminal AIs) or walks them through it (chat apps).
+const CONNECT_PROMPT = `Quero conectar o Kukylink a você, para você poder acessar os arquivos do meu computador.
+
+Endereço do servidor MCP: ${MCP_URL}
+Login: OAuth (eu entro com a minha conta Kukylink quando pedir).
+
+Se você consegue rodar comandos no terminal (por exemplo Claude Code ou Codex), adicione esse servidor MCP você mesmo, com o nome kukylink, e me avise quando eu precisar fazer o login.
+Se você é um app de chat (ChatGPT, Claude no site ou no celular, outra IA), me explique passo a passo, com os nomes exatos dos menus, como adicionar um conector personalizado com esse endereço.
+
+Depois de conectado, liste os computadores que eu tenho no Kukylink para conferir.`;
+const connectPromptBox = () => `<div class="askai"><p><b>O jeito mais fácil:</b> peça para a própria IA. Copie o texto abaixo e mande no chat dela. Ela se conecta sozinha ou te guia pelos menus.</p>
+<div class="promptbox"><pre>${esc(CONNECT_PROMPT)}</pre><button type="button" class="btn sm" data-copy="${esc(CONNECT_PROMPT)}">Copiar prompt</button></div></div>`;
 const aiPromptBox = () => `<div class="promptbox"><pre>${esc(AI_PROMPT)}</pre><button type="button" class="btn sm" data-copy="${esc(AI_PROMPT)}">Copiar prompt</button></div>`;
 
 export function installTabs() {
@@ -123,7 +135,7 @@ export function landing(user) {
   <h2 class="sec">Como funciona</h2>
   <ol class="timeline">
     <li><h3>Instale o app no computador ou celular</h3><p class="muted">Leva um minuto. A IA só enxerga a pasta que você escolher.</p>${installTabs()}</li>
-    <li><h3>Conecte sua IA</h3><p>Nas configurações do ChatGPT, do Claude ou de outra IA que aceite conectores, adicione este link e entre com a sua conta Kukylink:</p>${copy(MCP_URL)}
+    <li><h3>Conecte sua IA</h3>${connectPromptBox()}<p class="or-manual">Prefere fazer à mão? Nas configurações do ChatGPT, do Claude ou de outra IA que aceite conectores, adicione este link e entre com a sua conta Kukylink:</p>${copy(MCP_URL)}
       <p class="muted small">O passo a passo de cada IA fica no seu <a href="/painel">painel</a>.</p></li>
     <li><h3>Peça do seu jeito</h3><p class="muted">Escreva como falaria com uma pessoa. Clique num exemplo para copiar.</p>
       <ul class="asks">${['Organiza minha pasta Downloads por tipo de arquivo.', 'Lê esse PDF e me faz um resumo de 5 linhas.', 'Acha todas as fotos de 2024 e junta numa pasta.', 'Cria uma planilha com os gastos dessas notas fiscais.', 'Qual arquivo está ocupando mais espaço?', 'Renomeia essas fotos com a data de cada uma.'].map(ask).join('')}</ul></li>
@@ -196,7 +208,7 @@ export function consentPage({user, csrf, client, params, redirectHost}) {
 }
 
 function connectBlock() {
-  return `<div class="tabs" data-tabs>
+  return `${connectPromptBox()}<p class="or-manual">Ou siga o passo a passo da sua IA:</p><div class="tabs" data-tabs>
   <div class="tablist"><button type="button" data-tab="claude" class="on">Claude</button><button type="button" data-tab="chatgpt">ChatGPT</button><button type="button" data-tab="code">Claude Code</button><button type="button" data-tab="other">Outras IAs</button><button type="button" data-tab="local">IA no computador</button></div>
   <div class="tab on" data-panel="claude"><ol><li>No claude.ai, abra <b>Configurações → Conectores</b>.</li><li>Clique em <b>Adicionar conector personalizado</b>, dê o nome <b>Kukylink</b> e cole a URL:<br>${copy(MCP_URL)}</li><li>Clique em <b>Conectar</b>, entre com esta conta e aperte <b>Permitir</b>.</li><li>Na conversa, ative o Kukylink no menu de ferramentas e peça, por exemplo: "liste os arquivos do meu computador".</li></ol><p class="muted">Vale também para o Claude Desktop e o app de celular, que usam a mesma conta.</p></div>
   <div class="tab" data-panel="chatgpt"><ol><li>No ChatGPT, abra <b>Configurações → Apps e Conectores → Configurações avançadas</b> e ative o <b>Modo desenvolvedor</b>.</li><li>Volte e clique em <b>Criar</b>. Nome: <b>Kukylink</b>. URL do servidor MCP:<br>${copy(MCP_URL)}</li><li>Autenticação: <b>OAuth</b>. Confirme, entre com esta conta e aperte <b>Permitir</b>.</li></ol></div>

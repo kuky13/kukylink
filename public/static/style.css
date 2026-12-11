@@ -275,3 +275,5 @@ html{scrollbar-color:#3d3644 transparent}
 @media(pointer:coarse){.btn.sm,.copy,.tablist button,.pillnav a,.acts>a,.pwtoggle{min-height:40px}.copy{padding:6px 14px}.askchip{padding:11px 16px}}
 .demo-files{position:relative}.row .pw{flex:1 1 150px}
 .works>span{white-space:nowrap}
+.askai{background:linear-gradient(135deg,#ff6a0012,transparent 70%);border:1px solid #ff6a0040;border-radius:16px;padding:14px 16px;margin:8px 0 14px}.askai>p{margin:0 0 4px}
+.askai .promptbox{background:var(--bg)}.or-manual{color:var(--m);margin:4px 0 8px}
