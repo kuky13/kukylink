@@ -54,18 +54,35 @@ ${copy(code, 'copiar')}
 // app.js opens the tab of the visitor's own system.
 // pkg upgrade first: installing nodejs over old libraries breaks it ("libicui18n.so.NN not found").
 const TERMUX_CMD = 'pkg update -y && yes | pkg upgrade -y && pkg install -y nodejs && { [ -d ~/storage ] || termux-setup-storage; }; ' + CMD;
+// Prompt for AIs that have their own terminal (Muse and other agents in a VM): install in the background, send back the approval link.
+const AI_PROMPT = `Instale o Kukylink neste computador para que ele fique ligado à minha conta. Faça assim:
+
+1. Rode no seu terminal, em segundo plano, guardando a saída num arquivo (não rode como root):
+nohup ${CMD} > ~/kukylink-instalacao.log 2>&1 &
+
+2. Espere uns 15 segundos e leia o arquivo ~/kukylink-instalacao.log. Me mande o link de verificação, que começa com ${BASE}/parear, e o código de 8 letras que aparece junto. O código vale 10 minutos.
+
+3. Eu vou abrir o link e clicar em Aprovar. Depois disso, leia o arquivo de novo a cada 10 segundos até aparecer "Conectado!" e me confirme.
+
+4. Para conferir, rode: kukylink computadores (se o comando não for encontrado, use o caminho completo que aparece no final do arquivo de log).`;
+const aiPromptBox = () => `<div class="promptbox"><pre>${esc(AI_PROMPT)}</pre><button type="button" class="btn sm" data-copy="${esc(AI_PROMPT)}">Copiar prompt</button></div>`;
+
 export function installTabs() {
   const step = (prep, cmd, where) => `<ol class="howto">
 <li>${prep}</li>
 <li>${where} e cole este comando:${copy(cmd)}</li>
 <li>Aparece um código. Clique em <b>Aprovar</b> na página que abre. Pronto, conectado.</li></ol>`;
   return `<div class="tabs ostabs" data-tabs data-os-tabs>
-<div class="tablist"><button type="button" data-tab="win" class="on">Windows</button><button type="button" data-tab="mac">Mac</button><button type="button" data-tab="linux">Linux</button><button type="button" data-tab="android">Android</button></div>
+<div class="tablist"><button type="button" data-tab="win" class="on">Windows</button><button type="button" data-tab="mac">Mac</button><button type="button" data-tab="linux">Linux</button><button type="button" data-tab="android">Android</button><button type="button" data-tab="muse">Muse</button></div>
 <div class="tab on" data-panel="win">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>, avançar até o fim). Só na primeira vez.', CMD, 'Abra o <b>PowerShell</b> (procure no menu Iniciar)')}</div>
 <div class="tab" data-panel="mac">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>). Só na primeira vez.', CMD, 'Abra o <b>Terminal</b> (Cmd + Espaço, digite Terminal)')}</div>
 <div class="tab" data-panel="linux">${step('Instale o Node.js 18 ou mais novo pelo gerenciador de pacotes (ex.: <code>sudo apt install nodejs npm</code>).', CMD, 'Abra o terminal')}</div>
 <div class="tab" data-panel="android">${step('Instale o <a href="https://f-droid.org/packages/com.termux/" rel="noopener">Termux</a> (pelo F-Droid). Quando o comando pedir, permita o acesso aos arquivos.', TERMUX_CMD, 'Abra o <b>Termux</b>')}
 <p class="muted small">A pasta da IA fica em <b>Kukylink</b>, no armazenamento do celular. Para ligar sozinho quando o celular reinicia, instale também o app <a href="https://f-droid.org/packages/com.termux.boot/" rel="noopener">Termux:Boot</a>.</p></div>
+<div class="tab" data-panel="muse"><ol class="howto">
+<li>Copie o prompt abaixo e mande no chat do <b>Muse</b> (vale para qualquer IA que tenha o próprio terminal, como Codex ou um agente numa VM).${aiPromptBox()}</li>
+<li>O Muse roda o comando no terminal dele e te devolve um <b>link de verificação</b>.</li>
+<li>Abra o link, entre na sua conta e clique em <b>Aprovar</b>. Pronto: o computador do Muse aparece no seu painel e ele ganha o comando <code>kukylink</code>.</li></ol></div>
 </div>
 <p class="muted small">iPhone e iPad não são suportados: a Apple não deixa apps rodarem em segundo plano. Mas dá para usar o ChatGPT ou o Claude no iPhone para mexer no seu computador ou Android conectado.</p>`;
 }
@@ -95,7 +112,7 @@ export function landing(user) {
   <h2>2. Conecte sua IA</h2>
   <p>Funciona com qualquer IA que aceite <b>conectores</b>, <b>plugins</b> ou <b>MCP</b>: ChatGPT, Claude e outras. Nas configurações da IA, adicione um conector com este link e entre com a sua conta Kukylink:</p>
   ${copy(MCP_URL)}
-  <p class="muted small">Passo a passo de cada IA no seu <a href="/painel">painel</a>. Se a IA roda no próprio computador (Codex, Muse, agentes), o passo 1 já basta: ela ganha o comando <code>kukylink</code>.</p>
+  <p class="muted small">Passo a passo de cada IA no seu <a href="/painel">painel</a>. Se a IA roda no próprio computador (Codex, Muse, agentes), use a aba <b>Muse</b> no passo 1: ela mesma instala e te manda o link para aprovar.</p>
 </section>
 
 <section class="card">
