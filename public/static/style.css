@@ -277,3 +277,4 @@ html{scrollbar-color:#3d3644 transparent}
 .works>span{white-space:nowrap}
 .askai{background:linear-gradient(135deg,#ff6a0012,transparent 70%);border:1px solid #ff6a0040;border-radius:16px;padding:14px 16px;margin:8px 0 14px}.askai>p{margin:0 0 4px}
 .askai .promptbox{background:var(--bg)}.or-manual{color:var(--m);margin:4px 0 8px}
+.danger-zone{border-color:#5a2a2a;background:linear-gradient(180deg,#2414140d,var(--s1))}.danger-zone h2{color:#ffb4ae}
