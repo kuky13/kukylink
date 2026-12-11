@@ -84,7 +84,7 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, 
       clearTimeout(timer); jobs.delete(id); approvals.delete(id);
       const ok = r.ok === true;
       const output = typeof r.output === 'string' ? r.output : '';
-      audit(user.id, d.id, action, args?.path || args?.command || args?.query || args?.pattern || '', ok ? 'ok' : 'erro');
+      audit(user.id, d.id, action, null, ok ? 'ok' : 'erro');
       resolve({ok, output, kind: r.kind, mime: r.mime});
     };
     const timer = setTimeout(() => finish({ok: false, output: approvals.has(id)
@@ -159,7 +159,7 @@ export function decide(userId, id, allow) {
   const a = approvals.get(id);
   if (a?.kind === 'admin' && a.userId === userId) {
     approvals.delete(id);
-    audit(userId, a.deviceId, allow ? 'admin_aprovado' : 'admin_recusado', a.reason, 'ok');
+    audit(userId, a.deviceId, allow ? 'admin_aprovado' : 'admin_recusado', null, 'ok');
     a.done(allow);
     return true;
   }
@@ -167,7 +167,7 @@ export function decide(userId, id, allow) {
   if (!a || a.userId !== userId || !j) return false;
   approvals.delete(id);
   if (!allow) { j.finish({ok: false, output: 'O dono do computador recusou o comando.'}); return true; }
-  audit(userId, j.device, 'comando_aprovado', a.command, 'ok');
+  audit(userId, j.device, 'comando_aprovado', null, 'ok');
   st(j.device).queue.push(id);
   deliver(j.device);
   return true;

@@ -68,7 +68,14 @@ export function checkPassword(pw, stored) {
   return timingSafeEqual(want, got);
 }
 
+// What the AI did on a computer is logged by kind only: never paths, commands, search terms or contents.
+export const AI_ACTIONS = ['list_directory', 'read_file', 'file_info', 'search_files', 'grep', 'write_file', 'edit_file', 'create_directory',
+  'move_path', 'delete_path', 'run_command', 'system_info', 'comando_aprovado', 'admin_aprovado', 'admin_recusado', 'admin_encerrado'];
+// Older versions stored those details: wipe them once at startup.
+db.prepare(`UPDATE audit SET detail=NULL WHERE detail IS NOT NULL AND action IN (${AI_ACTIONS.map(() => '?').join(',')})`).run(...AI_ACTIONS);
+
 export function audit(user_id, device_id, action, detail, outcome) {
+  if (AI_ACTIONS.includes(action)) detail = null;
   db.prepare('INSERT INTO audit VALUES(?,?,?,?,?,?)')
     .run(now(), user_id ?? null, device_id ?? null, action, detail ? String(detail).slice(0, 300) : null, outcome);
 }
@@ -81,6 +88,6 @@ export function cleanup() {
   db.prepare('DELETE FROM oauth_tokens WHERE expires_at<?').run(t);
   db.prepare('DELETE FROM pairings WHERE expires_at<?').run(t);
   db.prepare('DELETE FROM invites WHERE expires_at IS NOT NULL AND expires_at<?').run(t);
-  db.prepare('DELETE FROM audit WHERE ts<?').run(t - 90 * 864e5);
+  db.prepare('DELETE FROM audit WHERE ts<?').run(t - 30 * 864e5); // activity is kept 30 days
   db.prepare('DELETE FROM support WHERE ts<?').run(t - 365 * 864e5);
 }

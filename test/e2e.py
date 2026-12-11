@@ -192,6 +192,14 @@ time.sleep(26)  # wait for next long-poll to report new caps
 err, txt, _ = tool('write_file', path='x.txt', content='x')
 check('servidor respeita edição desligada', err and 'não permite editar' in txt, txt)
 
+# --- privacy: the activity log keeps the kind of action only, never paths, commands or search text ---
+s, _, page = req(adm, 'GET', '/painel')
+check('atividade mostra o tipo de ação', 'leu um arquivo' in page and 'rodou um comando' in page, '')
+check('atividade não guarda caminhos, buscas nem comandos', not any(x in page for x in ('docs/notas.txt', 'rel.md', 'oi-do-drippy', '*.png')), '')
+s, _, page = req(adm, 'POST', '/painel/atividade/apagar', {'_csrf': csrf_of(page)})
+s, _, page = req(adm, 'GET', '/painel')
+check('apagar histórico', 'Histórico apagado' in page and 'leu um arquivo' not in page, '')
+
 # --- second user isolation ---
 s, _, page = req(adm, 'GET', '/admin')
 s, h, page = req(adm, 'POST', '/admin/convites', {'_csrf': csrf_of(page), 'nota': 'teste', 'usos': '1'})
@@ -215,6 +223,18 @@ s, _, page = req(u2, 'GET', '/admin')
 check('usuário comum não vê admin', s == 404, s)
 s, _, _ = req(u2, 'POST', '/painel/tokens', {'_csrf': 'falso', 'nome': 'x'})
 check('CSRF falso recusado', s == 403, s)
+# --- delete account: everything goes, and the login stops working ---
+s, _, page = req(u2, 'GET', '/painel')
+check('painel mostra Apagar minha conta', 'Apagar minha conta' in page, '')
+s, _, page = req(u2, 'POST', '/painel/conta/apagar', {'_csrf': csrf_of(page), 'senha': 'errada'})
+s, _, page = req(u2, 'GET', '/painel')
+check('senha errada não apaga a conta', s == 200 and 'não foi apagada' in page, s)
+s, _, page = req(u2, 'POST', '/painel/conta/apagar', {'_csrf': csrf_of(page), 'senha': 'senhaforte123'})
+check('conta apagada', 'Conta apagada' in page, page[:200])
+err, txt, _ = tool('list_devices', token=pat)
+check('chave da conta apagada para de funcionar', err or 'Nenhum' not in txt, txt)
+s, _, _ = req(browser(), 'POST', '/entrar', {'email': 'ana@test.local', 'senha': 'senhaforte123'})
+check('conta apagada não entra mais', s != 303, s)
 
 # --- revoke ---
 s, _, page = req(adm, 'GET', '/painel')

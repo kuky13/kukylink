@@ -165,7 +165,8 @@ ${noticeCard}
 <div class="cols"><section class="card" id="sessoes"><h2>Sessões</h2><p>${others ? `Sua conta está aberta em mais <b>${others}</b> navegador(es) além deste.` : 'Sua conta está aberta só neste navegador.'}</p>
 ${others ? `<form method="post" action="/painel/seguranca/sessoes">${csrfField(csrf)}<button class="btn sm ghost">Sair de todos os outros</button></form>` : ''}
 <p class="muted">Para trocar a senha, use <a href="/painel">Painel → Conta e senha</a>.</p></section>
-<section class="card"><h2>Atividade de segurança</h2>${events.length ? `<table class="log">${events.map(e => `<tr><td>${date(e.ts)}</td><td>${esc(EVENT[e.action] || e.action.replaceAll('_', ' '))}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}</section></div>`});
+<section class="card"><h2>Atividade de segurança</h2>${events.length ? `<table class="log">${events.map(e => `<tr><td>${date(e.ts)}</td><td>${esc(EVENT[e.action] || e.action.replaceAll('_', ' '))}</td></tr>`).join('')}</table>` : '<p class="muted">Nada ainda.</p>'}</section></div>
+<p class="muted small">Quer sair do Kukylink? <a href="/painel#apagar-conta">Apagar minha conta</a> apaga tudo na hora.</p>`});
 }
 
 const WA_STATE = {open: 'conectado', qr: 'aguardando QR', pairing: 'aguardando código', connecting: 'conectando', idle: 'desconectado', logged_out: 'desconectado', offline: 'serviço parado'};

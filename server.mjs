@@ -219,6 +219,11 @@ app.post('/painel/tokens/:id/remover', requireUser, checkCsrf, (req, res) => {
   db.prepare('DELETE FROM api_tokens WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
   flash(req, 'Token apagado.'); res.redirect(303, '/painel');
 });
+app.post('/painel/atividade/apagar', requireUser, checkCsrf, (req, res) => {
+  db.prepare('DELETE FROM audit WHERE user_id=?').run(req.user.id);
+  flash(req, 'Histórico apagado.');
+  res.redirect(303, '/painel');
+});
 app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
   const u = db.prepare('SELECT pass, has_password FROM users WHERE id=?').get(req.user.id);
   const ok = u.has_password ? checkPassword(String(req.body.senha || ''), u.pass) : String(req.body.confirmar || '').trim().toUpperCase() === 'APAGAR';
@@ -226,7 +231,11 @@ app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
   db.prepare('DELETE FROM audit WHERE user_id=?').run(req.user.id);
   db.prepare('DELETE FROM support WHERE user_id=?').run(req.user.id);
   db.prepare(`DELETE FROM outbox WHERE target IN (SELECT email FROM users WHERE id=? UNION SELECT recovery_email FROM users WHERE id=? UNION SELECT phone FROM users WHERE id=?)`).run(req.user.id, req.user.id, req.user.id);
-  db.prepare('DELETE FROM users WHERE id=?').run(req.user.id); // cascades to sessions, devices, tokens
+  // Rows without a foreign key to users go by hand; the rest cascades (sessions, devices, tokens, identities, codes).
+  db.prepare('DELETE FROM traffic WHERE user_id=?').run(req.user.id);
+  db.prepare('DELETE FROM pairings WHERE user_id=?').run(req.user.id);
+  db.prepare('DELETE FROM login_flows WHERE user_id=?').run(req.user.id);
+  db.prepare('DELETE FROM users WHERE id=?').run(req.user.id);
   endSession(req, res);
   res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados. Para remover o agente de um computador, rode nele o comando de instalação com "desinstalar".'));
 });
