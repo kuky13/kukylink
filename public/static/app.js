@@ -1,12 +1,9 @@
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
-  if (b) {
-    navigator.clipboard.writeText(b.dataset.copy).then(() => {
-      if (b.classList.contains('askchip')) { b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 1400); return; }
-      const t = b.textContent; b.textContent = 'copiado!'; setTimeout(() => b.textContent = t, 1400);
-    });
-    return;
-  }
+  if (b) { copyText(b.dataset.copy, b); return; }
+  // The command itself is clickable too: clicking the code copies it.
+  const code = e.target.closest('.copyrow code');
+  if (code && !getSelection().toString()) { const btn = code.parentElement.querySelector('[data-copy]'); if (btn) copyText(btn.dataset.copy, btn); return; }
   const tab = e.target.closest('[data-tab]');
   if (tab) {
     const box = tab.closest('[data-tabs]');
@@ -16,8 +13,15 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   const msg = e.target.dataset.confirm;
-  if (msg && !confirm(msg)) e.preventDefault();
+  if (msg && !confirm(msg)) { e.preventDefault(); return; }
+  // One click is enough: the button shows it is working and can't send twice.
+  const btn = e.submitter && e.submitter.matches('button') ? e.submitter : null;
+  if (!btn || btn.classList.contains('link')) return;
+  setTimeout(() => { btn.disabled = true; btn.classList.add('busy'); }, 0);
+  setTimeout(() => { btn.disabled = false; btn.classList.remove('busy'); }, 8000);
 });
+// Coming back with the browser's back button: buttons work again.
+addEventListener('pageshow', () => document.querySelectorAll('button.busy').forEach(b => { b.disabled = false; b.classList.remove('busy'); }));
 // Live online/offline dots on the dashboard.
 const list = document.querySelector('[data-autorefresh]');
 if (list) {
@@ -107,6 +111,7 @@ if (liveBox) {
     if (!t) return;
     box.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === t));
     box.querySelectorAll('[data-panel]').forEach(x => x.classList.toggle('on', x.dataset.panel === os));
+    t.insertAdjacentHTML('beforeend', '<span class="you">seu</span>');
   });
 })();
 
@@ -114,4 +119,49 @@ if (liveBox) {
 document.querySelectorAll('.pillnav a').forEach(a => {
   const p = new URL(a.href).pathname;
   if (p !== '/' && (location.pathname === p || (p !== '/painel' && location.pathname.startsWith(p + '/')))) a.classList.add('on');
+});
+
+// Copy with a small confirmation that doesn't move anything on the page.
+let toastTimer;
+function toast(text) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = text; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+function copyText(text, el) {
+  navigator.clipboard.writeText(text).then(() => {
+    el.classList.add('copied'); setTimeout(() => el.classList.remove('copied'), 1400);
+    toast(el.classList.contains('askchip') ? 'Pedido copiado. Cole na sua IA.' : 'Copiado');
+  }, () => toast('Não deu para copiar. Selecione o texto e copie.'));
+}
+
+// Password fields: a button to see what you typed.
+document.querySelectorAll('input[type=password]').forEach(inp => {
+  const wrap = document.createElement('span'); wrap.className = 'pw';
+  inp.replaceWith(wrap); wrap.append(inp);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'pwtoggle'; b.textContent = 'Mostrar';
+  b.setAttribute('aria-label', 'Mostrar senha');
+  b.addEventListener('click', () => {
+    const show = inp.type === 'password'; inp.type = show ? 'text' : 'password';
+    b.textContent = show ? 'Ocultar' : 'Mostrar'; b.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha'); inp.focus();
+  });
+  wrap.append(b);
+});
+
+// Pairing code: letters in capitals and the dash in place, however it was typed or pasted.
+document.querySelectorAll('input.codeinput:not([inputmode=numeric])').forEach(inp => inp.addEventListener('input', () => {
+  const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  inp.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v;
+}));
+
+// Header gets its edge only once the page scrolls under it.
+const header = document.querySelector('.top');
+if (header) { const f = () => header.classList.toggle('scrolled', scrollY > 8); f(); addEventListener('scroll', f, {passive: true}); }
+
+// Mobile menu that scrolls sideways: fade the edge only when there is more to see.
+document.querySelectorAll('.pillnav').forEach(n => {
+  const f = () => n.classList.toggle('more', n.scrollWidth - n.clientWidth - n.scrollLeft > 4);
+  f(); n.addEventListener('scroll', f, {passive: true}); addEventListener('resize', f);
+  n.querySelector('a.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
 });

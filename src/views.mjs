@@ -102,7 +102,7 @@ export function landing(user) {
   <h1>Conecte qualquer IA ao seu computador.</h1>
   <p class="lead">O ChatGPT, o Claude ou a IA que você já usa passa a achar, ler e organizar os arquivos do seu computador ou celular. Você instala um app pequeno, aprova um código e pronto.</p>
   <div class="actions">${start}</div>
-  <p class="works">Funciona no ${LOGO.windows} Windows, ${LOGO.apple} Mac, ${LOGO.linux} Linux e ${LOGO.android} Android</p>
+  <p class="works">Funciona no <span>${LOGO.windows} Windows,</span> <span>${LOGO.apple} Mac,</span> <span>${LOGO.linux} Linux e</span> <span>${LOGO.android} Android</span></p>
 </section>
 
 <section class="demo" aria-label="Exemplo: a IA organizando arquivos">
