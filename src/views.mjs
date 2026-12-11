@@ -24,13 +24,19 @@ export const copy = (value, label = 'copiar') => `<span class="copyrow"><code>${
 export function layout({title, user, body, wide = false}) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · Kukylink</title><meta name="description" content="Kukylink conecta ChatGPT, Claude e outras IAs às pastas que você escolher no seu computador.">
-<link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script></head>
+<link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script></head>
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
-<nav>${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}
-<form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
-    : `<a href="/baixar">Baixar app</a><a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>`}</nav></div></header>
+<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
+    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/seguranca">Segurança</a><a href="/suporte">Ajuda</a>'}</nav>
+<div class="acts">${user ? `<form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
+    : '<a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>'}</div></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
-<footer class="shell foot${wide ? ' wide' : ''}">Kukylink <span title="versão do site · versão do app dos computadores">v${VERSION}</span> por <a href="https://kuky.solutions">Kuky Solutions</a> · <a href="/seguranca">Segurança</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a> · <a href="/suporte">Suporte</a> · <a href="/status">Status</a> · <a href="https://github.com/kuky13/kukylink">Código aberto</a> · <a href="/cafe">☕ Pague um café</a></footer></body></html>`;
+<footer class="shell foot${wide ? ' wide' : ''}"><div><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="22" height="22">kuky<em>link</em></a>
+<p>Sua IA nos arquivos do seu computador e do seu celular. Grátis e de código aberto, feito pela <a href="https://kuky.solutions">Kuky Solutions</a>.</p>
+<p class="ver" title="versão do site e do app dos computadores">Versão ${VERSION}</p></div>
+<div><h4>Produto</h4><ul><li><a href="/baixar">Baixar app</a></li><li><a href="/painel">Painel</a></li><li><a href="/status">Status</a></li><li><a href="https://github.com/kuky13/kukylink">Código aberto</a></li></ul></div>
+<div><h4>Ajuda</h4><ul><li><a href="/suporte">Suporte</a></li><li><a href="/seguranca">Segurança</a></li><li><a href="/cafe">Pague um café</a></li></ul></div>
+<div><h4>Legal</h4><ul><li><a href="/privacidade">Privacidade</a></li><li><a href="/termos">Termos</a></li></ul></div></footer></body></html>`;
 }
 
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
@@ -88,49 +94,49 @@ export function installTabs() {
 }
 
 export function landing(user) {
-  const start = user ? '<a class="btn" href="/painel">Abrir painel</a>' : '<a class="btn" href="/criar-conta">Começar grátis</a><a class="btn ghost" href="/entrar">Já tenho conta</a>';
+  const start = user ? '<a class="btn lg" href="/painel">Abrir meu painel</a>' : '<a class="btn lg" href="/criar-conta">Começar grátis</a><a class="btn lg ghost" href="#como">Ver como funciona</a>';
+  const file = (name, cls = '') => `<li class="${cls}"><span class="ficon">${name.endsWith('/') ? '▸' : '▫'}</span>${esc(name)}</li>`;
+  const ask = t => `<li><button type="button" class="askchip" data-copy="${esc(t)}" title="Copiar">${esc(t)}</button></li>`;
   return layout({title: 'Conecte qualquer IA ao seu computador', user, body: `
-<section class="hero">
-  <div><p class="eyebrow">Grátis · Windows · Mac · Linux · Android</p>
-  <h1>Conecte qualquer IA <em>ao seu computador.</em></h1>
-  <p class="lead">O ChatGPT, o Claude ou qualquer IA que aceite conectores passa a achar, ler e organizar os arquivos do seu computador ou celular. Um comando, um código, pronto.</p>
-  <div class="actions">${start}</div></div>
-  <div class="chat" aria-label="Exemplo de conversa">
-    <p class="msg me">Acha o contrato do João que baixei mês passado e me diz o valor.</p>
-    <p class="msg ai"><span class="tool">kukylink · procurou em 3 pastas</span>Achei <b>Downloads/contrato-joao.pdf</b>. O valor é <b>R$ 2.400</b>, com pagamento até dia 10.</p>
-    <p class="msg me">Põe ele numa pasta Contratos junto com os outros.</p>
-    <p class="msg ai"><span class="tool">kukylink · moveu 4 arquivos</span>Pronto: criei <b>Contratos</b> e movi os 4 contratos para lá.</p>
+<section class="hero2">
+  <h1>Conecte qualquer IA ao seu computador.</h1>
+  <p class="lead">O ChatGPT, o Claude ou a IA que você já usa passa a achar, ler e organizar os arquivos do seu computador ou celular. Você instala um app pequeno, aprova um código e pronto.</p>
+  <div class="actions">${start}</div>
+  <p class="works">Funciona no ${LOGO.windows} Windows, ${LOGO.apple} Mac, ${LOGO.linux} Linux e ${LOGO.android} Android</p>
+</section>
+
+<section class="demo" aria-label="Exemplo: a IA organizando arquivos">
+  <div class="demo-chat">
+    <p class="msg me m1">Acha o contrato do João que baixei mês passado e me diz o valor.</p>
+    <p class="msg ai m2"><span class="tool">Kukylink procurou em 3 pastas</span>Achei <b>contrato-joao.pdf</b> em Downloads. O valor é <b>R$ 2.400</b>, com pagamento até dia 10.</p>
+    <p class="msg me m3">Põe ele numa pasta Contratos junto com os outros.</p>
+    <p class="msg ai m4"><span class="tool">Kukylink moveu 4 arquivos</span>Pronto: criei <b>Contratos</b> e movi os 4 contratos para lá.</p>
+  </div>
+  <div class="demo-files" aria-hidden="true">
+    <p class="path">Seu computador › Downloads</p>
+    <ul class="files before">${file('contrato-ana.pdf', 'pick')}${file('contrato-joao.pdf', 'pick hit')}${file('ferias-praia.jpg')}${file('contrato-carro.pdf', 'pick')}${file('gastos-novembro.xlsx')}${file('contrato-loja.pdf', 'pick')}</ul>
+    <ul class="files after">${file('Contratos/', 'new')}${file('ferias-praia.jpg')}${file('gastos-novembro.xlsx')}</ul>
   </div>
 </section>
 
-<section class="card">
-  <h2>1. Conecte seu computador ou celular</h2>
-  ${installTabs()}
+<section id="como" class="how">
+  <h2 class="sec">Como funciona</h2>
+  <ol class="timeline">
+    <li><h3>Instale o app no computador ou celular</h3><p class="muted">Leva um minuto. A IA só enxerga a pasta que você escolher.</p>${installTabs()}</li>
+    <li><h3>Conecte sua IA</h3><p>Nas configurações do ChatGPT, do Claude ou de outra IA que aceite conectores, adicione este link e entre com a sua conta Kukylink:</p>${copy(MCP_URL)}
+      <p class="muted small">O passo a passo de cada IA fica no seu <a href="/painel">painel</a>.</p></li>
+    <li><h3>Peça do seu jeito</h3><p class="muted">Escreva como falaria com uma pessoa. Clique num exemplo para copiar.</p>
+      <ul class="asks">${['Organiza minha pasta Downloads por tipo de arquivo.', 'Lê esse PDF e me faz um resumo de 5 linhas.', 'Acha todas as fotos de 2024 e junta numa pasta.', 'Cria uma planilha com os gastos dessas notas fiscais.', 'Qual arquivo está ocupando mais espaço?', 'Renomeia essas fotos com a data de cada uma.'].map(ask).join('')}</ul></li>
+  </ol>
 </section>
 
-<section class="card">
-  <h2>2. Conecte sua IA</h2>
-  <p>Funciona com qualquer IA que aceite <b>conectores</b>, <b>plugins</b> ou <b>MCP</b>: ChatGPT, Claude e outras. Nas configurações da IA, adicione um conector com este link e entre com a sua conta Kukylink:</p>
-  ${copy(MCP_URL)}
-  <p class="muted small">Passo a passo de cada IA no seu <a href="/painel">painel</a>. Se a IA roda no próprio computador (Codex, Muse, agentes), use a aba <b>Muse</b> no passo 1: ela mesma instala e te manda o link para aprovar.</p>
-</section>
-
-<section class="card">
-  <h2>3. Peça o que quiser</h2>
-  <div class="prompts">
-    <p>"Organiza minha pasta Downloads por tipo de arquivo."</p>
-    <p>"Lê esse PDF e me faz um resumo de 5 linhas."</p>
-    <p>"Acha todas as fotos de 2024 e junta numa pasta."</p>
-    <p>"Cria uma planilha com os gastos dessas notas fiscais."</p>
-    <p>"Qual arquivo está ocupando mais espaço?"</p>
-    <p>"Renomeia essas fotos com a data de cada uma."</p>
+<section class="trust">
+  <h2 class="sec">Você continua no comando</h2>
+  <div class="trust-grid">
+    <div><h3>Só o que você liberar</h3><p>A IA vê uma pasta só, a que você escolheu. Senhas e chaves nunca são lidas, e o que ela apagar vai para uma lixeira que dá para recuperar.</p></div>
+    <div><h3>Tudo fica registrado</h3><p>O painel mostra cada coisa que a IA fez. Comandos e o acesso ao computador inteiro só acontecem depois que você aprova.</p></div>
+    <div><h3>Liga e atualiza sozinho</h3><p>Depois de instalado, o app liga junto com o computador e se atualiza sem você fazer nada. É grátis e o <a href="https://github.com/kuky13/kukylink">código é aberto</a>.</p></div>
   </div>
-</section>
-
-<section class="grid3">
-  <div class="card"><h3>Você no controle</h3><ul class="ticks"><li>A IA só vê a pasta que você escolher</li><li>Apagar vai para uma lixeira recuperável</li><li>Senhas e chaves nunca são lidas</li></ul></div>
-  <div class="card"><h3>Tudo registrado</h3><ul class="ticks"><li>Veja no painel tudo que a IA fez</li><li>Corte o acesso com um clique</li><li>Você decide quem pode rodar comandos</li></ul></div>
-  <div class="card"><h3>Simples de manter</h3><ul class="ticks"><li>Liga sozinho com o computador</li><li>Atualiza sozinho</li><li>Grátis e <a href="https://github.com/kuky13/kukylink">código aberto</a></li></ul></div>
 </section>
 ${cafeCard()}`});
 }
