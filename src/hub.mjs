@@ -14,18 +14,17 @@ const approvals = new Map(); // id -> {id, kind:'command'|'admin', userId, devic
 export const ADMIN_MS = 30 * 60_000;
 const adminSessions = new Map(); // deviceId -> {userId, until}
 const ADMIN_MODES = ['off', 'ask', 'always'];
-// "Approve this and the next ones": for 30 min this owner's AIs run commands on that computer without asking again.
-export const TRUST_MS = 30 * 60_000;
-const trustSessions = new Map(); // deviceId -> {userId, until}
+// "Approve this and the next ones": for the period the owner picks (1 hour to 1 year) their AIs run commands on that computer
+// without asking again. Saved in the database so it survives restarts.
+export const TRUST_CHOICES = {'1h': 3600e3, '4h': 4 * 3600e3, '1d': 86400e3, '7d': 7 * 86400e3, '30d': 30 * 86400e3, '1a': 365 * 86400e3};
 export function trustStatus(deviceId) {
-  const t = trustSessions.get(deviceId);
-  return t && t.until > now() ? t.until : null;
+  const r = db.prepare('SELECT trust_until FROM devices WHERE id=?').get(deviceId);
+  return r?.trust_until > now() ? r.trust_until : null;
 }
-const trusted = (userId, deviceId) => { const t = trustSessions.get(deviceId); return !!t && t.userId === userId && t.until > now(); };
+const trusted = (userId, deviceId) => !!db.prepare('SELECT 1 FROM devices WHERE id=? AND trust_user=? AND trust_until>?').get(deviceId, userId, now());
 export function endTrust(userId, deviceId) {
-  const t = trustSessions.get(deviceId);
-  if (!t || t.userId !== userId) return false;
-  trustSessions.delete(deviceId);
+  if (!trusted(userId, deviceId)) return false;
+  db.prepare('UPDATE devices SET trust_user=NULL, trust_until=NULL WHERE id=?').run(deviceId);
   audit(userId, deviceId, 'comandos_liberados_encerrado', '', 'ok');
   return true;
 }
@@ -197,8 +196,8 @@ export function endAdmin(userId, deviceId) {
 }
 
 // Owner's decision on a pending command. Returns false when it no longer exists.
-// always=true: approve this one and open a 30 min window (also releases other pending commands for that computer).
-export function decide(userId, id, allow, always = false) {
+// always = a key of TRUST_CHOICES: approve this one and open that window (also releases other pending commands for that computer).
+export function decide(userId, id, allow, always = null) {
   const a = approvals.get(id);
   if (a?.kind === 'admin' && a.userId === userId) {
     approvals.delete(id);
@@ -212,9 +211,9 @@ export function decide(userId, id, allow, always = false) {
   if (!allow) { j.finish({ok: false, output: 'O dono do computador recusou o comando.'}); return true; }
   audit(userId, j.device, 'comando_aprovado', null, 'ok');
   st(j.device).queue.push(id);
-  if (always) {
-    trustSessions.set(j.device, {userId, until: now() + TRUST_MS});
-    audit(userId, j.device, 'comandos_liberados', null, 'ok');
+  if (always && TRUST_CHOICES[always]) {
+    db.prepare('UPDATE devices SET trust_user=?, trust_until=? WHERE id=?').run(userId, now() + TRUST_CHOICES[always], j.device);
+    audit(userId, j.device, 'comandos_liberados', always, 'ok');
     for (const o of [...approvals.values()]) {
       if (o.kind !== 'command' || o.userId !== userId || o.deviceId !== j.device || !jobs.has(o.id)) continue;
       approvals.delete(o.id);

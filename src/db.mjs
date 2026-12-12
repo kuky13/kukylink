@@ -51,7 +51,7 @@ const addCols = (t, list) => { const have = new Set(db.prepare(`PRAGMA table_inf
 addCols('api_tokens', [['full', 'INTEGER NOT NULL DEFAULT 0'], ['device_id', 'TEXT']]);
 addCols('pairings', [['ai_token', 'TEXT']]);
 // Permissions chosen on the website (JSON {write, commands, approval, admin}); settings_at orders web vs. terminal changes.
-addCols('devices', [['settings', 'TEXT'], ['settings_at', 'INTEGER NOT NULL DEFAULT 0']]);
+addCols('devices', [['settings', 'TEXT'], ['settings_at', 'INTEGER NOT NULL DEFAULT 0'], ['trust_user', 'TEXT'], ['trust_until', 'INTEGER']]);
 
 export const now = () => Date.now();
 export const hash = t => createHash('sha256').update(t).digest('hex');
