@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.11.0';
+const VERSION = '3.11.1';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -734,12 +734,17 @@ async function painel() {
       C.d('           ') + [key('T', y('Sempre permitir tudo')), key('P', 'Padrão')].join('   '),
       C.d('Outros     ') + [key('L', 'Logs'), key('U', 'Atualizar'), key('?', 'Ajuda'), key('Q', 'Sair')].join('   ')].join('\n  ');
   };
+  // Redraws only when something changed, in place (no full clear), so the panel never flickers.
+  let lastFrame = '';
   const draw = () => {
-    process.stdout.write('\x1b[2J\x1b[H');
-    out('\n' + panelText());
-    out('\n  ' + menu());
-    out('\n  ' + (ask ? ask.text : msg));
+    const frame = '\n' + panelText() + '\n\n  ' + menu() + '\n\n  ' + (ask ? ask.text : msg) + '\n';
+    if (frame === lastFrame) return;
+    lastFrame = frame;
+    process.stdout.write('\x1b[H' + frame.replace(/\n/g, '\x1b[K\n') + '\x1b[J');
   };
+  process.stdout.write('\x1b[?1049h\x1b[?25l\x1b[2J'); // own screen, hidden cursor
+  const restore = () => process.stdout.write('\x1b[?25h\x1b[?1049l');
+  process.on('exit', restore);
   const actions = {
     async start() { msg = C.d('Iniciando…'); draw(); installSelf(); await startBackground(); msg = (await waitConnected()) ? C.g('● Conectado') : C.r('○ Não conectou; veja os logs (L)'); },
     async stop() { msg = C.d('Parando…'); draw(); await stopBackground(); setState({connected: false, stopped: true}); msg = C.d('Parado. Volta sozinho no próximo login, se "Ao ligar" estiver ligado.'); },
@@ -798,7 +803,7 @@ async function painel() {
   });
   clearInterval(timer);
   process.stdin.setRawMode(false); process.stdin.pause();
-  process.stdout.write('\x1b[2J\x1b[H');
+  restore(); process.off('exit', restore);
   out(panelText() + C.d('\n  Até mais! Abra de novo com: kukylink\n'));
 }
 
