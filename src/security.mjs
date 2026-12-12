@@ -1,6 +1,7 @@
 // Account security: TOTP two-step login (RFC 6238), recovery codes, one-time codes by e-mail/WhatsApp,
 // encryption of stored secrets, and the outgoing e-mail/WhatsApp queue.
 import fs from 'node:fs';
+import {place} from './geo.mjs';
 import path from 'node:path';
 import {createHmac, createCipheriv, createDecipheriv, randomBytes, randomInt, timingSafeEqual} from 'node:crypto';
 import nodemailer from 'nodemailer';
@@ -335,7 +336,7 @@ export function notifyLogin(userId, req, how) {
   const u = getUserSec(userId);
   if (!u) return;
   const when = new Date().toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo'});
-  notify(u, 'Kukylink: novo acesso à sua conta', `Alguém entrou na sua conta ${how}.\nQuando: ${when}\nOnde: ${browserName(req.get('user-agent'))}, IP ${req.ip}\n\nSe foi você, pode ignorar. Se não foi, troque sua senha e encerre as outras sessões em ${BASE}/painel/seguranca`).catch(() => {});
+  notify(u, 'Kukylink: novo acesso à sua conta', `Alguém entrou na sua conta ${how}.\nQuando: ${when}\nOnde: ${browserName(req.get('user-agent'))}${place(req.ip) ? ', perto de ' + place(req.ip) : ''} (IP ${req.ip})\n\nSe foi você, pode ignorar. Se não foi, troque sua senha e encerre as outras sessões em ${BASE}/painel/seguranca`).catch(() => {});
 }
 
 // ---------- helpers ----------

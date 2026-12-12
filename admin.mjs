@@ -5,6 +5,9 @@
 //   migrate-v1 PATH                imports v1 account token + devices into the first admin
 //   create-demo EMAIL NAME DEVICE  creates a regular user plus a paired device; prints password and device token
 //   list
+//   backups                        lists the daily encrypted backups (kept 30 days)
+//   backup-now                     makes today's backup now
+//   restore-backup YYYY-MM-DD OUT  decrypts that day's backup into OUT (a plain SQLite file; stop the server before swapping it in)
 import {DatabaseSync} from 'node:sqlite';
 import {db, secret, now, randomUUID, hashPassword, hash} from './src/db.mjs';
 import {randomInt} from 'node:crypto';
@@ -16,7 +19,7 @@ const code = () => { let s = ''; for (let i = 0; i < 8; i++) s += ALPH[randomInt
 
 if (cmd === 'create-admin' && a && b) {
   const pw = secret(12);
-  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at,adult_at) VALUES(?,?,?,?,1,0,?,?)').run(randomUUID(), a.toLowerCase(), b, hashPassword(pw), now(), now());
+  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at,adult_at,terms_at) VALUES(?,?,?,?,1,0,?,?,?)').run(randomUUID(), a.toLowerCase(), b, hashPassword(pw), now(), now(), now());
   console.log(JSON.stringify({email: a.toLowerCase(), password: pw}));
 } else if (cmd === 'set-password' && a) {
   const pw = secret(12);
@@ -48,6 +51,12 @@ if (cmd === 'create-admin' && a && b) {
   db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,0,0,?)').run(uid, a.toLowerCase(), b, hashPassword(pw), now());
   db.prepare('INSERT INTO devices(id,user_id,name,os,token,created_at) VALUES(?,?,?,?,?,?)').run(did, uid, c, 'Linux (demo)', hash(token), now());
   console.log(JSON.stringify({email: a.toLowerCase(), password: pw, device: c, device_token: token}));
+} else if (cmd === 'backups') {
+  const B = await import('./src/backup.mjs'); console.log(B.listBackups().join('\n') || 'nenhuma cópia', '\npasta:', B.DIR);
+} else if (cmd === 'backup-now') {
+  const B = await import('./src/backup.mjs'); console.log(B.backupNow() || 'a cópia de hoje já existe'); B.prune();
+} else if (cmd === 'restore-backup' && a && b) {
+  const B = await import('./src/backup.mjs'); B.decryptTo(a, b); console.log('cópia de', a, 'restaurada em', b);
 } else if (cmd === 'list') {
   console.log(JSON.stringify({
     users: db.prepare('SELECT email, name, is_admin, disabled FROM users').all(),

@@ -46,7 +46,7 @@ def new_user(name, email):
     s, _, p = req(adm, 'GET', '/admin')
     inv = re.findall(r'convite=([A-Z2-9]{4}-[A-Z2-9]{4})', p)[-1]
     u = browser()
-    s, _, _ = req(u, 'POST', '/criar-conta', {'convite': inv, 'nome': name, 'email': email, 'senha': 'senhaforte123', 'nascimento': '1990-01-01', 'maior': '1'})
+    s, _, _ = req(u, 'POST', '/criar-conta', {'convite': inv, 'nome': name, 'email': email, 'senha': 'senhaforte123', 'termos': '1', 'nascimento': '1990-01-01', 'maior': '1'})
     check(f'conta {name} criada', s == 303, s)
     return u
 

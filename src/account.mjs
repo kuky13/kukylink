@@ -5,6 +5,7 @@ import {db, hash, now, randomUUID, hashPassword, checkPassword} from './db.mjs';
 import {BASE, cookies, startSession, requireUser, requireAdmin, checkCsrf, limited} from './session.mjs';
 import * as S from './security.mjs';
 import * as V from './views-security.mjs';
+import {place, maskIp} from './geo.mjs';
 
 const SECURE = BASE.startsWith('https://');
 const MFA_COOKIE = SECURE ? '__Host-kl-mfa' : 'kl-mfa';
@@ -167,11 +168,13 @@ export function mountAccount(app) {
   const page = async (req, res, extra = {}) => {
     const u = S.getUserSec(req.user.id);
     const pendingQr = !u.totp_enabled && u.totp_secret ? await S.totpQr(u.email, S.unseal(u.totp_secret)) : null;
-    const others = db.prepare('SELECT count(*) n FROM sessions WHERE user_id=? AND csrf<>? AND expires_at>?').get(u.id, req.csrf, now()).n;
+    const sessions = db.prepare('SELECT rowid id, ip, ua, created_at, last_seen FROM sessions WHERE user_id=? AND expires_at>? ORDER BY COALESCE(last_seen, created_at) DESC').all(u.id, now())
+      .map(x => ({id: x.id, device: S.browserName(x.ua || ''), mobile: /Android|iPhone|iPad|Mobile/.test(x.ua || ''), place: place(x.ip), ip: maskIp(x.ip), created_at: x.created_at, last_seen: x.last_seen, current: x.id === req.user.sid}));
+    const others = sessions.filter(x => !x.current).length;
     const events = db.prepare(`SELECT ts, action, detail FROM audit WHERE user_id=? AND device_id IS NULL ORDER BY ts DESC LIMIT 12`).all(u.id);
     const ids = db.prepare('SELECT provider, email, username FROM identities WHERE user_id=?').all(u.id);
     res.send(V.securityPage({user: req.user, csrf: req.csrf, u, qr: pendingQr, secret: pendingQr ? S.unseal(u.totp_secret) : null,
-      left: S.recoveryLeft(u.id), others, events, emailReady: S.emailReady(), waReady: S.waReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask,
+      left: S.recoveryLeft(u.id), others, sessions, events, emailReady: S.emailReady(), waReady: S.waReady(), msg: req.query.m, sent: req.query.enviado || '', mask: S.mask,
       ids, providers: {google: S.googleReady(), discord: S.discordLoginReady()}, notices: S.noticeChannels(u), ...extra}));
   };
   app.get('/painel/seguranca', requireUser, (req, res) => page(req, res));
@@ -289,8 +292,13 @@ export function mountAccount(app) {
     await S.notify(S.getUserSec(req.user.id), 'Kukylink: aviso de teste', 'Este é um aviso de teste. Os avisos de segurança da sua conta vão chegar assim, nos canais que você escolheu.');
     back(res, '/painel/seguranca#avisos', 'aviso-teste');
   });
+  app.post('/painel/seguranca/sessoes/:id/encerrar', requireUser, checkCsrf, (req, res) => {
+    const id = Number(req.params.id);
+    if (id && id !== req.user.sid && db.prepare('DELETE FROM sessions WHERE rowid=? AND user_id=?').run(id, req.user.id).changes) S.auditSec(req.user.id, 'aparelho_removido');
+    back(res, '/painel/seguranca#sessoes', 'aparelho-removido');
+  });
   app.post('/painel/seguranca/sessoes', requireUser, checkCsrf, (req, res) => {
-    db.prepare('DELETE FROM sessions WHERE user_id=? AND csrf<>?').run(req.user.id, req.csrf);
+    db.prepare('DELETE FROM sessions WHERE user_id=? AND rowid<>?').run(req.user.id, req.user.sid);
     S.auditSec(req.user.id, 'outras_sessoes_encerradas');
     back(res, '/painel/seguranca#sessoes', 'sessoes-encerradas');
   });

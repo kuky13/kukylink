@@ -37,6 +37,9 @@ rsync -a --delete "$APP/" "$PREV/"
 rsync -a --delete --exclude .git --exclude test "$SRC/" "$APP/"
 echo "$new" > "$APP/.commit"
 chown -R "$RUNAS:$RUNAS" "$APP"
+# Approximate city of IPs (connected devices): local GeoLite2 City copy, readable by the service; refreshed when CrowdSec updates it.
+GEO_SRC=/var/lib/crowdsec/data/GeoLite2-City.mmdb GEO=/var/lib/kukylink-geo/city.mmdb
+if [ -f "$GEO_SRC" ] && [ "$GEO_SRC" -nt "$GEO" ]; then install -d -m 755 /var/lib/kukylink-geo; install -m 644 "$GEO_SRC" "$GEO"; fi
 systemctl restart drippy-mcp
 [ $wa_changed = 1 ] && systemctl restart kukylink-whatsapp || true
 # Discord bot: installed on the first update that brings it, restarted when its code changes

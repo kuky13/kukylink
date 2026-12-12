@@ -78,7 +78,7 @@ export function poll(device, body, res) {
       admin: ADMIN_MODES.includes(body.caps.admin) ? body.caps.admin : 'off'};
     if (typeof body.workspace === 'string') s.workspace = body.workspace.slice(0, 120);
     const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
-    db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent) WHERE id=?').run(now(), agent, device.id);
+    db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent), last_ip=COALESCE(?,last_ip) WHERE id=?').run(now(), agent, res.req?.ip || null, device.id);
     // Changed in the terminal: the computer's own choice becomes the saved one.
     if (body.settings_dirty === true && body.caps) {
       const at = now();

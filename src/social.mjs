@@ -119,8 +119,8 @@ export function mountSocial(app, {signup}) {
       else {
         if (signup !== 'open') return fail('O cadastro é só por convite. Crie a conta com o código de convite e depois ligue o ' + P.name + ' na página Segurança.', 403);
         uid = randomUUID(); fresh = true;
-        db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,0,0,?)')
-          .run(uid, p.email, String(p.name || p.email.split('@')[0]).slice(0, 60), hashPassword(b64url(randomBytes(24))), now());
+        db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at,terms_at) VALUES(?,?,?,?,0,0,?,?)')
+          .run(uid, p.email, String(p.name || p.email.split('@')[0]).slice(0, 60), hashPassword(b64url(randomBytes(24))), now(), now()); // terms: the buttons say "ao continuar, você aceita os Termos"
         db.prepare('UPDATE users SET has_password=0, email_verified=1 WHERE id=?').run(uid);
         audit(uid, null, 'conta_criada', 'com ' + P.name, 'ok');
       }

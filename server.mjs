@@ -18,6 +18,9 @@ import {PIX, PIX_CODE} from './src/pix.mjs';
 import {mountAccount, afterPassword, welcome, securityStatus} from './src/account.mjs';
 import {cleanupSecurity, notify, notifyLogin, getUserSec} from './src/security.mjs';
 import {mountSocial} from './src/social.mjs';
+import {place} from './src/geo.mjs';
+import {startBackups, listBackups, KEEP_DAYS} from './src/backup.mjs';
+import {TERMS_UPDATED} from './src/db.mjs';
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -91,6 +94,7 @@ app.get('/seguranca', (req, res) => res.send(V.securityPage(req.user)));
 app.get(['/privacidade', '/privacy'], (req, res) => res.send(V.privacyPage(req.user)));
 app.get(['/termos', '/terms'], (req, res) => res.send(V.termsPage(req.user)));
 app.get(['/guia', '/docs'], (req, res) => res.send(V.guidePage(req.user)));
+startBackups();
 // ---------- "pague um cafezinho" (Pix donation) ----------
 const PIX_QR = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(PIX_CODE, {type: 'svg', margin: 1})).toString('base64');
 for (const p of ['/cafe', '/pix', '/doar']) app.get(p, (req, res) => res.send(V.cafePage(req.user, {qr: PIX_QR, code: PIX_CODE, pix: PIX})));
@@ -151,6 +155,7 @@ app.post('/criar-conta', (req, res) => {
   if (age === null) return again('Preencha a sua data de nascimento.');
   if (age < 18) return again(MINOR_MSG);
   if (b.maior !== '1') return again('Marque a caixa confirmando que você tem 18 anos ou mais.');
+  if (b.termos !== '1') return again('Para criar a conta, aceite os Termos de uso e a Política de privacidade.');
   if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return again('Já existe uma conta com esse e-mail.');
   if (SIGNUP === 'invite') {
     const inv = db.prepare('SELECT * FROM invites WHERE code=? AND uses_left>0 AND (expires_at IS NULL OR expires_at>?)').get(code, now());
@@ -158,7 +163,7 @@ app.post('/criar-conta', (req, res) => {
     db.prepare('UPDATE invites SET uses_left=uses_left-1 WHERE code=?').run(code);
   }
   const id = randomUUID();
-  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at,adult_at) VALUES(?,?,?,?,0,0,?,?)').run(id, email, name, hashPassword(pw), now(), now());
+  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at,adult_at,terms_at) VALUES(?,?,?,?,0,0,?,?,?)').run(id, email, name, hashPassword(pw), now(), now(), now());
   audit(id, null, 'conta_criada', code ? 'convite ' + code : '', 'ok');
   startSession(res, id);
   welcome(id);
@@ -207,6 +212,76 @@ app.post('/idade', checkCsrf, (req, res) => {
   audit(req.user.id, null, 'idade_menor', 'conta bloqueada', 'ok');
   res.redirect(303, '/idade');
 });
+// ---------- terms, cookies and "Seus dados" ----------
+// Signed in and 18+, terms not required yet: lets someone who does not accept the new terms still download and delete their data.
+function requireAccount(req, res, next) {
+  if (!req.user) return res.redirect(303, '/entrar?voltar=' + encodeURIComponent(req.originalUrl));
+  if (req.user.age !== 'ok') return res.redirect(303, '/idade');
+  next();
+}
+app.get('/termos/aceitar', (req, res) => {
+  if (!req.user) return res.redirect(303, '/entrar');
+  if (req.user.terms === 'ok') return res.redirect(303, safeNext(req.query.voltar));
+  res.send(V.termsAcceptPage({user: req.user, csrf: req.csrf, next: safeNext(req.query.voltar)}));
+});
+app.post('/termos/aceitar', checkCsrf, (req, res) => {
+  const next = safeNext(req.body.voltar);
+  if (req.body.termos !== '1') return res.status(400).send(V.termsAcceptPage({user: req.user, csrf: req.csrf, next, error: 'Marque a caixa para aceitar.'}));
+  db.prepare('UPDATE users SET terms_at=? WHERE id=?').run(now(), req.user.id);
+  audit(req.user.id, null, 'termos_aceitos', new Date(TERMS_UPDATED).toISOString().slice(0, 10), 'ok');
+  res.redirect(303, next);
+});
+const COOKIE_NAMES = ['__Host-drippy', 'drippy', '__Host-kl-mfa', 'kl-mfa', '__Host-kl-oauth', 'kl-oauth', '__Host-kl-code', 'kl-code'];
+app.get('/cookies', (req, res) => res.send(V.cookiesPage({user: req.user, msg: req.query.m === 'apagados' ? 'Pronto: os cookies e dados do Kukylink neste navegador foram apagados.' : req.query.m === 'recusados' ? 'Cookies recusados. Você saiu da conta neste navegador.' : ''})));
+// Refuse or wipe: ends this browser's session on the server and tells the browser to drop every cookie (and, with tudo=1, local storage too).
+app.post('/cookies/apagar', (req, res) => {
+  if (req.user && req.body?._csrf !== req.csrf) return res.status(403).send('Sessão expirada. Volte e tente de novo.');
+  const all = req.body?.tudo === '1';
+  if (req.user) endSession(req, res);
+  for (const n of COOKIE_NAMES) res.append('Set-Cookie', `${n}=; Path=/; Max-Age=0${n.startsWith('__Host-') ? '; Secure' : ''}; HttpOnly; SameSite=Lax`);
+  res.set('Clear-Site-Data', all ? '"cookies", "storage"' : '"cookies"');
+  res.redirect(303, '/cookies?m=' + (all ? 'apagados' : 'recusados'));
+});
+function myData(uid) {
+  const one = (q, ...a) => db.prepare(q).get(...a);
+  const u = one('SELECT * FROM users WHERE id=?', uid);
+  return {name: u.name, email: u.email, created_at: u.created_at, has_password: u.has_password !== 0, adult_at: u.adult_at, terms_at: u.terms_at,
+    recovery: !!u.recovery_email, phone: !!u.phone, totp: !!u.totp_secret,
+    ids: db.prepare('SELECT provider FROM identities WHERE user_id=?').all(uid).map(r => r.provider === 'google' ? 'Google' : r.provider === 'discord' ? 'Discord' : r.provider),
+    sessions: one('SELECT count(*) n FROM sessions WHERE user_id=? AND expires_at>?', uid, now()).n,
+    devices: one('SELECT count(*) n FROM devices WHERE user_id=?', uid).n,
+    conns: one("SELECT count(DISTINCT client_id) n FROM oauth_tokens WHERE user_id=? AND kind='refresh'", uid).n,
+    tokens: one('SELECT count(*) n FROM api_tokens WHERE user_id=?', uid).n,
+    audit: one('SELECT count(*) n FROM audit WHERE user_id=?', uid).n,
+    trafficDays: one('SELECT count(DISTINCT day) n FROM traffic WHERE user_id=?', uid).n,
+    support: one('SELECT count(*) n FROM support WHERE user_id=?', uid).n,
+    backups: listBackups().length, keep: KEEP_DAYS};
+}
+app.get('/painel/dados', requireAccount, (req, res) => res.send(V.dataPage({user: req.user, csrf: req.csrf, d: myData(req.user.id), flash: (f => (flashes.delete(req.csrf), typeof f === 'string' ? f : null))(flashes.get(req.csrf))})));
+// Data portability (LGPD art. 18): everything tied to the account, minus passwords, secrets and token hashes.
+app.get('/painel/dados/baixar', requireAccount, (req, res) => {
+  const uid = req.user.id, SECRET = /pass|secret|token|hash|csrf|totp|key|code|seal|^id$/i;
+  const clean = rows => rows.map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !SECRET.test(k))
+    .map(([k, v]) => [k, /(_at|_seen|ts|last_used|expires|since|until)$/.test(k) && typeof v === 'number' && v > 1e12 ? new Date(v).toISOString() : v])));
+  const all = (q, ...a) => clean(db.prepare(q).all(...a));
+  const out = {
+    gerado_em: new Date().toISOString(), servico: 'Kukylink (' + BASE + ')',
+    observacao: 'Todos os dados ligados à sua conta. Senhas, segredos e chaves não entram (ficam só embaralhados no servidor). O conteúdo dos seus arquivos nunca é guardado.',
+    conta: clean([db.prepare('SELECT * FROM users WHERE id=?').get(uid)])[0],
+    formas_de_entrar: all('SELECT provider, email, username, created_at FROM identities WHERE user_id=?', uid),
+    aparelhos_conectados: all('SELECT ip, ua navegador, created_at, last_seen, expires_at FROM sessions WHERE user_id=?', uid).map(r => ({...r, local_aproximado: place(r.ip)})),
+    computadores: all('SELECT name, os, agent, created_at, last_seen, last_ip, settings FROM devices WHERE user_id=?', uid).map(r => ({...r, local_aproximado: place(r.last_ip)})),
+    ias_conectadas: all("SELECT c.name, min(t.created_at) created_at FROM oauth_tokens t JOIN oauth_clients c ON c.id=t.client_id WHERE t.user_id=? AND t.kind='refresh' GROUP BY c.id", uid),
+    chaves_de_acesso: all('SELECT name, created_at, last_used, full FROM api_tokens WHERE user_id=?', uid),
+    registro_de_atividade: all('SELECT a.ts, d.name computador, a.action, a.detail, a.outcome FROM audit a LEFT JOIN devices d ON d.id=a.device_id WHERE a.user_id=? ORDER BY a.ts', uid),
+    uso_de_rede: all('SELECT day, ip, reqs, bytes_in, bytes_out FROM traffic WHERE user_id=? ORDER BY day', uid),
+    mensagens_ao_suporte: all('SELECT * FROM support WHERE user_id=?', uid),
+    copias_de_seguranca: `Seus dados também estão nas cópias de segurança diárias dos últimos ${KEEP_DAYS} dias (criptografadas). Depois disso cada cópia é destruída de vez.`
+  };
+  audit(uid, null, 'dados_baixados', '', 'ok');
+  res.set('Content-Disposition', `attachment; filename="kukylink-meus-dados-${new Date().toISOString().slice(0, 10)}.json"`).type('application/json').send(JSON.stringify(out, null, 2));
+});
+
 app.post('/idade/apagar', checkCsrf, (req, res) => {
   if (req.user?.age !== 'minor') return res.redirect(303, '/idade');
   deleteAccount(req.user.id); endSession(req, res);
@@ -215,7 +290,7 @@ app.post('/idade/apagar', checkCsrf, (req, res) => {
 
 // ---------- dashboard ----------
 function dashData(user) {
-  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, ...presence(d.id), adminUntil: adminStatus(d.id), trustUntil: trustStatus(d.id)}));
+  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy, last_ip FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, place: place(d.last_ip), last_ip: undefined, ...presence(d.id), adminUntil: adminStatus(d.id), trustUntil: trustStatus(d.id)}));
   const conns = db.prepare(`SELECT c.id client_id, c.name, min(t.created_at) since FROM oauth_tokens t JOIN oauth_clients c ON c.id=t.client_id
     WHERE t.user_id=? AND t.kind='refresh' GROUP BY c.id ORDER BY since DESC`).all(user.id);
   const tokens = db.prepare('SELECT id, name, last_used, full FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
@@ -315,7 +390,7 @@ app.post('/painel/atividade/apagar', requireUser, checkCsrf, (req, res) => {
   flash(req, 'Histórico apagado.');
   res.redirect(303, '/painel');
 });
-app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
+app.post('/painel/conta/apagar', requireAccount, checkCsrf, (req, res) => {
   const u = db.prepare('SELECT pass, has_password FROM users WHERE id=?').get(req.user.id);
   const ok = u.has_password ? checkPassword(String(req.body.senha || ''), u.pass) : String(req.body.confirmar || '').trim().toUpperCase() === 'APAGAR';
   if (!ok) { flash(req, u.has_password ? 'Senha incorreta. A conta não foi apagada.' : 'Digite APAGAR para confirmar. A conta não foi apagada.'); return res.redirect(303, '/painel'); }

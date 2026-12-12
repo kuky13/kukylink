@@ -1,5 +1,5 @@
 // Screens for two-step login, account recovery and the Security page.
-import {layout, esc, csrfField, copy, date, adminTabs, LOGO, help} from './views.mjs';
+import {layout, esc, csrfField, copy, date, adminTabs, LOGO, help, devicesCard} from './views.mjs';
 
 const MSG = {
   'codigo-enviado': ['ok', 'Código enviado. Ele vale 10 minutos.'],
@@ -8,7 +8,7 @@ const MSG = {
   '2fa-ativada': ['ok', 'Verificação em 2 etapas ativada.'], '2fa-desativada': ['ok', 'Verificação em 2 etapas desligada.'],
   'codigos-novos': ['ok', 'Novos códigos de recuperação gerados. Os antigos não funcionam mais.'],
   'email-confirmado': ['ok', 'E-mail confirmado.'], 'recuperacao-confirmada': ['ok', 'E-mail de recuperação confirmado.'],
-  'telefone-confirmado': ['ok', 'Telefone confirmado.'], 'removido': ['ok', 'Removido.'], 'sessoes-encerradas': ['ok', 'As outras sessões foram encerradas.'],
+  'telefone-confirmado': ['ok', 'Telefone confirmado.'], 'removido': ['ok', 'Removido.'], 'sessoes-encerradas': ['ok', 'Os outros aparelhos saíram da sua conta.'], 'aparelho-removido': ['ok', 'Aparelho removido. Ele saiu da sua conta.'],
   'email-invalido': ['err', 'Informe um e-mail válido e diferente do principal.'], 'telefone-invalido': ['err', 'Telefone inválido. Use DDD + número, ex.: (11) 91234-5678.'],
   'telefone-salvo-sem-whatsapp': ['ok', 'Telefone salvo. A confirmação pelo WhatsApp fica disponível assim que o envio for ligado no servidor.'],
   'muitos-envios': ['err', 'Muitos envios. Espere um pouco antes de pedir outro código.'], 'muitas-tentativas': ['err', 'Muitas tentativas. Espere um pouco.'],
@@ -95,11 +95,11 @@ const EVENT = {login_2_etapas: 'Login com 2 etapas', login_codigo_recuperacao: '
   '2_etapas_desativada': 'Verificação em 2 etapas desligada', '2_etapas_removida_por_recuperacao': '2 etapas desligada por recuperação', '2_etapas_removida_pelo_suporte': '2 etapas removida pelo suporte',
   codigos_recuperacao_gerados: 'Novos códigos de recuperação', email_confirmado: 'E-mail confirmado', email_recuperacao_definido: 'E-mail de recuperação definido',
   email_recuperacao_confirmado: 'E-mail de recuperação confirmado', telefone_definido: 'Telefone definido', telefone_confirmado: 'Telefone confirmado',
-  contato_removido: 'Contato removido', outras_sessoes_encerradas: 'Outras sessões encerradas', pedido_redefinir_senha: 'Pedido de nova senha',
+  contato_removido: 'Contato removido', outras_sessoes_encerradas: 'Outros aparelhos removidos', aparelho_removido: 'Aparelho removido', pedido_redefinir_senha: 'Pedido de nova senha',
   senha_redefinida: 'Senha redefinida', conta_criada: 'Conta criada', conexao_autorizada: 'IA conectada', login: 'Entrou na conta',
   google_ligado: 'Google ligado', google_desligado: 'Google desligado', discord_ligado: 'Discord ligado', discord_desligado: 'Discord desligado', avisos_alterados: 'Canais de aviso alterados'};
 
-export function securityPage({user, csrf, u, qr, secret, codes, left, others, events, emailReady, waReady, msg, sent, mask, ids = [], providers = {}, notices = []}) {
+export function securityPage({user, csrf, u, qr, secret, codes, left, others, sessions = [], events, emailReady, waReady, msg, sent, mask, ids = [], providers = {}, notices = []}) {
   const phoneReady = waReady, how = 'WhatsApp';
   const viaButtons = '<button class="btn sm">Enviar código pelo WhatsApp</button>';
   const pw = u.has_password ? `<label>Sua senha<input type="password" name="senha" required autocomplete="current-password"></label>` : '';
@@ -162,9 +162,7 @@ ${u.phone ? `<form method="post" action="/painel/seguranca/remover/telefone" cla
 
 ${noticeCard}
 
-<div class="cols"><section class="card" id="sessoes"><h2>Sessões ${help('Sessões', '<p>Cada navegador ou aparelho em que você entrou na conta. Se aparecer um que você não reconhece, encerre e troque a senha.</p>', 'entrar')}</h2><p>${others ? `Sua conta está aberta em mais <b>${others}</b> navegador(es) além deste.` : 'Sua conta está aberta só neste navegador.'}</p>
-${others ? `<form method="post" action="/painel/seguranca/sessoes">${csrfField(csrf)}<button class="btn sm ghost">Sair de todos os outros</button></form>` : ''}
-<p class="muted">Para trocar a senha, use <a href="/painel">Painel → Conta e senha</a>.</p></section>
+<div class="cols">${devicesCard({csrf, sessions})}
 <section class="card"><h2>Atividade de segurança ${help('Atividade de segurança', '<p>Um diário das coisas importantes da conta: entradas, senhas trocadas, 2 etapas ligada ou desligada.</p>', 'avisos')}</h2>${events.length ? `<table class="log" id="atividade-seg">${events.map((e, i) => `<tr${i >= 5 ? ' class="more"' : ''}><td>${date(e.ts)}</td><td>${esc(EVENT[e.action] || e.action.replaceAll('_', ' '))}</td></tr>`).join('')}</table>${events.length > 5 ? `<button type="button" class="btn sm ghost showmore" data-showmore="atividade-seg" data-less="Exibir menos">Exibir mais (${events.length - 5})</button>` : ''}` : '<p class="muted">Nada ainda.</p>'}</section></div>
 <p class="muted small">Quer sair do Kukylink? <a href="/painel#apagar-conta">Apagar minha conta</a> apaga tudo na hora.</p>`});
 }

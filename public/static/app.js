@@ -12,7 +12,7 @@ function haptic(kind = 'tap') {
   for (let i = 0; i < times; i++) setTimeout(() => iosTick.click(), i * 90);
 }
 document.addEventListener('pointerdown', e => { if (e.target.closest('.btn, button, .tablist button, .pillnav a, summary, .copy, .help, .gtoc a, label.pick, .seg label')) haptic('tap'); }, {passive: true});
-if (document.querySelector('.alert')) addEventListener('load', () => haptic('error'));
+if (document.querySelector('.alert:not(.ok)')) addEventListener('load', () => haptic('error'));
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
@@ -30,6 +30,9 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   const f = e.target, msg = f.dataset.confirm;
+  if (f.method === 'dialog') return; // the site's own dialogs just close
+  // Refused cookies and now signing in: ask for the login cookie first.
+  if (cookieGet() === 'no' && isLoginForm(f) && !f.dataset.ok) { e.preventDefault(); askLoginCookie(() => { f.dataset.ok = 1; f.requestSubmit(e.submitter && e.submitter.form === f ? e.submitter : undefined); }); return; }
   // Risky actions ask first in the site's own dialog; once confirmed, the same submit goes through.
   if (msg && !f.dataset.ok) { e.preventDefault(); askConfirm(f, e.submitter); return; }
   delete f.dataset.ok;
@@ -236,9 +239,9 @@ document.addEventListener('click', e => {
 // Popover help: also closes with a tap outside on older iOS that lacks light dismiss.
 document.addEventListener('toggle', e => { if (e.target.matches?.('.helppop') && e.newState === 'open') haptic('tap'); }, true);
 
-// Confirmation dialog for forms with data-confirm (title, text, button label, optional link to check something first).
+// Site dialog (no browser popups): title, text, OK label, optional link. onYes runs only on OK.
 let confirmBox;
-function askConfirm(form, submitter) {
+function ask(o, onYes) {
   haptic('warn');
   if (!confirmBox) {
     confirmBox = document.createElement('dialog'); confirmBox.className = 'confirm';
@@ -246,14 +249,49 @@ function askConfirm(form, submitter) {
     document.body.append(confirmBox);
     confirmBox.addEventListener('click', e => { if (e.target === confirmBox) confirmBox.close('no'); }); // tap outside = cancel
   }
-  const d = form.dataset, ok = confirmBox.querySelector('[value=yes]'), link = confirmBox.querySelector('a.more');
-  confirmBox.querySelector('h2').textContent = d.confirmTitle || 'Tem certeza?';
-  confirmBox.querySelector('p').textContent = d.confirm;
-  ok.textContent = d.confirmOk || 'Confirmar';
-  ok.classList.toggle('danger', !d.confirmOk || /apagar|remover|liberar|sair|desligar|revogar/i.test(d.confirmOk + ' ' + d.confirm.slice(0, 40)));
-  link.hidden = !d.confirmLink; if (d.confirmLink) { link.href = d.confirmLink; link.textContent = d.confirmLinkText || 'Saber mais'; }
+  const ok = confirmBox.querySelector('[value=yes]'), link = confirmBox.querySelector('a.more');
+  confirmBox.querySelector('h2').textContent = o.title || 'Tem certeza?';
+  confirmBox.querySelector('p').textContent = o.text || '';
+  ok.textContent = o.ok || 'Confirmar';
+  ok.classList.toggle('danger', !!o.danger);
+  link.hidden = !o.link; if (o.link) { link.href = o.link; link.textContent = o.linkText || 'Saber mais'; }
   confirmBox.returnValue = '';
-  confirmBox.onclose = () => { if (confirmBox.returnValue === 'yes') { form.dataset.ok = 1; haptic('tap'); form.requestSubmit(submitter && submitter.form === form ? submitter : undefined); } };
+  confirmBox.onclose = () => { if (confirmBox.returnValue === 'yes') { haptic('tap'); onYes(); } };
   confirmBox.showModal();
   confirmBox.querySelector('[value=no]').focus(); // the safe choice is the default
 }
+// Forms with data-confirm ask first; once confirmed, the same submit goes through.
+function askConfirm(form, submitter) {
+  const d = form.dataset;
+  ask({title: d.confirmTitle, text: d.confirm, ok: d.confirmOk, link: d.confirmLink, linkText: d.confirmLinkText,
+    danger: !d.confirmOk || /apagar|remover|liberar|sair|desligar|revogar|recusar/i.test(d.confirmOk + ' ' + d.confirm.slice(0, 40))},
+    () => { form.dataset.ok = 1; if ('cookieRefuse' in d) cookieChoice('no'); form.requestSubmit(submitter && submitter.form === form ? submitter : undefined); });
+}
+
+// ---------- cookies ----------
+// Only necessary cookies exist. The choice lives in local storage (never sent to the server).
+const COOKIE_KEY = 'kl-cookies';
+const cookieGet = () => { try { return localStorage.getItem(COOKIE_KEY); } catch { return null; } };
+function cookieChoice(v) {
+  try { localStorage.setItem(COOKIE_KEY, v); } catch {}
+  const bar = document.getElementById('cookiebar'); if (bar) bar.hidden = true;
+  const label = document.getElementById('cookie-choice'); if (label) label.textContent = v === 'ok' ? 'aceitou os cookies necessários' : 'recusou os cookies';
+}
+(() => {
+  const c = cookieGet(), bar = document.getElementById('cookiebar'), label = document.getElementById('cookie-choice');
+  if (label && c) label.textContent = c === 'ok' ? 'aceitou os cookies necessários' : 'recusou os cookies';
+  // Signed-in people who never answered: being in the account already means they used the login cookie, so the bar just asks once.
+  if (bar && !c && !location.pathname.startsWith('/cookies')) bar.hidden = false;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-cookies]');
+    if (b) { cookieChoice(b.dataset.cookies); haptic(b.dataset.cookies === 'ok' ? 'success' : 'tap'); return; }
+    // Refused, then tried to sign in with Google/Discord/code: the login cookie is needed, ask first.
+    const a = e.target.closest('a[href^="/entrar/"]');
+    if (a && cookieGet() === 'no') { e.preventDefault(); askLoginCookie(() => { location.href = a.href; }); }
+  });
+})();
+function askLoginCookie(go) {
+  ask({title: 'Entrar precisa de 1 cookie', text: 'Você recusou os cookies. Para entrar na conta, o site precisa do cookie de login (só ele: nada de rastreio ou propaganda). Aceitar e continuar?',
+    ok: 'Aceitar e entrar', link: '/cookies', linkText: 'Ver os cookies que usamos'}, () => { cookieChoice('ok'); go(); });
+}
+const isLoginForm = f => /^\/(entrar|criar-conta)(\/|$)/.test(new URL(f.action, location.href).pathname);

@@ -1,4 +1,4 @@
-import {db, hash, secret, now} from './db.mjs';
+import {db, hash, secret, now, TERMS_UPDATED} from './db.mjs';
 
 export const BASE = (process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
 const SECURE = BASE.startsWith('https://');
@@ -16,7 +16,9 @@ export function cookies(req) {
 
 export function startSession(res, userId) {
   const sid = secret(), csrf = secret(18);
-  db.prepare('INSERT INTO sessions VALUES(?,?,?,?,?)').run(hash(sid), userId, csrf, now(), now() + SESSION_DAYS * 864e5);
+  const req = res.req;
+  db.prepare('INSERT INTO sessions(id,user_id,csrf,created_at,expires_at,ip,ua,last_seen) VALUES(?,?,?,?,?,?,?,?)')
+    .run(hash(sid), userId, csrf, now(), now() + SESSION_DAYS * 864e5, req?.ip || null, String(req?.get?.('user-agent') || '').slice(0, 300), now());
   res.append('Set-Cookie', `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${SECURE ? '; Secure' : ''}`);
 }
 
@@ -30,9 +32,15 @@ export function endSession(req, res) {
 export function loadSession(req, _res, next) {
   const sid = cookies(req)[COOKIE];
   if (sid) {
-    const row = db.prepare(`SELECT s.csrf, s.created_at, u.id, u.email, u.name, u.is_admin, u.adult_at, u.minor FROM sessions s JOIN users u ON u.id=s.user_id
+    const row = db.prepare(`SELECT s.rowid sid, s.csrf, s.created_at, s.last_seen, s.ip, u.id, u.email, u.name, u.is_admin, u.adult_at, u.minor, u.terms_at FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.id=? AND s.expires_at>? AND u.disabled=0`).get(hash(sid), now());
-    if (row) { req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf, age: row.minor ? 'minor' : row.adult_at ? 'ok' : 'pending'}; req.csrf = row.csrf; req.sessionStart = row.created_at; }
+    if (row) {
+      req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf, sid: row.sid,
+        age: row.minor ? 'minor' : row.adult_at ? 'ok' : 'pending', terms: row.terms_at >= TERMS_UPDATED ? 'ok' : 'pending'};
+      req.csrf = row.csrf; req.sessionStart = row.created_at;
+      // "Last active" and IP for the connected devices list, written at most every 5 minutes.
+      if (now() - (row.last_seen || 0) > 300e3 || (req.ip && req.ip !== row.ip)) db.prepare('UPDATE sessions SET last_seen=?, ip=COALESCE(?,ip) WHERE rowid=?').run(now(), req.ip || null, row.sid);
+    }
   }
   next();
 }
@@ -40,6 +48,8 @@ export function loadSession(req, _res, next) {
 export function requireUser(req, res, next) {
   // Age gate: accounts that never confirmed 18+ (made before the rule, or with Google/Discord) confirm once; minors stay blocked.
   if (req.user && req.user.age !== 'ok') return res.redirect(303, '/idade' + (req.method === 'GET' && req.user.age === 'pending' ? '?voltar=' + encodeURIComponent(req.originalUrl) : ''));
+  // Terms gate: accept the terms of use and privacy policy once (and again when they change).
+  if (req.user && req.user.terms !== 'ok') return res.redirect(303, '/termos/aceitar' + (req.method === 'GET' ? '?voltar=' + encodeURIComponent(req.originalUrl) : ''));
   if (req.user) return next();
   res.redirect(303, '/entrar?voltar=' + encodeURIComponent(req.originalUrl));
 }

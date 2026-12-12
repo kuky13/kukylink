@@ -3,7 +3,7 @@ import {createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual} from '
 
 export const db = new DatabaseSync(process.env.DRIPPY_DB || '/var/lib/drippy-mcp/v2.sqlite');
 db.exec(`
-PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
+PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000; PRAGMA secure_delete=ON;
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL COLLATE NOCASE, name TEXT NOT NULL,
   pass TEXT NOT NULL, is_admin INTEGER NOT NULL DEFAULT 0, disabled INTEGER NOT NULL DEFAULT 0,
@@ -55,6 +55,13 @@ addCols('devices', [['settings', 'TEXT'], ['settings_at', 'INTEGER NOT NULL DEFA
 // Age (ECA Digital, Lei 15.211/2025): only the fact "declared 18+" and when is kept, never the birth date (art. 13, data minimization).
 // minor=1: the person declared under 18 on an existing account; it stays blocked (web, MCP, API keys) until deleted or reviewed by support.
 addCols('users', [['adult_at', 'INTEGER'], ['minor', 'INTEGER NOT NULL DEFAULT 0']]);
+// terms_at: when the person accepted the terms of use and privacy policy (accepted again whenever they change, see TERMS_UPDATED).
+addCols('users', [['terms_at', 'INTEGER']]);
+// Connected devices: where each sign-in and computer was last seen (IP is shown masked, with the approximate city).
+addCols('sessions', [['ip', 'TEXT'], ['ua', 'TEXT'], ['last_seen', 'INTEGER']]);
+addCols('devices', [['last_ip', 'TEXT']]);
+// Date of the current terms/privacy text: accounts that accepted before it accept once more.
+export const TERMS_UPDATED = Date.UTC(2026, 11, 12, 3);
 
 export const now = () => Date.now();
 export const hash = t => createHash('sha256').update(t).digest('hex');
