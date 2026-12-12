@@ -7,8 +7,9 @@ document.addEventListener('click', e => {
   const tab = e.target.closest('[data-tab]');
   if (tab) {
     const box = tab.closest('[data-tabs]');
-    box.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === tab));
-    box.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('on', p.dataset.panel === tab.dataset.tab));
+    const own = el => el.closest('[data-tabs]') === box;   // nested tabs: only touch this box's own buttons and panels
+    box.querySelectorAll('[data-tab]').forEach(x => own(x) && x.classList.toggle('on', x === tab));
+    box.querySelectorAll('[data-panel]').forEach(p => own(p) && p.classList.toggle('on', p.dataset.panel === tab.dataset.tab));
   }
 });
 document.addEventListener('submit', e => {
