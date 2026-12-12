@@ -125,6 +125,31 @@ for _ in range(30):
 req(BASE, adm, 'POST', '/painel/aprovacoes/' + pending[0]['id'], {'_csrf': CSRF, 'decisao': 'recusar'})
 th.join(30)
 check('comando recusado não roda', result.get('err') and 'recusou' in result.get('txt', ''), result)
+th = threading.Thread(target=lambda: result.update(zip(('err', 'txt'), tool('run_command', '/mcp/avancado', command='echo libera-tudo'))))
+th.start()
+for _ in range(30):
+    pending = json.loads(req(BASE, adm, 'GET', '/painel/aprovacoes.json')[2])
+    if pending:
+        break
+    time.sleep(0.5)
+req(BASE, adm, 'POST', '/painel/aprovacoes/' + pending[0]['id'], {'_csrf': CSRF, 'decisao': 'sempre'})
+th.join(60)
+check('"aprovar este e os próximos" roda o comando', not result.get('err') and 'libera-tudo' in result.get('txt', ''), result)
+err, txt = tool('run_command', '/mcp/avancado', command='echo sem-perguntar')
+check('próximo comando roda sem pedir aprovação', not err and 'sem-perguntar' in txt, txt)
+check('painel mostra a liberação', 'Voltar a pedir aprovação' in req(BASE, adm, 'GET', '/painel')[2], '')
+dev_id = json.loads(tool('list_devices')[1])[0]['id']
+req(BASE, adm, 'POST', f'/painel/dispositivos/{dev_id}/comandos/encerrar', {'_csrf': CSRF})
+th = threading.Thread(target=lambda: result.update(zip(('err', 'txt'), tool('run_command', '/mcp/avancado', command='echo voltou-a-pedir'))))
+th.start()
+for _ in range(30):
+    pending = json.loads(req(BASE, adm, 'GET', '/painel/aprovacoes.json')[2])
+    if pending:
+        break
+    time.sleep(0.5)
+check('depois de encerrar volta a pedir aprovação', pending and pending[0]['command'] == 'echo voltou-a-pedir', pending)
+req(BASE, adm, 'POST', '/painel/aprovacoes/' + pending[0]['id'], {'_csrf': CSRF, 'decisao': 'recusar'})
+th.join(30)
 s, _, _ = req(BASE, browser(), 'POST', '/painel/aprovacoes/x', {'_csrf': 'x', 'decisao': 'aprovar'})
 check('aprovação exige login', s in (303, 403), s)
 
