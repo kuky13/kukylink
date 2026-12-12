@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.9.1';
+const VERSION = '3.10.0';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -48,7 +48,10 @@ function writeJson(f, v) {
   fs.writeFileSync(tmp, JSON.stringify(v, null, 2), {mode: 0o600});
   fs.renameSync(tmp, f);
 }
-const conf = () => ({server: 'https://mcp.kuky.solutions', allow_write: true, allow_commands: true, admin: 'ask', ...readJson(CONF)});
+const conf = () => ({server: 'https://mcp.kuky.solutions', allow_write: true, allow_commands: true, command_approval: 'ask', admin: 'ask', ...readJson(CONF)});
+// Permissions are also changed on the website; a change made here is marked settings_dirty and sent on the next poll.
+const approvalMode = c => c.command_approval === 'always' ? 'always' : 'ask';
+const markDirty = c => { c.settings_dirty = true; return c; };
 // Admin mode lets the AI work on the whole computer. off: never; ask: each session approved by the owner in the dashboard; always: no approval.
 const ADMIN_MODES = ['off', 'ask', 'always'];
 const adminMode = c => ADMIN_MODES.includes(c.admin) ? c.admin : 'ask';
@@ -310,7 +313,7 @@ async function daemon() {
 
   const c = conf();
   let ws;
-  try { ws = new Workspace(c.workspace, {write: c.allow_write, commands: c.allow_commands}); ws.adminMode = adminMode(c); }
+  try { ws = new Workspace(c.workspace, {write: c.allow_write, commands: c.allow_commands}); ws.adminMode = adminMode(c); ws.approval = approvalMode(c); }
   catch (e) { log('pasta inválida: ' + e.message); setState({connected: false, error: 'pasta inválida: ' + e.message}); return; }
   log(`iniciado v${VERSION} · pasta ${ws.root} · edição ${ws.write ? 'sim' : 'não'} · comandos ${ws.commands ? 'sim' : 'não'} · admin ${ws.adminMode}`);
   let connected = false, backoff = 2000, nextUpdate = Date.now() + 60_000, lastPush = 0;
@@ -330,12 +333,15 @@ async function daemon() {
     const fresh = readJson(CONF, null);
     if (fresh) {
       if (fresh.token !== c.token) { log('token mudou; saindo'); return; }
-      ws.write = fresh.allow_write !== false; ws.commands = fresh.allow_commands !== false; ws.adminMode = adminMode(fresh);
+      ws.write = fresh.allow_write !== false; ws.commands = fresh.allow_commands !== false; ws.adminMode = adminMode(fresh); ws.approval = approvalMode(fresh);
     }
+    const cur = fresh || c;
     try {
       const body = {wait: connected ? 25 : 0, version: VERSION + '-node', workspace: path.basename(ws.root),
-        caps: {write: ws.write, commands: ws.commands, approval: 'web', admin: ws.adminMode}};
-      const {job, latest} = await post(c.server, '/node/poll', body, c.token, 40000);
+        caps: {write: ws.write, commands: ws.commands, approval: ws.approval === 'always' ? 'none' : 'web', admin: ws.adminMode},
+        settings_at: Number(cur.settings_at) || 0, ...(cur.settings_dirty ? {settings_dirty: true} : {})};
+      const {job, latest, settings, settings_at, settings_ack} = await post(c.server, '/node/poll', body, c.token, 40000);
+      if (settings_ack || settings) applySettings(settings, settings_at, settings_ack);
       // The server announces each new agent: update right away (retry at most every 10 minutes).
       if (typeof latest === 'string' && newer(latest, VERSION) && Date.now() - lastPush > 600e3) { lastPush = nextUpdate = Date.now(); log(`nova versão ${latest} disponível`); }
       if (!connected) { connected = true; backoff = 2000; log('conectado'); setState({connected: true, since: Date.now()}); }
@@ -347,6 +353,22 @@ async function daemon() {
       await new Promise(r => setTimeout(r, backoff)); backoff = Math.min(backoff * 2, 30000);
     }
   }
+}
+// Saves what the website chose (or the server's receipt for a change made here). Re-reads the file so nothing else is lost.
+function applySettings(settings, at, ack) {
+  const c = readJson(CONF, null);
+  if (!c) return;
+  if (ack) { c.settings_at = ack; delete c.settings_dirty; }
+  else if (settings && !c.settings_dirty) {
+    if (c.web_control === false) { markDirty(c); log('mudança de permissões pelo site ignorada (controle pelo site desligado aqui)'); }
+    else {
+      c.allow_write = !!settings.write; c.allow_commands = !!settings.commands;
+      c.command_approval = settings.approval === 'always' ? 'always' : 'ask'; c.admin = ADMIN_MODES.includes(settings.admin) ? settings.admin : 'ask';
+      c.settings_at = at;
+      log(`permissões mudadas pelo site: edição ${c.allow_write ? 'sim' : 'não'} · comandos ${c.allow_commands ? 'sim' : 'não'} · aprovação ${c.command_approval} · admin ${c.admin}`);
+    }
+  }
+  saveConf(c);
 }
 async function handle(c, ws, job) {
   const args = {...(job.args || {})};
@@ -558,13 +580,11 @@ async function setup(flags) {
   } else {
     out('\n  ' + C.r('○ Ainda não conectou.') + ` Veja o motivo com: ${NPX} logs`);
   }
-  out(`\n  Pasta da IA:   ${C.b(c.workspace)}`);
-  out(`  Edição:        ${c.allow_write ? C.g('ligada') : 'desligada'}  ${C.d('(apagar vai para .kukylink-lixeira)')}`);
-  out(`  Comandos:      ${c.allow_commands ? C.g('ligados') : 'desligados'}  ${C.d('(só no endereço avançado, cada um aprovado no painel)')}`);
+  out('\n' + panelText());
   if (c.ai_token) out(aiHelp(launcher));
   out(`\n  Outras IAs (Claude, ChatGPT): ${C.o(c.server + '/painel')}`);
-  out(C.d(`\n  Comandos úteis (${NPX} <comando>):`));
-  out(C.d('    status · stop · start · atualizar · logs · pasta <caminho> · edicao on|off · comandos on|off · desinstalar'));
+  const k = launcher === 'kukylink' ? 'kukylink' : NPX;
+  out(`  Mudar permissões aqui: ${C.o(k + ' painel')}  ${C.d('·  todos os comandos: ' + k + ' ajuda')}`);
   out(C.d('  Atualiza sozinho: assim que sai uma versão nova ela é instalada em segundos.\n'));
 }
 
@@ -636,12 +656,89 @@ async function stdioBridge() {
   }
 }
 
-async function status() {
+// ---------------- terminal panel ----------------
+const y = s => tty ? `\x1b[33m${s}\x1b[0m` : s;
+const vis = t => String(t).replace(/\x1b\[[0-9;]*m/g, '').length;
+const pad = (t, n) => t + ' '.repeat(Math.max(0, n - vis(t)));
+function box(title, rows, foot) {
+  const w = Math.max(vis(title) + 4, foot ? vis(foot) : 0, ...rows.map(vis)) + 2;
+  const top = C.d('╭─ ') + title + C.d(' ' + '─'.repeat(Math.max(0, w - vis(title) - 3)) + '╮');
+  const body = rows.map(r => r === '-' ? C.d('├' + '─'.repeat(w) + '┤') : C.d('│') + ' ' + pad(r, w - 1) + C.d('│'));
+  return ['  ' + top, ...body.map(l => '  ' + l), '  ' + C.d('╰' + '─'.repeat(w) + '╯'), ...(foot ? ['  ' + foot] : [])].join('\n');
+}
+const on = (v, yes, no) => v ? C.g('● ' + yes) : C.d('○ ' + no);
+function permRows(c) {
+  const ap = approvalMode(c), ad = adminMode(c);
+  return [
+    `${pad(C.b('Edição'), 12)}${on(c.allow_write, 'ligada', 'só leitura')}`,
+    `${pad(C.b('Comandos'), 12)}${on(c.allow_commands, 'ligados', 'desligados')}`,
+    `${pad(C.b('Aprovação'), 12)}${!c.allow_commands ? C.d('·') : ap === 'always' ? y('▲ sempre permitir (sem pedir)') : C.g('● pedir no painel a cada comando')}`,
+    `${pad(C.b('Admin'), 12)}${ad === 'always' ? y('▲ SEMPRE (computador inteiro)') : ad === 'ask' ? C.g('● com aprovação (30 min)') : C.d('○ desligado')}`,
+    `${pad(C.b('Pelo site'), 12)}${c.web_control === false ? C.d('○ site não pode mudar') : C.g('● o site pode mudar')}`,
+  ];
+}
+function panelText() {
   const c = conf(), s = readJson(STATE), pid = readPid(), run = pid && alive(pid);
-  out(`\n  ${C.o(C.b('kukylink'))} ${C.d('v' + VERSION)}`);
-  if (!c.token) { out(`  ${C.r('○ Não pareado.')} Rode: ${NPX}\n`); return; }
-  out('  ' + (run ? (s.connected ? C.g('● Conectado') : C.r('○ Rodando, mas sem conexão') + (s.error ? ` (${s.error})` : '')) : C.r('○ Parado') + `  (inicie com: ${NPX} start)`));
-  out(`  Computador: ${c.name || os.hostname()}\n  Pasta:      ${c.workspace}\n  Edição:     ${c.allow_write ? 'ligada' : 'desligada'}\n  Comandos:   ${c.allow_commands ? 'ligados (aprovação no painel)' : 'desligados'}\n  Modo admin: ${ADMIN_LABEL[adminMode(c)]}\n  Servidor:   ${c.server}\n`);
+  const title = C.o(C.b('kukylink')) + C.d(' v' + VERSION);
+  if (!c.token) return box(title, [C.r('○ Não pareado'), C.d('Rode: ' + NPX)]);
+  const st = run ? (s.connected ? C.g('● Conectado') : C.r('○ Sem conexão') + (s.error ? C.d(` (${s.error})`) : '')) : C.r('○ Parado');
+  return box(title, [`${st}  ${C.d('·')}  ${C.b(c.name || os.hostname())}`, `${pad(C.b('Pasta'), 12)}${c.workspace}`, '-', ...permRows(c), '-', C.d(`Painel web: ${c.server}/painel`)]);
+}
+async function status() { out('\n' + panelText() + '\n'); }
+
+// Shared by the menu and the subcommands. Returns a short message.
+function setPerm(key, value) {
+  const c = conf();
+  if (key === 'tudo') Object.assign(c, {allow_write: true, allow_commands: true, command_approval: 'always', admin: 'always'});
+  else if (key === 'padrao') Object.assign(c, {allow_write: true, allow_commands: true, command_approval: 'ask', admin: 'ask'});
+  else if (key === 'web') c.web_control = value;
+  else c[key] = value;
+  if (key !== 'web') markDirty(c);
+  saveConf(c);
+  return C.g('✓ Salvo') + C.d(' (vale em até 30 segundos)');
+}
+const WARN_ALL = 'Qualquer IA da sua conta poderá ler, mudar e apagar arquivos e rodar comandos no computador inteiro, sem pedir.';
+
+async function painel() {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return status();
+  if (!conf().token) return status();
+  const rl = await import('node:readline');
+  rl.emitKeypressEvents(process.stdin);
+  process.stdin.setRawMode(true);
+  let msg = '', confirmAll = false;
+  const menu = () => [
+    `${C.o('1')} Edição   ${C.o('2')} Comandos   ${C.o('3')} Aprovação   ${C.o('4')} Admin   ${C.o('5')} Controle pelo site`,
+    `${C.o('T')} ${y('Sempre permitir tudo')}   ${C.o('P')} Padrão   ${C.o('L')} Logs   ${C.o('R')} Reiniciar   ${C.o('Q')} Sair`].join('\n  ');
+  const draw = () => {
+    process.stdout.write('\x1b[2J\x1b[H');
+    out('\n' + panelText());
+    out('\n  ' + menu());
+    out('\n  ' + (confirmAll ? y('Liberar TUDO? ') + WARN_ALL + C.b('  [s/N]') : msg));
+  };
+  const timer = setInterval(draw, 2000);
+  draw();
+  await new Promise(resolve => {
+    process.stdin.on('keypress', async (str, key = {}) => {
+      const k = (str || '').toLowerCase();
+      if (key.ctrl && key.name === 'c') return resolve();
+      if (confirmAll) { confirmAll = false; msg = k === 's' || k === 'y' ? setPerm('tudo') + ' ' + y('Tudo liberado.') : C.d('Cancelado.'); return draw(); }
+      const c = conf();
+      if (k === 'q' || key.name === 'escape') return resolve();
+      if (k === '1') msg = setPerm('allow_write', !c.allow_write);
+      else if (k === '2') msg = setPerm('allow_commands', !c.allow_commands);
+      else if (k === '3') msg = setPerm('command_approval', approvalMode(c) === 'always' ? 'ask' : 'always');
+      else if (k === '4') msg = setPerm('admin', {off: 'ask', ask: 'always', always: 'off'}[adminMode(c)]);
+      else if (k === '5') msg = setPerm('web', c.web_control === false);
+      else if (k === 't') confirmAll = true;
+      else if (k === 'p') msg = setPerm('padrao');
+      else if (k === 'r') { msg = C.d('Reiniciando…'); draw(); await stopBackground(); await startBackground(); msg = (await waitConnected()) ? C.g('● Reconectado') : C.r('○ Não conectou; veja os logs (L)'); }
+      else if (k === 'l') { const lines = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-8) : []; msg = C.d(lines.join('\n  ') || '(sem registros)'); }
+      draw();
+    });
+  });
+  clearInterval(timer);
+  process.stdin.setRawMode(false); process.stdin.pause();
+  out('');
 }
 
 function parseArgs(argv) {
@@ -721,16 +818,31 @@ async function main() {
       const key = cmd === 'comandos' ? 'allow_commands' : 'allow_write', c = conf();
       const v = (pos[1] || '').toLowerCase();
       if (!['on', 'off', 'sim', 'nao', 'não'].includes(v)) return out(`  ${cmd}: ${c[key] ? 'ligado' : 'desligado'}  (use: ${cmd} on|off)`);
-      c[key] = ['on', 'sim'].includes(v); saveConf(c);
+      c[key] = ['on', 'sim'].includes(v); markDirty(c); saveConf(c);
       return out(C.g(`  ✓ ${cmd} ${c[key] ? 'ligado' : 'desligado'}`) + C.d(' (vale em até 30 segundos)'));
     }
     case 'admin': {
       const c = conf(), v = (pos[1] || '').toLowerCase();
       const map = {on: 'ask', sim: 'ask', pedir: 'ask', off: 'off', nao: 'off', 'não': 'off', sempre: 'always', always: 'always'};
       if (!map[v]) return out(`  Modo admin: ${ADMIN_LABEL[adminMode(c)]}\n\n  ${NPX} admin on       a IA pode pedir o computador inteiro; você aprova cada vez no painel (30 min, padrão)\n  ${NPX} admin sempre   a IA usa o computador inteiro sem pedir\n  ${NPX} admin off      só a pasta compartilhada\n`);
-      c.admin = map[v]; saveConf(c);
+      c.admin = map[v]; markDirty(c); saveConf(c);
       return out(C.g(`  ✓ Modo admin ${ADMIN_LABEL[c.admin]}`) + C.d(' (vale em até 30 segundos)') +
         (c.admin === 'always' ? '\n  ' + C.r('Atenção: qualquer IA da sua conta poderá ler, mudar e apagar arquivos e rodar comandos em todo o computador, sem pedir. Volte com: admin on') : ''));
+    }
+    case 'painel': case 'menu': case 'panel': return painel();
+    case 'aprovacao': case 'aprovação': {
+      const v = (pos[1] || '').toLowerCase(), map = {pedir: 'ask', on: 'ask', sempre: 'always', always: 'always', off: 'always'};
+      if (!map[v]) return out(`  Aprovação de comandos: ${approvalMode(conf()) === 'always' ? 'sempre permitir' : 'pedir no painel'}\n\n  ${NPX} aprovacao pedir    cada comando é aprovado no painel (padrão)\n  ${NPX} aprovacao sempre   comandos rodam sem pedir\n`);
+      return out('  ' + setPerm('command_approval', map[v]) + (map[v] === 'always' ? '\n  ' + y('Comandos da IA vão rodar sem pedir. Volte com: aprovacao pedir') : ''));
+    }
+    case 'liberar-tudo': case 'liberar': case 'tudo':
+      out('  ' + setPerm('tudo')); out('  ' + y('Tudo liberado. ' + WARN_ALL)); return out(C.d(`  Para voltar: ${NPX} padrao`));
+    case 'padrao': case 'padrão': case 'restringir':
+      return out('  ' + setPerm('padrao') + C.d('  edição e comandos ligados, cada comando e o admin pedem aprovação'));
+    case 'controle-remoto': case 'site': {
+      const v = (pos[1] || '').toLowerCase();
+      if (!['on', 'off'].includes(v)) return out(`  Controle pelo site: ${conf().web_control === false ? 'desligado' : 'ligado'}  (use: site on|off)`);
+      return out('  ' + setPerm('web', v === 'on'));
     }
     case 'desinstalar': case 'uninstall': {
       await stopBackground(); await disableAutostart();
@@ -739,8 +851,16 @@ async function main() {
       return out(C.g('  ✓ Kukylink removido deste computador.') + ' Sua pasta e seus arquivos continuam onde estão.\n  Remova também o computador no painel: ' + c.server + '/painel');
     }
     case 'versao': case 'version': case '--version': case '-v': return out(VERSION);
-    default:
-      out(`\n  kukylink v${VERSION}\n\n  ${NPX}              instala, pareia e roda em segundo plano\n  ${NPX} status       mostra se está conectado\n  ${NPX} stop|start   para / inicia\n  ${NPX} logs         últimos registros\n  ${NPX} pasta DIR    troca a pasta da IA\n  ${NPX} edicao on|off · comandos on|off\n  ${NPX} admin on|sempre|off   computador inteiro (com aprovação ou sempre)\n  ${NPX} atualizar    instala a versão mais nova agora\n  ${NPX} desinstalar\n\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n`);
+    default: {
+      const row = (a, b) => `  ${C.o(pad(a, 24))} ${b}`;
+      out(`\n  ${C.o(C.b('kukylink'))} ${C.d('v' + VERSION)}  ${C.d('·')}  use: ${C.d(NPX)} <comando>  ${C.d('(ou só "kukylink <comando>")')}\n`);
+      out(C.b('  Básico')); [['(nada)', 'instala, pareia e roda em segundo plano'], ['painel', 'painel interativo com status e permissões'], ['status', 'mostra se está conectado'],
+        ['stop | start', 'para / inicia'], ['logs', 'últimos registros'], ['pasta DIR', 'troca a pasta da IA'], ['atualizar', 'instala a versão mais nova agora'], ['desinstalar', 'remove deste computador']].forEach(r => out(row(...r)));
+      out(C.b('\n  Permissões')); [['edicao on|off', 'deixa a IA criar e mudar arquivos'], ['comandos on|off', 'deixa a IA rodar comandos'], ['aprovacao pedir|sempre', 'pedir cada comando no painel, ou sempre permitir'],
+        ['admin on|sempre|off', 'computador inteiro: com aprovação, sempre, ou nunca'], ['liberar-tudo', y('sempre permitir tudo (sem pedir)')], ['padrao', 'volta ao padrão seguro'], ['site on|off', 'deixa ou não o site mudar estas permissões']].forEach(r => out(row(...r)));
+      out(C.b('\n  IA deste computador')); [['computadores', 'lista os computadores da conta'], ['rodar PC "comando"', 'roda um comando em outro computador'], ['ferramentas | chamar', 'todas as ferramentas do Kukylink'], ['mcp', 'servidor MCP local (stdio)']].forEach(r => out(row(...r)));
+      out(C.d('\n  Opções da instalação: --pasta DIR  --somente-leitura  --sem-comandos  --servidor URL\n'));
+    }
   }
 }
 

@@ -1,5 +1,5 @@
 import express from 'express';
-import {VERSION, agentVersion} from './src/version.mjs';
+import {VERSION, agentVersion, newer} from './src/version.mjs';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
@@ -10,7 +10,7 @@ import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, c
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
 import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
-import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, trustStatus, endTrust} from './src/hub.mjs';
+import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, trustStatus, endTrust, pushSettings, cleanPerms, PERMS_ALL, PERMS_DEFAULT} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
 import QRCode from 'qrcode';
@@ -186,6 +186,26 @@ app.post('/painel/aprovacoes/:id', requireUser, checkCsrf, (req, res) => {
   const v = req.body.decisao;
   const ok = decide(req.user.id, req.params.id, v === 'aprovar' || v === 'sempre', v === 'sempre');
   res.json({ok});
+});
+// Permissions of one computer, chosen on the website. The agent (3.10+) applies them within seconds.
+const PERMS_MIN_AGENT = '3.10.0';
+const PERM_TEXT = p => [p.write ? 'edição ligada' : 'só leitura', !p.commands ? 'sem comandos' : p.approval === 'always' ? 'comandos SEM aprovação' : 'comandos com aprovação',
+  {off: 'admin desligado', ask: 'admin com aprovação', always: 'admin SEMPRE ligado'}[p.admin]].join(', ');
+app.post('/painel/dispositivos/:id/permissoes', requireUser, checkCsrf, (req, res) => {
+  const d = db.prepare('SELECT id, name, agent FROM devices WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+  if (!d) return res.redirect(303, '/painel');
+  const ver = String(d.agent || '').replace(/-node$/, '');
+  if (!ver || newer(PERMS_MIN_AGENT, ver)) { flash(req, `O app de ${d.name} ainda é antigo para mudar permissões pelo site. Ele se atualiza sozinho em alguns minutos; tente de novo depois.`); return res.redirect(303, '/painel'); }
+  const b = req.body, on = v => v === 'on' || v === '1' || v === 'sim';
+  const perms = b.preset === 'tudo' ? PERMS_ALL : b.preset === 'padrao' ? PERMS_DEFAULT
+    : cleanPerms({write: on(b.edicao), commands: on(b.comandos), approval: b.aprovacao === 'sempre' ? 'always' : 'ask', admin: {off: 'off', pedir: 'ask', sempre: 'always'}[b.admin] || 'ask'});
+  db.prepare('UPDATE devices SET settings=?, settings_at=? WHERE id=?').run(JSON.stringify(perms), now(), d.id);
+  audit(req.user.id, d.id, 'permissoes_alteradas', PERM_TEXT(perms), 'ok');
+  pushSettings(d.id);
+  if (perms.approval === 'always' || perms.admin === 'always')
+    notify(req.user, 'Kukylink: permissões ampliadas', `As permissões de "${d.name}" foram mudadas pelo site para: ${PERM_TEXT(perms)}.\n\nSe não foi você, entre em ${BASE}/painel, volte ao padrão e troque sua senha.`).catch(() => {});
+  flash(req, `Permissões de ${d.name}: ${PERM_TEXT(perms)}. Valem em poucos segundos.`);
+  res.redirect(303, '/painel#dev-' + d.id);
 });
 app.post('/painel/dispositivos/:id/comandos/encerrar', requireUser, checkCsrf, (req, res) => {
   if (endTrust(req.user.id, req.params.id)) flash(req, 'Pronto: os próximos comandos voltam a pedir aprovação.');

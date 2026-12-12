@@ -3,7 +3,7 @@ import {db, now, randomUUID, audit} from './db.mjs';
 import {agentVersion} from './version.mjs';
 
 // Every poll reply carries the newest agent version: agents update themselves as soon as a new one is deployed.
-const reply = (res, o) => res.json({...o, latest: agentVersion()});
+const reply = (res, o) => res.json({...o, ...(res.klExtra || {}), latest: agentVersion()});
 
 const ONLINE_MS = 40_000;
 const state = new Map();   // deviceId -> {seen, caps, workspace, waiter:{res,timer}|null, queue:[jobId]}
@@ -51,17 +51,44 @@ function deliver(deviceId) {
 }
 
 // Called by /node/poll. body: {wait?:seconds, caps?, workspace?, version?}
+// Permissions of one computer: write, commands, approval ('ask' = each command in the dashboard, 'always' = no approval), admin.
+export const PERMS_DEFAULT = {write: true, commands: true, approval: 'ask', admin: 'ask'};
+export const PERMS_ALL = {write: true, commands: true, approval: 'always', admin: 'always'};
+export function cleanPerms(p = {}) {
+  return {write: !!p.write, commands: !!p.commands, approval: p.approval === 'always' ? 'always' : 'ask', admin: ADMIN_MODES.includes(p.admin) ? p.admin : 'ask'};
+}
+const capsToPerms = c => cleanPerms({write: c.write, commands: c.commands, approval: c.approval === 'none' ? 'always' : 'ask', admin: c.admin});
+
+// The website changed this computer's permissions: hand them to the agent now (it applies them and confirms on the next poll).
+export function pushSettings(deviceId) {
+  const s = state.get(deviceId);
+  if (s?.waiter) { clearTimeout(s.waiter.timer); const {res} = s.waiter; s.waiter = null; res.klExtra = settingsFor(deviceId, 0); reply(res, {job: null}); }
+}
+function settingsFor(deviceId, known) {
+  const row = db.prepare('SELECT settings, settings_at FROM devices WHERE id=?').get(deviceId);
+  if (!row?.settings || row.settings_at <= known) return null;
+  try { return {settings: cleanPerms(JSON.parse(row.settings)), settings_at: row.settings_at}; } catch { return null; }
+}
+
 export function poll(device, body, res) {
   const s = st(device.id);
   s.seen = now();
   if (body && typeof body === 'object') {
-    if (body.caps && typeof body.caps === 'object') s.caps = {write: !!body.caps.write, commands: !!body.caps.commands, approval: body.caps.approval === 'web' ? 'web' : 'local',
+    if (body.caps && typeof body.caps === 'object') s.caps = {write: !!body.caps.write, commands: !!body.caps.commands,
+      approval: ['web', 'none'].includes(body.caps.approval) ? body.caps.approval : 'local',
       admin: ADMIN_MODES.includes(body.caps.admin) ? body.caps.admin : 'off'};
     if (typeof body.workspace === 'string') s.workspace = body.workspace.slice(0, 120);
     const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
     db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent) WHERE id=?').run(now(), agent, device.id);
+    // Changed in the terminal: the computer's own choice becomes the saved one.
+    if (body.settings_dirty === true && body.caps) {
+      const at = now();
+      db.prepare('UPDATE devices SET settings=?, settings_at=? WHERE id=?').run(JSON.stringify(capsToPerms(s.caps)), at, device.id);
+      res.klExtra = {settings_ack: at};
+    } else if (typeof body.settings_at === 'number') res.klExtra = settingsFor(device.id, body.settings_at);
   }
   if (s.waiter) { clearTimeout(s.waiter.timer); reply(s.waiter.res, {job: null}); s.waiter = null; }
+  if (res.klExtra) return reply(res, {job: null}); // settings first; the agent polls again right away
   const wait = Math.min(Math.max(Number(body?.wait) || 0, 0), 25);
   const timer = setTimeout(() => { if (s.waiter?.res === res) { s.waiter = null; s.seen = now(); reply(res, {job: null}); } }, wait * 1000);
   s.waiter = {res, timer};

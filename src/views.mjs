@@ -223,20 +223,44 @@ function connectBlock() {
 const adminBadge = d => d.caps.admin === 'always' ? '<span class="badge warn">admin sempre ligado</span>'
   : d.adminUntil ? '<span class="badge warn">modo admin ativo</span>' : d.caps.admin === 'ask' ? '<span class="badge">admin com aprovação</span>' : '';
 
+// "Permissões" block of a computer card: presets plus each switch. Needs agent 3.10+ (it applies what the site saves).
+const seg = (name, cur, opts) => `<div class="seg">${opts.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
+function permsBlock(d, csrf) {
+  const c = d.caps || {}, ver = (d.agent || '').replace(/-node$/, '');
+  if (!d.online && !c.admin) return '';
+  if (!ver || newer('3.10.0', ver)) return `<p class="muted small">Para mudar permissões por aqui, o app deste computador precisa da versão 3.10 (atualiza sozinho).</p>`;
+  const all = c.write && c.commands && c.approval === 'none' && c.admin === 'always';
+  const act = `/painel/dispositivos/${d.id}/permissoes`;
+  return `<details class="perms"${all ? '' : ''}><summary>Permissões${all ? ' <span class="badge warn">tudo liberado</span>' : ''}</summary>
+    <div class="presets">
+      <form method="post" action="${act}" data-confirm="Liberar TUDO em ${esc(d.name)}? Qualquer IA da sua conta poderá ler, mudar e apagar arquivos e rodar comandos no computador inteiro, sem pedir. Você recebe um aviso de segurança.">${csrfField(csrf)}<input type="hidden" name="preset" value="tudo"><button class="btn sm danger"${all ? ' disabled' : ''}>Sempre permitir tudo</button></form>
+      <form method="post" action="${act}">${csrfField(csrf)}<input type="hidden" name="preset" value="padrao"><button class="btn sm ghost">Voltar ao padrão</button></form>
+    </div>
+    <form method="post" action="${act}" class="permgrid">${csrfField(csrf)}
+      <span>Edição de arquivos</span>${seg('edicao', c.write ? 'on' : 'off', [['on', 'Ligada'], ['off', 'Só leitura']])}
+      <span>Comandos no terminal</span>${seg('comandos', c.commands ? 'on' : 'off', [['on', 'Ligados'], ['off', 'Desligados']])}
+      <span>Aprovar comandos</span>${seg('aprovacao', c.approval === 'none' ? 'sempre' : 'pedir', [['pedir', 'Pedir'], ['sempre', 'Sempre']])}
+      <span>Modo admin <small class="muted">(computador inteiro)</small></span>${seg('admin', {off: 'off', ask: 'pedir', always: 'sempre'}[c.admin] || 'pedir', [['off', 'Desligado'], ['pedir', 'Pedir'], ['sempre', 'Sempre']])}
+      <button class="btn sm">Salvar permissões</button>
+    </form>
+    <p class="muted small">Também dá pra mudar no próprio computador: <code>kukylink painel</code>.</p></details>`;
+}
+
 const ACTION_LABEL = {list_directory: 'listou uma pasta', read_file: 'leu um arquivo', file_info: 'viu detalhes de arquivo', search_files: 'procurou arquivos',
   grep: 'buscou texto', write_file: 'escreveu um arquivo', edit_file: 'editou um arquivo', create_directory: 'criou uma pasta', move_path: 'moveu ou renomeou',
   delete_path: 'mandou para a lixeira', run_command: 'rodou um comando', comando_aprovado: 'você aprovou um comando', admin_aprovado: 'você liberou o modo admin',
   admin_recusado: 'você recusou o modo admin', admin_encerrado: 'modo admin encerrado', login: 'entrou na conta', token_criado: 'chave criada',
-  computador_pareado: 'computador conectado', computador_removido: 'computador removido', ia_conectada: 'IA conectada'};
+  computador_pareado: 'computador conectado', permissoes_alteradas: 'permissões alteradas', comandos_liberados: 'você liberou os próximos comandos', computador_removido: 'computador removido', ia_conectada: 'IA conectada'};
 
 export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}}) {
   const u = {...user, csrf};
-  const dev = devices.map(d => `<li class="dev"><div class="devhead"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'online' : 'offline'}"></span>
+  const dev = devices.map(d => `<li class="dev" id="dev-${d.id}"><div class="devhead"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'online' : 'offline'}"></span>
     <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app v' + esc(d.agent.replace(/-node$/, '')) + (newer(agentVersion(), d.agent.replace(/-node$/, '')) ? ' <span class="badge">atualizando</span>' : '') : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
     <div class="badges"><span class="badge">${d.online ? 'online' : 'visto ' + ago(d.last_seen)}</span>${d.workspace ? `<span class="badge">pasta: ${esc(d.workspace)}</span>` : ''}
-    <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? 'yes' : ''}">${d.caps.commands ? 'comandos com aprovação' : 'sem comandos'}</span>${adminBadge(d)}</div>
+    <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? (d.caps.approval === 'none' ? 'warn' : 'yes') : ''}">${!d.caps.commands ? 'sem comandos' : d.caps.approval === 'none' ? 'comandos sem aprovação' : 'comandos com aprovação'}</span>${adminBadge(d)}</div>
     ${d.trustUntil ? `<form method="post" action="/painel/dispositivos/${d.id}/comandos/encerrar" class="row">${csrfField(csrf)}<span class="muted small">Comandos liberados sem perguntar até ${new Date(d.trustUntil).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Voltar a pedir aprovação</button></form>` : ''}
     ${d.adminUntil && d.caps.admin !== 'always' ? `<form method="post" action="/painel/dispositivos/${d.id}/admin/encerrar" class="row">${csrfField(csrf)}<span class="muted small">Modo admin ativo até ${new Date(d.adminUntil).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Encerrar modo admin</button></form>` : ''}
+    ${permsBlock(d, csrf)}
     <details><summary>Gerenciar</summary><form method="post" action="/painel/dispositivos/${d.id}/renomear" class="row">${csrfField(csrf)}<input name="nome" value="${esc(d.name)}" maxlength="60" required><button class="btn sm ghost">Renomear</button></form>
     <form method="post" action="/painel/dispositivos/${d.id}/remover" data-confirm="Remover ${esc(d.name)}? O app desse computador vai precisar ser pareado de novo.">${csrfField(csrf)}<button class="btn sm danger">Remover computador</button></form></details></li>`).join('');
   return layout({title: 'Painel', user: u, wide: true, body: `
