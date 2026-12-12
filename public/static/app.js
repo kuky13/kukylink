@@ -42,7 +42,13 @@ const box = document.getElementById('aprovacoes');
 if (box) {
   const baseTitle = document.title;
   const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  let prazo = '1h';
+  box.addEventListener('change', e => { if (e.target.matches('[data-prazo]')) prazo = e.target.value; });
+  let lastSig = '';
   const render = list => {
+    const sig = JSON.stringify(list.map(a => a.id));
+    if (sig === lastSig) return; // re-rendering would close an open period picker
+    lastSig = sig;
     box.hidden = !list.length;
     document.title = list.length ? `(${list.length}) Aprovar pedido · Kukylink` : baseTitle;
     box.innerHTML = list.map(a => a.kind === 'admin' ? `<div class="approval admin"><b>⚠ A IA pediu o MODO ADMIN em "${esc(a.device)}"</b>
@@ -52,7 +58,8 @@ if (box) {
       <button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="recusar">Recusar</button></div></div>` : `<div class="approval"><b>⚠ A IA quer executar um comando em "${esc(a.device)}"</b>
       <span class="muted"> · pasta: ${esc(a.cwd)}</span><pre>${esc(a.command)}</pre>
       <div class="actions"><button class="btn sm" data-decide="${esc(a.id)}" data-v="aprovar">Aprovar uma vez</button>
-      <button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="sempre" title="Este comando e os próximos neste computador rodam sem perguntar por 30 minutos">Aprovar este e os próximos (30 min)</button>
+      <span class="trustpick"><button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="sempre" title="Este comando e os próximos neste computador rodam sem perguntar pelo tempo escolhido">Aprovar este e os próximos por</button>
+      <select data-prazo aria-label="Por quanto tempo">${[['1h', '1 hora'], ['4h', '4 horas'], ['1d', '1 dia'], ['7d', '7 dias'], ['30d', '30 dias'], ['1a', '1 ano']].map(([v, t]) => `<option value="${v}"${v === prazo ? ' selected' : ''}>${t}</option>`).join('')}</select></span>
       <button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="recusar">Recusar</button></div></div>`).join('');
   };
   const load = async () => { try { const r = await fetch('/painel/aprovacoes.json', {cache: 'no-store'}); if (r.ok) render(await r.json()); } catch {} };
@@ -60,8 +67,8 @@ if (box) {
     const b = e.target.closest('[data-decide]'); if (!b) return;
     b.closest('.approval').querySelectorAll('button').forEach(x => x.disabled = true);
     await fetch('/painel/aprovacoes/' + encodeURIComponent(b.dataset.decide), {method: 'POST',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({_csrf: box.dataset.csrf, decisao: b.dataset.v})});
-    load();
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({_csrf: box.dataset.csrf, decisao: b.dataset.v, prazo: b.closest('.approval').querySelector('[data-prazo]')?.value || '1h'})});
+    lastSig = ''; load();
   });
   load(); setInterval(load, 3000);
 }

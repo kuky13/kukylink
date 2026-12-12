@@ -184,7 +184,11 @@ app.get('/painel/dispositivos.json', requireUser, (req, res) => res.json(dashDat
 app.get('/painel/aprovacoes.json', requireUser, (req, res) => res.json(pendingApprovals(req.user.id)));
 app.post('/painel/aprovacoes/:id', requireUser, checkCsrf, (req, res) => {
   const v = req.body.decisao;
-  const ok = decide(req.user.id, req.params.id, v === 'aprovar' || v === 'sempre', v === 'sempre');
+  const prazo = v === 'sempre' ? String(req.body.prazo || '1h') : null;
+  const pend = pendingApprovals(req.user.id).find(a => a.id === req.params.id);
+  const ok = decide(req.user.id, req.params.id, v === 'aprovar' || v === 'sempre', prazo);
+  const LONG = {'7d': '7 dias', '30d': '30 dias', '1a': '1 ano'};
+  if (ok && LONG[prazo]) notify(req.user, 'Kukylink: comandos liberados sem aprovação', `Os comandos da IA em "${pend?.device || 'um computador'}" vão rodar sem pedir aprovação por ${LONG[prazo]}.\n\nPara voltar a pedir, abra ${BASE}/painel e clique em "Voltar a pedir aprovação".`).catch(() => {});
   res.json({ok});
 });
 // Permissions of one computer, chosen on the website. The agent (3.10+) applies them within seconds.
