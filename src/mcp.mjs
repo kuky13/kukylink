@@ -1,7 +1,7 @@
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod/v4';
 import {db} from './db.mjs';
-import {dispatch, presence, requestAdmin, endAdmin, adminStatus} from './hub.mjs';
+import {dispatch, presence, requestAdmin, endAdmin, adminStatus, trustStatus} from './hub.mjs';
 import {notify, getUserSec} from './security.mjs';
 import {BASE} from './session.mjs';
 
@@ -101,6 +101,7 @@ export function buildServer(user, {advanced = false} = {}) {
       pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands} : {}),
       modo_admin: {off: 'desligado', ask: 'com aprovação', always: 'sempre ligado'}[d.caps.admin || 'off'],
       admin_ativo_ate: adminStatus(d.id) ? new Date(adminStatus(d.id)).toISOString() : null,
+      comandos_liberados_ate: trustStatus(d.id) ? new Date(trustStatus(d.id)).toISOString() : null,
       visto_por_ultimo: d.last_seen ? new Date(d.last_seen).toISOString() : null
     }));
     return text(list.length ? JSON.stringify(list, null, 2) : `Nenhum computador conectado. Instale o Kukylink: ${BASE}/baixar`);

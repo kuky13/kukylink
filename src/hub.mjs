@@ -14,6 +14,21 @@ const approvals = new Map(); // id -> {id, kind:'command'|'admin', userId, devic
 export const ADMIN_MS = 30 * 60_000;
 const adminSessions = new Map(); // deviceId -> {userId, until}
 const ADMIN_MODES = ['off', 'ask', 'always'];
+// "Approve this and the next ones": for 30 min this owner's AIs run commands on that computer without asking again.
+export const TRUST_MS = 30 * 60_000;
+const trustSessions = new Map(); // deviceId -> {userId, until}
+export function trustStatus(deviceId) {
+  const t = trustSessions.get(deviceId);
+  return t && t.until > now() ? t.until : null;
+}
+const trusted = (userId, deviceId) => { const t = trustSessions.get(deviceId); return !!t && t.userId === userId && t.until > now(); };
+export function endTrust(userId, deviceId) {
+  const t = trustSessions.get(deviceId);
+  if (!t || t.userId !== userId) return false;
+  trustSessions.delete(deviceId);
+  audit(userId, deviceId, 'comandos_liberados_encerrado', '', 'ok');
+  return true;
+}
 
 const st = id => { let s = state.get(id); if (!s) state.set(id, s = {seen: 0, caps: {}, workspace: null, waiter: null, queue: []}); return s; };
 
@@ -92,8 +107,8 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, 
       : 'O computador não respondeu a tempo.'}), timeout);
     jobs.set(id, {id, device: d.id, action, args, deadline: now() + timeout, delivered: false, finish});
     // Agents without a screen (npx) ask the owner in the web dashboard before a command runs.
-    if (need === 'commands' && !admin && p.caps.approval === 'web' && !user.full) {
-      approvals.set(id, {id, kind: 'command', userId: user.id, device: d.name, command: String(args.command || ''), cwd: String(args.cwd || '.'), created: now()});
+    if (need === 'commands' && !admin && p.caps.approval === 'web' && !user.full && !trusted(user.id, d.id)) {
+      approvals.set(id, {id, kind: 'command', userId: user.id, device: d.name, deviceId: d.id, command: String(args.command || ''), cwd: String(args.cwd || '.'), created: now()});
       return;
     }
     s.queue.push(id);
@@ -155,7 +170,8 @@ export function endAdmin(userId, deviceId) {
 }
 
 // Owner's decision on a pending command. Returns false when it no longer exists.
-export function decide(userId, id, allow) {
+// always=true: approve this one and open a 30 min window (also releases other pending commands for that computer).
+export function decide(userId, id, allow, always = false) {
   const a = approvals.get(id);
   if (a?.kind === 'admin' && a.userId === userId) {
     approvals.delete(id);
@@ -169,6 +185,15 @@ export function decide(userId, id, allow) {
   if (!allow) { j.finish({ok: false, output: 'O dono do computador recusou o comando.'}); return true; }
   audit(userId, j.device, 'comando_aprovado', null, 'ok');
   st(j.device).queue.push(id);
+  if (always) {
+    trustSessions.set(j.device, {userId, until: now() + TRUST_MS});
+    audit(userId, j.device, 'comandos_liberados', null, 'ok');
+    for (const o of [...approvals.values()]) {
+      if (o.kind !== 'command' || o.userId !== userId || o.deviceId !== j.device || !jobs.has(o.id)) continue;
+      approvals.delete(o.id);
+      st(j.device).queue.push(o.id);
+    }
+  }
   deliver(j.device);
   return true;
 }
