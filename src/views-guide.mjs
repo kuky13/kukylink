@@ -1,5 +1,5 @@
 // Beginner's guide (/guia): plain words, short sentences, one idea per paragraph. The "?" buttons link to its sections.
-import {layout, LOGO} from './views.mjs';
+import {layout, LOGO, HELP_ICON} from './views.mjs';
 
 const S = (id, emoji, title, body) => `<section id="${id}" class="gsec"><h2><span class="gemoji" aria-hidden="true">${emoji}</span>${title}</h2>${body}</section>`;
 const tip = t => `<p class="gtip"><b>Dica:</b> ${t}</p>`;
@@ -106,7 +106,7 @@ export function guidePage(user) {
   return layout({title: 'Guia para iniciantes', user, wide: true, body: `<div class="guide">
 <details class="gtoc" data-open-wide><summary class="eyebrow">Neste guia</summary><ol>${SECTIONS.map(([id, e, t]) => `<li><a href="#${id}">${e} ${t}</a></li>`).join('')}</ol></details>
 <article class="card gbody"><p class="eyebrow">Guia para iniciantes</p><h1>Como usar o Kukylink</h1>
-<p class="lead">Tudo explicado do jeito mais simples possível. Leia na ordem ou pule para a parte que quiser. Viu um <span class="help static">?</span> no site? Clique nele para ver uma dica rápida.</p>
+<p class="lead">Tudo explicado do jeito mais simples possível. Leia na ordem ou pule para a parte que quiser. Viu um <span class="help static">${HELP_ICON}</span> no site? Clique nele para ver uma dica rápida.</p>
 ${SECTIONS.map(([id, e, t, b]) => S(id, e, t, b)).join('')}
 <p class="muted">Ainda com dúvida? Fale com a gente no <a href="/suporte">suporte</a>.</p></article></div>`});
 }

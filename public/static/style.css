@@ -325,3 +325,42 @@ label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}label.c
 @media (max-width:860px){.guide{grid-template-columns:1fr}.gtoc{position:static}}
 .gtoc summary{cursor:pointer;list-style:none;margin-bottom:8px}.gtoc summary::-webkit-details-marker{display:none}
 @media (max-width:860px){.gtoc{border:1px solid #ffffff1a;border-radius:14px;padding:12px 14px}}
+
+/* ---- polish pass: haptics helper, help icon, copy feedback, edges, motion ---- */
+.hapt{position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none}
+.help{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;line-height:0;padding:0;position:relative;flex:none}
+.help svg{display:block}
+.help::after{content:"";position:absolute;inset:-9px}
+.copy.copied,.btn.copied{border-color:var(--g);color:var(--g);background:#7ee26a10}
+.btn.copied{color:#0e1a0b;background:var(--g)}
+#toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+/* menus that scroll sideways fade on the side that has more */
+.pillnav.more:not(.less),.tablist.more:not(.less){-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+.pillnav.less:not(.more),.tablist.less:not(.more){-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%);mask-image:linear-gradient(90deg,transparent,#000 18%)}
+.pillnav.more.less,.tablist.more.less{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.pillnav{scroll-behavior:smooth;overscroll-behavior-x:contain}
+/* help popover and approval cards ease in */
+.helppop{transition:opacity .18s var(--ease),transform .18s var(--ease),overlay .18s allow-discrete,display .18s allow-discrete;opacity:0;transform:translateY(6px) scale(.98)}
+.helppop:popover-open{opacity:1;transform:none}
+@starting-style{.helppop:popover-open{opacity:0;transform:translateY(6px) scale(.98)}}
+.helppop::backdrop{transition:background .18s,overlay .18s allow-discrete,display .18s allow-discrete}
+.approval{animation:pop .28s var(--ease)}
+/* details open smoothly where the browser can animate height */
+:root{interpolate-size:allow-keywords}
+details::details-content{transition:height .25s var(--ease),content-visibility .25s allow-discrete;height:0;overflow:clip}
+details[open]::details-content{height:auto}
+/* page changes: header stays, content glides */
+.top{view-transition-name:top}
+::view-transition-old(root){animation:.16s var(--ease) both vtout}::view-transition-new(root){animation:.26s var(--ease) both vtin}
+@keyframes vtout{to{opacity:0;transform:translateY(-4px)}}@keyframes vtin{from{opacity:0;transform:translateY(6px)}}
+.btn,.copy,.tablist button,.pillnav a,.help{-webkit-tap-highlight-color:transparent}
+.btn:active,.copy:active,.tablist button:active,.help:active{transform:scale(.97)}
+.btn,.copy,.tablist button{transition:transform .12s var(--ease),background .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease)}
+@media(prefers-reduced-motion:reduce){.helppop,details::details-content{transition:none}}
+/* Optical centring: Bricolage sits ~0.04em high in its line box, so pills get a touch more room on top (icons move back up). */
+.pillnav a{padding-top:calc(6px + .04em);padding-bottom:calc(6px - .04em)}
+.tablist button{padding-top:calc(7px + .04em);padding-bottom:calc(7px - .04em)}
+.ostabs .tablist button{padding-top:calc(8px + .04em);padding-bottom:calc(8px - .04em)}
+.tabs.sub .tablist button{padding-top:calc(6px + .04em);padding-bottom:calc(6px - .04em)}
+.tablist button svg.logo{position:relative;top:-.04em}
+details>summary:before{position:relative;top:-.03em}

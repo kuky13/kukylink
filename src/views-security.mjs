@@ -123,7 +123,7 @@ ${way(LOGO.email, 'E-mail e senha', u.has_password ? `<span class="muted">${esc(
 <ul class="checklist">${check(u.totp_enabled, '<a href="#2fa">Verificação em 2 etapas</a> com app autenticador')}${check(u.email_verified, '<a href="#contatos">E-mail principal confirmado</a>')}${check(u.recovery_email_verified || u.phone_verified, '<a href="#contatos">E-mail de recuperação ou telefone confirmado</a>')}</ul></section>
 
 ${codes ? `<section class="card secret" id="codigos"><h2>Seus códigos de recuperação ${help('Códigos de recuperação', '<p>São códigos de emergência. Se você perder o celular com o app autenticador, um destes códigos te deixa entrar.</p><p>Guarde num lugar seguro, como um papel na gaveta. Cada código só funciona uma vez.</p>', '2etapas')}</h2><p><b>Guarde agora</b> (imprima ou salve num gerenciador de senhas). Cada código funciona uma vez, quando você estiver sem o celular. Eles não serão mostrados de novo.</p>
-<div class="rcodes">${codes.map(c => `<code>${esc(c)}</code>`).join('')}</div>${copy(codes.join('\n'), 'copiar todos')}</section>` : ''}
+<div class="rcodes">${codes.map(c => `<code>${esc(c)}</code>`).join('')}</div><div class="row">${copy(codes.join('\n'), 'copiar todos').replace(/<code>[\s\S]*?<\/code>/, '')}<button type="button" class="copy" data-download="kukylink-codigos-de-recuperacao.txt" data-text="${esc('Kukylink: códigos de recuperação (cada um funciona uma vez)\n\n' + codes.join('\n'))}">baixar arquivo</button></div></section>` : ''}
 
 ${waysCard}
 

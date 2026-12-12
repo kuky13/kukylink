@@ -1,3 +1,19 @@
+// Haptics: a short tap on buttons, a double pulse when something works, a firm one before risky actions.
+// Android uses the Vibration API; iPhone (iOS 17.4+) gets its native tick by toggling a hidden system switch.
+const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+let iosTick;
+function haptic(kind = 'tap') {
+  if (quiet.matches) return;
+  const pattern = {tap: 6, success: [10, 60, 14], warn: 22, error: [28, 70, 28]}[kind];
+  if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch {} return; }
+  if (!/iPhone|iPad/.test(navigator.userAgent)) return;
+  if (!iosTick) { iosTick = document.createElement('label'); iosTick.className = 'hapt'; iosTick.setAttribute('aria-hidden', 'true'); iosTick.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(iosTick); }
+  const times = Array.isArray(pattern) ? 2 : 1;
+  for (let i = 0; i < times; i++) setTimeout(() => iosTick.click(), i * 90);
+}
+document.addEventListener('pointerdown', e => { if (e.target.closest('.btn, button, .tablist button, .pillnav a, summary, .copy, .help, .gtoc a, label.pick, .seg label')) haptic('tap'); }, {passive: true});
+if (document.querySelector('.alert')) addEventListener('load', () => haptic('error'));
+
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
   if (b) { copyText(b.dataset.copy, b); return; }
@@ -14,7 +30,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   const msg = e.target.dataset.confirm;
-  if (msg && !confirm(msg)) { e.preventDefault(); return; }
+  if (msg) { haptic('warn'); if (!confirm(msg)) { e.preventDefault(); return; } }
   // One click is enough: the button shows it is working and can't send twice.
   const btn = e.submitter && e.submitter.matches('button') ? e.submitter : null;
   if (!btn || btn.classList.contains('link')) return;
@@ -138,11 +154,16 @@ function toast(text) {
   t.textContent = text; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
 }
+// The button itself says "Copiado" (nothing floats over the page); its width never shrinks, so nothing jumps.
 function copyText(text, el) {
   navigator.clipboard.writeText(text).then(() => {
-    el.classList.add('copied'); setTimeout(() => el.classList.remove('copied'), 1400);
-    toast(el.classList.contains('askchip') ? 'Pedido copiado. Cole na sua IA.' : 'Copiado');
-  }, () => toast('Não deu para copiar. Selecione o texto e copie.'));
+    haptic('success');
+    if (!el.dataset.label) el.dataset.label = el.innerHTML;
+    el.style.minWidth = el.offsetWidth + 'px';
+    el.textContent = el.classList.contains('askchip') ? '✓ Copiado. Cole na sua IA' : /prompt/i.test(el.dataset.label) ? '✓ Prompt copiado' : '✓ Copiado';
+    el.classList.add('copied');
+    clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('copied'); el.innerHTML = el.dataset.label; el.style.minWidth = ''; }, 1600);
+  }, () => { haptic('error'); toast('Não deu para copiar. Selecione o texto e copie.'); });
 }
 
 // Password fields: a button to see what you typed.
@@ -169,10 +190,14 @@ const header = document.querySelector('.top');
 if (header) { const f = () => header.classList.toggle('scrolled', scrollY > 8); f(); addEventListener('scroll', f, {passive: true}); }
 
 // Mobile menu that scrolls sideways: fade the edge only when there is more to see.
-document.querySelectorAll('.pillnav').forEach(n => {
-  const f = () => n.classList.toggle('more', n.scrollWidth - n.clientWidth - n.scrollLeft > 4);
+// The page you are on is centred (scrolling only the menu, never the page), and each edge fades only when more hides there.
+document.querySelectorAll('.pillnav, .tablist').forEach(n => {
+  const f = () => { n.classList.toggle('more', n.scrollWidth - n.clientWidth - n.scrollLeft > 4); n.classList.toggle('less', n.scrollLeft > 4); };
+  const center = a => { if (a && n.scrollWidth > n.clientWidth) n.scrollTo({left: a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2, behavior: 'smooth'}); };
+  n.scrollLeft = 0; const cur = n.querySelector('a.on, button.on');
+  if (cur && n.scrollWidth > n.clientWidth) n.scrollLeft = cur.offsetLeft - (n.clientWidth - cur.offsetWidth) / 2;
   f(); n.addEventListener('scroll', f, {passive: true}); addEventListener('resize', f);
-  n.querySelector('a.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
+  n.addEventListener('click', e => center(e.target.closest('a, button')));
 });
 
 // "Exibir mais" on long lists (recent activity shows 5 rows at first).
@@ -183,3 +208,28 @@ document.querySelectorAll('[data-showmore]').forEach(b => {
 
 // Guide index: open on wide screens, folded on phones so the content comes first.
 document.querySelectorAll('[data-open-wide]').forEach(d => { if (matchMedia('(min-width: 861px)').matches) d.open = true; });
+
+// Code fields: a "Colar" button, and the form sends itself once a full 6-digit code is pasted or filled by the phone.
+document.querySelectorAll('input[autocomplete=one-time-code]').forEach(inp => {
+  const form = inp.form, send = () => { if (/^\d{6}$/.test(inp.value.replace(/\D/g, '')) && form && !form.dataset.sent) { form.dataset.sent = 1; haptic('success'); form.requestSubmit(); } };
+  inp.addEventListener('input', e => { if (e.inputType === 'insertFromPaste' || e.inputType === 'insertReplacementText' || !e.inputType) send(); });
+  if (!navigator.clipboard?.readText) return;
+  const wrap = document.createElement('span'); wrap.className = 'pw'; inp.replaceWith(wrap); wrap.append(inp);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'pwtoggle'; b.textContent = 'Colar';
+  b.setAttribute('aria-label', 'Colar o código copiado');
+  b.addEventListener('click', async () => {
+    try { const t = (await navigator.clipboard.readText()).trim(); const d = t.replace(/\D/g, ''); inp.value = d.length === 6 ? d : t.slice(0, 14); inp.focus(); send(); }
+    catch { toast('Toque e segure no campo e escolha Colar.'); }
+  });
+  wrap.append(b);
+});
+
+// Download a text (recovery codes) as a file.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-download]'); if (!b) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b.dataset.text + '\n'], {type: 'text/plain'})); a.download = b.dataset.download;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); haptic('success');
+});
+
+// Popover help: also closes with a tap outside on older iOS that lacks light dismiss.
+document.addEventListener('toggle', e => { if (e.target.matches?.('.helppop') && e.newState === 'open') haptic('tap'); }, true);

@@ -127,7 +127,7 @@ export async function sendOtp({userId, purpose, channel, target, ttlMin = 10}) {
     login_recovery: 'recuperar o acesso à sua conta', reset_password: 'redefinir sua senha', login_code: 'entrar na sua conta',
     verify_discord: 'ligar seu Discord'}[purpose] || 'continuar';
   if (channel === 'discord') {
-    await sendDiscord(target, {kind: 'code', title: 'Seu código para ' + what, code, text: `Ele vale ${ttlMin} minutos. Não compartilhe com ninguém.`});
+    await sendDiscord(target, {kind: 'code', title: 'Seu código para ' + what, code, ttlMin, text: `Ele vale ${ttlMin} minutos. Não compartilhe com ninguém.`});
   } else if (channel === 'phone') {
     await sendWhatsApp(target, `Kukylink: seu código para ${what} é ${code}. Vale ${ttlMin} minutos.`, {code, purpose: 'Para ' + what, ttlMin});
   } else {
@@ -188,7 +188,8 @@ export function renderEmail({title, text, code, button, preheader}) {
   const paras = text.split(/\n{2,}/).map(p => `<p style="margin:0 0 16px;font:15px/1.6 ${FONT};color:${C.text}">${he(p).replace(/\n/g, '<br>')}</p>`).join('');
   const codeBox = code ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td align="center" style="background:${C.inner};border:1px solid ${C.line};border-radius:12px;padding:22px 12px">
 <div style="font:600 12px/1 ${FONT};letter-spacing:2px;text-transform:uppercase;color:${C.muted};margin-bottom:12px">Seu código</div>
-<div style="font:700 36px/1 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:10px;color:${C.accent}">${he(code)}</div></td></tr></table>` : '';
+<div style="font:700 38px/1 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:10px;color:${C.accent};-webkit-user-select:all;user-select:all;cursor:text;padding:6px 0">${he(code)}</div>
+<div style="font:12px/1.5 ${FONT};color:${C.muted};margin-top:12px">Toque no código para selecionar e copiar.<br>No celular, o app de e-mail costuma mostrar o botão <b style="color:${C.text}">Copiar código</b> na notificação.</div></td></tr></table>` : '';
   const btn = button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="border-radius:10px;background:${C.accent}">
 <a href="${he(button.url)}" style="display:inline-block;padding:14px 28px;font:600 15px/1 ${FONT};color:#140c05;text-decoration:none;border-radius:10px">${he(button.label)}</a></td></tr></table>
 <p style="margin:0 0 16px;font:12px/1.5 ${FONT};color:${C.muted}">Se o botão não funcionar, copie este endereço no navegador:<br><a href="${he(button.url)}" style="color:${C.accent};word-break:break-all">${he(button.url)}</a></p>` : '';
@@ -220,7 +221,7 @@ export async function sendMail(to, subject, text, {title, code, button} = {}) {
   const from = getSetting('smtp_from') || `Kukylink <${getSetting('smtp_user')}>`;
   const plain = (code ? `Seu código: ${code}\n\n` : '') + text + (button ? `\n\n${button.label}: ${button.url}` : '') + `\n\nCurtiu o Kukylink? Pague um cafezinho pra equipe: Pix ${PIX.key} (${PIX.name}) · ${BASE}/cafe\n\nKukylink v${VERSION} · ${BASE}\nEste é um e-mail automático de segurança.`;
   try {
-    await mailer().sendMail({from, to, subject, text: plain, html: renderEmail({title: title || subject, text, code, button})});
+    await mailer().sendMail({from, to, subject, text: plain, html: renderEmail({title: title || subject, text, code, button, preheader: code ? `${code} é o seu código do Kukylink` : undefined})});
     logOut('email', to, safeSubject(subject), 'enviado');
   } catch (e) { logOut('email', to, safeSubject(subject), 'erro', e.message); throw new Error('Não foi possível enviar o e-mail agora. Tente de novo em instantes.'); }
 }

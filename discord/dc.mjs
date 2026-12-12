@@ -52,17 +52,29 @@ async function send(b) {
   const base = /^https?:\/\/[^\s]+$/.test(String(b.base || '')) ? String(b.base).replace(/\/$/, '') : null;
   const footer = {text: `Kukylink${/^\d+\.\d+\.\d+$/.test(String(b.version)) ? ' v' + b.version : ''} · mensagem automática de segurança`};
   const e = new EmbedBuilder().setColor(ORANGE).setFooter(footer).setTimestamp();
-  if (base) e.setAuthor({name: 'Kukylink', iconURL: base + '/static/icon.png', url: base});
+  if (base) e.setAuthor({name: 'Kukylink', iconURL: base + '/static/icon.png', url: base}).setThumbnail(base + '/static/icon.png');
   const title = String(b.title || '').slice(0, 200), text = String(b.text || '').slice(0, 1500);
+  const link = (label, url, emoji) => { const x = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url); if (emoji) x.setEmoji(emoji); return x; };
+  const unix = Math.floor(now / 1000);
   try {
     if (b.kind === 'code' && /^\d{4,8}$/.test(String(b.code))) {
-      e.setTitle('🔐 Código de verificação').setDescription(`**${title}**\n\n# \`${b.code}\`\n\n⏱️ ${text}\n🚫 Não compartilhe com ninguém, nem com o suporte.`);
-      await user.send({embeds: [e]});
-      await user.send(String(b.code)); // alone, so it can be copied with one tap on the phone
+      // The message text is the code alone: the phone notification shows it and "Copiar texto" copies exactly the code.
+      const ttl = Math.min(Math.max(Number(b.ttlMin) || 10, 1), 60), exp = unix + ttl * 60;
+      e.setTitle('🔐 ' + (title || 'Seu código de verificação'))
+        .setDescription(`## \`${b.code}\`\n**Como copiar:** no celular, toque e segure a mensagem de cima e escolha **Copiar texto**. No computador, dê dois cliques no código.`)
+        .addFields({name: '⏱️ Vale até', value: `<t:${exp}:t> (<t:${exp}:R>)`, inline: true}, {name: '🛡️ Segurança', value: 'Ninguém do Kukylink pede este código.', inline: true});
+      await user.send({content: String(b.code), embeds: [e], components: base ? [new ActionRowBuilder().addComponents(link('Abrir o Kukylink', base + '/painel', '🔗'))] : []});
     } else {
-      e.setTitle('🔔 Aviso de segurança').setDescription(`**${title}**\n\n${text}`);
+      // Notices: red for risky changes, orange for the rest; "when" in the reader's own time zone.
+      const risky = /senha|desligad|removid|tudo|admin|recupera|desativ/i.test(title + ' ' + text);
+      const icon = /entrou|login|entrada/i.test(title) ? '🔑' : /computador/i.test(title) ? '💻' : /chave|token/i.test(title) ? '🗝️' : /ia |app de ia|conex/i.test(title) ? '🤖' : risky ? '⚠️' : '🔔';
+      e.setColor(risky ? 0xe5484d : ORANGE).setTitle(`${icon} ${title || 'Aviso de segurança'}`).setDescription(text)
+        .addFields({name: '🕒 Quando', value: `<t:${unix}:f>`, inline: true}, {name: '❓ Não foi você?', value: 'Troque a senha e encerre as sessões agora.', inline: true});
       const url = /^https?:\/\/[^\s]+$/.test(String(b.url || '')) ? String(b.url) : null;
-      await user.send({embeds: [e], components: url ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ver a segurança da conta').setURL(url))] : []});
+      const row = new ActionRowBuilder();
+      if (url) row.addComponents(link('Revisar a conta', url, '🛡️'));
+      if (base) row.addComponents(link('Não fui eu', base + '/painel/seguranca#sessoes', '🚨'));
+      await user.send({embeds: [e], components: row.components.length ? [row] : []});
     }
   } catch (err) {
     // 50007: the user blocks DMs or shares no server with the bot.
