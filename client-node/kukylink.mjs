@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.10.2';
+const VERSION = '3.10.3';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
