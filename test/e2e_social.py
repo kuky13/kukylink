@@ -113,6 +113,17 @@ s, loc = social(ana, 'g', {'sub': 'g-ana', 'email': 'ana@x.test', 'email_verifie
 check('Google cria conta nova', s == 303 and loc == '/painel/seguranca?m=novo', (s, loc))
 auth = [e for e in mock('/_log') if e['kind'] == 'auth' and e['p'] == 'g'][-1]['q']
 check('Google: PKCE, escopo e state', auth.get('code_challenge_method') == 'S256' and 'email' in auth.get('scope', '') and len(auth.get('state', '')) > 20, auth)
+s, h, _ = req(BASE, ana, 'GET', '/painel/seguranca?m=novo')
+check('conta nova pelo Google pede a idade antes', s == 303 and h['Location'].startswith('/idade'), (s, h.get('Location')))
+
+
+def confirm_age(b):
+    ip = page(b, '/idade')
+    return req(BASE, b, 'POST', '/idade', {'_csrf': csrf_of(ip), 'nascimento': '1992-03-04', 'maior': '1'})
+
+
+s, h, _ = confirm_age(ana)
+check('confirmar a idade libera o painel', s == 303 and h['Location'] == '/painel', h.get('Location'))
 sp = page(ana, '/painel/seguranca')
 check('página Segurança: formas de entrar e avisos', 'Formas de entrar' in sp and 'Onde receber avisos' in sp and 'ana@x.test' in sp)
 check('conta sem senha não pede senha', 'name="senha"' not in sp.split('id="avisos"')[0].split('id="entrar"')[1] if 'id="entrar"' in sp else False)
@@ -228,6 +239,7 @@ check('e-mail desconhecido: mesma resposta', s == 200)
 # ---------- last login method, and creating a password ----------
 bia = browser()
 social(bia, 'g', {'sub': 'g-bia', 'email': 'bia@x.test', 'email_verified': True, 'name': 'Bia'})
+confirm_age(bia)
 s, h, _ = post(bia, '/painel/seguranca/desligar/google', {}, '/painel/seguranca')
 check('não deixa desligar o único jeito de entrar', 'ultimo-metodo' in h['Location'], h.get('Location'))
 s, h, _ = post(bia, '/painel/senha', {'nova': 'senha-da-bia-123'})

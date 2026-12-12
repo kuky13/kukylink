@@ -29,7 +29,7 @@ Tudo isso **só na pasta que você liberar** e só com as permissões que você 
 
 ## 🚀 Comece em 3 passos (usuário)
 
-1. **Crie sua conta** em https://mcp.kuky.solutions
+1. **Crie sua conta** em https://mcp.kuky.solutions (só para maiores de 18 anos)
 2. **Conecte o computador.** Abra o terminal e rode (precisa do [Node.js 18+](https://nodejs.org)):
    ```bash
    npx -y --allow-remote=all https://mcp.kuky.solutions/kukylink.tgz
@@ -39,9 +39,11 @@ Tudo isso **só na pasta que você liberar** e só com as permissões que você 
    ```
    https://mcp.kuky.solutions/mcp
    ```
-   O painel do site tem o passo a passo de cada IA (Claude, ChatGPT, Claude Code, Codex e outras).
+   O painel do site tem um prompt pronto para cada IA (Claude, ChatGPT, Gemini, Muse, Claude Code, Codex e outras): copie, cole no chat dela e ela te guia.
 
 Depois peça, por exemplo: *"liste os arquivos da minha pasta Kukylink"*.
+
+Nunca usou algo assim? O **[Guia para iniciantes](https://mcp.kuky.solutions/guia)** explica cada parte com palavras simples, e os botões **?** do painel mostram uma dica rápida a qualquer hora.
 
 **No celular (Android):** instale o [Termux](https://f-droid.org/packages/com.termux/), rode `pkg install nodejs` e depois o mesmo comando do passo 2.
 
@@ -104,6 +106,7 @@ Pareamento, fila de tarefas, aprovações, modo admin e sincronização de permi
 - **Você vê tudo.** O painel mostra a atividade e você recebe avisos (e-mail, WhatsApp ou Discord) quando algo sensível acontece.
 - **Conta protegida.** Verificação em 2 etapas, códigos de recuperação, login com Google, Discord ou código.
 - **Sem privilégios.** O agente roda com o seu usuário, nunca como root ou administrador.
+- **Só para adultos.** O cadastro pede a data de nascimento e recusa quem tem menos de 18 anos. Contas antigas confirmam uma vez. Seguindo o ECA Digital (Lei 15.211/2025), a data é usada só nessa conferência e descartada: guardamos apenas que a pessoa confirmou ter 18 ou mais. Conta que informar idade menor fica bloqueada (site, IAs conectadas e tokens).
 
 Achou uma falha? Veja [SECURITY.md](SECURITY.md).
 
@@ -185,7 +188,7 @@ python3 test/e2e.py http://127.0.0.1:18771 voce@exemplo.com SENHA       # site, 
 python3 test/e2e_npx.py http://127.0.0.1:18771 voce@exemplo.com SENHA   # agente real: pareamento, aprovações, permissões
 ```
 
-Cada teste imprime `PASS` ou `FAIL` por item e termina com `TUDO OK`. Os testes criam computadores e tokens, então rode cada um com um banco novo (apague `.dev/` e crie o admin de novo). `test/e2e_social.py` e `test/e2e_security.py` explicam no topo o que precisam.
+Cada teste imprime `PASS` ou `FAIL` por item e termina com `TUDO OK`. Os testes criam computadores e tokens, então rode cada um com um banco novo (apague `.dev/` e crie o admin de novo). `test/e2e_social.py`, `test/e2e_security.py` e `test/e2e_idade.py` explicam no topo o que precisam.
 
 ## 🏠 Rodar o seu próprio servidor (produção)
 

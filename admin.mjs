@@ -16,7 +16,7 @@ const code = () => { let s = ''; for (let i = 0; i < 8; i++) s += ALPH[randomInt
 
 if (cmd === 'create-admin' && a && b) {
   const pw = secret(12);
-  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,1,0,?)').run(randomUUID(), a.toLowerCase(), b, hashPassword(pw), now());
+  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at,adult_at) VALUES(?,?,?,?,1,0,?,?)').run(randomUUID(), a.toLowerCase(), b, hashPassword(pw), now(), now());
   console.log(JSON.stringify({email: a.toLowerCase(), password: pw}));
 } else if (cmd === 'set-password' && a) {
   const pw = secret(12);

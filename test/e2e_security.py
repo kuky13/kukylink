@@ -80,7 +80,7 @@ inv = re.search(r'convite=([A-Z0-9-]+)', p).group(1)
 EMAIL, PW = 'bia@test.local', 'senha-forte-123'
 u = browser()
 n0 = len(mails())
-s, h, _ = req(BASE, u, 'POST', '/criar-conta', {'convite': inv, 'nome': 'Bia', 'email': EMAIL, 'senha': PW, 'voltar': '/painel'})
+s, h, _ = req(BASE, u, 'POST', '/criar-conta', {'convite': inv, 'nome': 'Bia', 'email': EMAIL, 'senha': PW, 'voltar': '/painel', 'nascimento': '1990-05-10', 'maior': '1'})
 check('cadastro leva à página de segurança', s == 303 and h['Location'].startswith('/painel/seguranca'), h.get('Location'))
 code = last_code(EMAIL, n0)
 check('código de confirmação chega por e-mail', code is not None)

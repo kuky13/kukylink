@@ -30,14 +30,16 @@ export function endSession(req, res) {
 export function loadSession(req, _res, next) {
   const sid = cookies(req)[COOKIE];
   if (sid) {
-    const row = db.prepare(`SELECT s.csrf, s.created_at, u.id, u.email, u.name, u.is_admin FROM sessions s JOIN users u ON u.id=s.user_id
+    const row = db.prepare(`SELECT s.csrf, s.created_at, u.id, u.email, u.name, u.is_admin, u.adult_at, u.minor FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.id=? AND s.expires_at>? AND u.disabled=0`).get(hash(sid), now());
-    if (row) { req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf}; req.csrf = row.csrf; req.sessionStart = row.created_at; }
+    if (row) { req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf, age: row.minor ? 'minor' : row.adult_at ? 'ok' : 'pending'}; req.csrf = row.csrf; req.sessionStart = row.created_at; }
   }
   next();
 }
 
 export function requireUser(req, res, next) {
+  // Age gate: accounts that never confirmed 18+ (made before the rule, or with Google/Discord) confirm once; minors stay blocked.
+  if (req.user && req.user.age !== 'ok') return res.redirect(303, '/idade' + (req.method === 'GET' && req.user.age === 'pending' ? '?voltar=' + encodeURIComponent(req.originalUrl) : ''));
   if (req.user) return next();
   res.redirect(303, '/entrar?voltar=' + encodeURIComponent(req.originalUrl));
 }

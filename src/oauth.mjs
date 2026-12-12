@@ -72,9 +72,9 @@ export function bearerUser(req) {
   if (!m) return null;
   const h = hash(m[1]);
   let row = db.prepare(`SELECT u.id, u.email, u.name, u.is_admin FROM oauth_tokens t JOIN users u ON u.id=t.user_id
-    WHERE t.token=? AND t.kind='access' AND t.expires_at>? AND u.disabled=0`).get(h, now());
+    WHERE t.token=? AND t.kind='access' AND t.expires_at>? AND u.disabled=0 AND u.minor=0`).get(h, now());
   if (!row) {
-    row = db.prepare('SELECT u.id, u.email, u.name, u.is_admin, t.id tid, t.full FROM api_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=? AND u.disabled=0').get(h);
+    row = db.prepare('SELECT u.id, u.email, u.name, u.is_admin, t.id tid, t.full FROM api_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=? AND u.disabled=0 AND u.minor=0').get(h);
     if (row) db.prepare('UPDATE api_tokens SET last_used=? WHERE id=?').run(now(), row.tid);
   }
   return row ? {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, full: !!row.full} : null;
@@ -120,11 +120,12 @@ export function mountOAuth(app) {
     const p = params(req.query), v = validate(req, res, p);
     if (!v) return;
     if (!req.user) return res.send(loginPage({next: req.originalUrl, note: `Entre para conectar <b>${esc(v.c.name)}</b> aos seus computadores.`}));
+    if (req.user.age !== 'ok') return res.redirect(303, '/idade?voltar=' + encodeURIComponent(req.originalUrl));
     res.send(consentPage({user: req.user, csrf: req.csrf, client: v.c, params: p, redirectHost: safeHost(p.redirect_uri)}));
   });
 
   app.post('/oauth/authorize', (req, res) => {
-    if (!req.user || req.body?._csrf !== req.csrf) return res.status(403).send(errorPage('Sessão expirada', 'Volte ao aplicativo e tente conectar de novo.'));
+    if (!req.user || req.user.age !== 'ok' || req.body?._csrf !== req.csrf) return res.status(403).send(errorPage('Sessão expirada', 'Volte ao aplicativo e tente conectar de novo.'));
     const p = params(req.body), v = validate(req, res, p);
     if (!v) return;
     const u = new URL(p.redirect_uri);
@@ -174,7 +175,7 @@ export function mountOAuth(app) {
     }
     if (b.grant_type === 'refresh_token') {
       const h = hash(String(b.refresh_token || ''));
-      const row = db.prepare(`SELECT t.* FROM oauth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=? AND t.kind='refresh' AND u.disabled=0`).get(h);
+      const row = db.prepare(`SELECT t.* FROM oauth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=? AND t.kind='refresh' AND u.disabled=0 AND u.minor=0`).get(h);
       if (!row || row.client_id !== c.id || row.expires_at < now()) return oauthErr(res, 400, 'invalid_grant', 'Refresh token inválido.');
       db.prepare('DELETE FROM oauth_tokens WHERE token=?').run(h); // rotation
       return res.json(issueTokens(c.id, row.user_id, row.scope));

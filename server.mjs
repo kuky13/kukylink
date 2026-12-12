@@ -90,6 +90,7 @@ app.get('/baixar', (req, res) => res.send(V.downloadPage(req.user)));
 app.get('/seguranca', (req, res) => res.send(V.securityPage(req.user)));
 app.get(['/privacidade', '/privacy'], (req, res) => res.send(V.privacyPage(req.user)));
 app.get(['/termos', '/terms'], (req, res) => res.send(V.termsPage(req.user)));
+app.get(['/guia', '/docs'], (req, res) => res.send(V.guidePage(req.user)));
 // ---------- "pague um cafezinho" (Pix donation) ----------
 const PIX_QR = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(PIX_CODE, {type: 'svg', margin: 1})).toString('base64');
 for (const p of ['/cafe', '/pix', '/doar']) app.get(p, (req, res) => res.send(V.cafePage(req.user, {qr: PIX_QR, code: PIX_CODE, pix: PIX})));
@@ -146,6 +147,10 @@ app.post('/criar-conta', (req, res) => {
   if (limited('signup:' + req.ip, 10, 3600e3)) return again('Muitas tentativas. Tente mais tarde.');
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return again('Preencha nome e um e-mail válido.');
   if (pw.length < 10) return again('A senha precisa ter pelo menos 10 caracteres.');
+  const age = ageFrom(b.nascimento);
+  if (age === null) return again('Preencha a sua data de nascimento.');
+  if (age < 18) return again(MINOR_MSG);
+  if (b.maior !== '1') return again('Marque a caixa confirmando que você tem 18 anos ou mais.');
   if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return again('Já existe uma conta com esse e-mail.');
   if (SIGNUP === 'invite') {
     const inv = db.prepare('SELECT * FROM invites WHERE code=? AND uses_left>0 AND (expires_at IS NULL OR expires_at>?)').get(code, now());
@@ -153,12 +158,59 @@ app.post('/criar-conta', (req, res) => {
     db.prepare('UPDATE invites SET uses_left=uses_left-1 WHERE code=?').run(code);
   }
   const id = randomUUID();
-  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at) VALUES(?,?,?,?,0,0,?)').run(id, email, name, hashPassword(pw), now());
+  db.prepare('INSERT INTO users(id,email,name,pass,is_admin,disabled,created_at,adult_at) VALUES(?,?,?,?,0,0,?,?)').run(id, email, name, hashPassword(pw), now(), now());
   audit(id, null, 'conta_criada', code ? 'convite ' + code : '', 'ok');
   startSession(res, id);
   welcome(id);
   // New accounts go to the Security page first, unless they came from an AI app's login.
   res.redirect(303, next === '/painel' ? '/painel/seguranca?m=novo' : next);
+});
+
+// ---------- age (ECA Digital) ----------
+// Simple self-declaration: allowed here because Kukylink has no adult-only content (art. 9 bans it only for that).
+// The birth date is used for this check and thrown away; only "declared 18+ at" is stored (art. 13).
+const MINOR_MSG = 'O Kukylink é só para maiores de 18 anos, porque dá a uma IA acesso aos arquivos e comandos de um computador. Se você tem menos de 18, peça para um adulto responsável usar com você.';
+function ageFrom(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
+  if (!m) return null;
+  const [y, mo, d] = m.slice(1).map(Number);
+  const t = new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'}).split('-').map(Number);
+  if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > 31 || y > t[0]) return null;
+  return t[0] - y - (t[1] < mo || (t[1] === mo && t[2] < d) ? 1 : 0);
+}
+const ageNext = v => { const n = safeNext(v); return n.startsWith('/idade') ? '/painel' : n; };
+app.get('/idade', (req, res) => {
+  if (!req.user) return res.redirect(303, '/entrar');
+  if (req.user.age === 'ok') return res.redirect(303, ageNext(req.query.voltar));
+  res.send(V.agePage({user: req.user, csrf: req.csrf, next: ageNext(req.query.voltar), blocked: req.user.age === 'minor'}));
+});
+app.post('/idade', checkCsrf, (req, res) => {
+  if (!req.user) return res.redirect(303, '/entrar');
+  if (req.user.age !== 'pending') return res.redirect(303, '/idade');
+  const next = ageNext(req.body.voltar), age = ageFrom(req.body.nascimento);
+  const again = error => res.status(400).send(V.agePage({user: req.user, csrf: req.csrf, next, error}));
+  if (age === null) return again('Preencha a sua data de nascimento.');
+  if (age >= 18) {
+    if (req.body.maior !== '1') return again('Marque a caixa confirmando que você tem 18 anos ou mais.');
+    db.prepare('UPDATE users SET adult_at=? WHERE id=?').run(now(), req.user.id);
+    audit(req.user.id, null, 'idade_confirmada', 'maior de 18', 'ok');
+    return res.redirect(303, next);
+  }
+  // Under 18: a brand-new account (no computers yet, made in the last day) is simply not created; an older one is blocked.
+  const u = db.prepare('SELECT created_at, (SELECT count(*) FROM devices WHERE user_id=users.id) n FROM users WHERE id=?').get(req.user.id);
+  if (u.n === 0 && now() - u.created_at < 864e5) {
+    deleteAccount(req.user.id); endSession(req, res);
+    return res.send(V.errorPage('Conta não criada', MINOR_MSG));
+  }
+  db.prepare('UPDATE users SET minor=1 WHERE id=?').run(req.user.id);
+  db.prepare('DELETE FROM sessions WHERE user_id=? AND csrf<>?').run(req.user.id, req.csrf);
+  audit(req.user.id, null, 'idade_menor', 'conta bloqueada', 'ok');
+  res.redirect(303, '/idade');
+});
+app.post('/idade/apagar', checkCsrf, (req, res) => {
+  if (req.user?.age !== 'minor') return res.redirect(303, '/idade');
+  deleteAccount(req.user.id); endSession(req, res);
+  res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados.'));
 });
 
 // ---------- dashboard ----------
@@ -248,6 +300,16 @@ app.post('/painel/tokens/:id/remover', requireUser, checkCsrf, (req, res) => {
   db.prepare('DELETE FROM api_tokens WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
   flash(req, 'Token apagado.'); res.redirect(303, '/painel');
 });
+function deleteAccount(uid) {
+  db.prepare('DELETE FROM audit WHERE user_id=?').run(uid);
+  db.prepare('DELETE FROM support WHERE user_id=?').run(uid);
+  db.prepare(`DELETE FROM outbox WHERE target IN (SELECT email FROM users WHERE id=? UNION SELECT recovery_email FROM users WHERE id=? UNION SELECT phone FROM users WHERE id=?)`).run(uid, uid, uid);
+  // Rows without a foreign key to users go by hand; the rest cascades (sessions, devices, tokens, identities, codes).
+  db.prepare('DELETE FROM traffic WHERE user_id=?').run(uid);
+  db.prepare('DELETE FROM pairings WHERE user_id=?').run(uid);
+  db.prepare('DELETE FROM login_flows WHERE user_id=?').run(uid);
+  db.prepare('DELETE FROM users WHERE id=?').run(uid);
+}
 app.post('/painel/atividade/apagar', requireUser, checkCsrf, (req, res) => {
   db.prepare('DELETE FROM audit WHERE user_id=?').run(req.user.id);
   flash(req, 'Histórico apagado.');
@@ -257,14 +319,7 @@ app.post('/painel/conta/apagar', requireUser, checkCsrf, (req, res) => {
   const u = db.prepare('SELECT pass, has_password FROM users WHERE id=?').get(req.user.id);
   const ok = u.has_password ? checkPassword(String(req.body.senha || ''), u.pass) : String(req.body.confirmar || '').trim().toUpperCase() === 'APAGAR';
   if (!ok) { flash(req, u.has_password ? 'Senha incorreta. A conta não foi apagada.' : 'Digite APAGAR para confirmar. A conta não foi apagada.'); return res.redirect(303, '/painel'); }
-  db.prepare('DELETE FROM audit WHERE user_id=?').run(req.user.id);
-  db.prepare('DELETE FROM support WHERE user_id=?').run(req.user.id);
-  db.prepare(`DELETE FROM outbox WHERE target IN (SELECT email FROM users WHERE id=? UNION SELECT recovery_email FROM users WHERE id=? UNION SELECT phone FROM users WHERE id=?)`).run(req.user.id, req.user.id, req.user.id);
-  // Rows without a foreign key to users go by hand; the rest cascades (sessions, devices, tokens, identities, codes).
-  db.prepare('DELETE FROM traffic WHERE user_id=?').run(req.user.id);
-  db.prepare('DELETE FROM pairings WHERE user_id=?').run(req.user.id);
-  db.prepare('DELETE FROM login_flows WHERE user_id=?').run(req.user.id);
-  db.prepare('DELETE FROM users WHERE id=?').run(req.user.id);
+  deleteAccount(req.user.id);
   endSession(req, res);
   res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados. Para remover o agente de um computador, rode nele o comando de instalação com "desinstalar".'));
 });

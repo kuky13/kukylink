@@ -52,6 +52,9 @@ addCols('api_tokens', [['full', 'INTEGER NOT NULL DEFAULT 0'], ['device_id', 'TE
 addCols('pairings', [['ai_token', 'TEXT']]);
 // Permissions chosen on the website (JSON {write, commands, approval, admin}); settings_at orders web vs. terminal changes.
 addCols('devices', [['settings', 'TEXT'], ['settings_at', 'INTEGER NOT NULL DEFAULT 0'], ['trust_user', 'TEXT'], ['trust_until', 'INTEGER']]);
+// Age (ECA Digital, Lei 15.211/2025): only the fact "declared 18+" and when is kept, never the birth date (art. 13, data minimization).
+// minor=1: the person declared under 18 on an existing account; it stays blocked (web, MCP, API keys) until deleted or reviewed by support.
+addCols('users', [['adult_at', 'INTEGER'], ['minor', 'INTEGER NOT NULL DEFAULT 0']]);
 
 export const now = () => Date.now();
 export const hash = t => createHash('sha256').update(t).digest('hex');

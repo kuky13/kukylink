@@ -1,5 +1,5 @@
 // Screens for two-step login, account recovery and the Security page.
-import {layout, esc, csrfField, copy, date, adminTabs, LOGO} from './views.mjs';
+import {layout, esc, csrfField, copy, date, adminTabs, LOGO, help} from './views.mjs';
 
 const MSG = {
   'codigo-enviado': ['ok', 'Código enviado. Ele vale 10 minutos.'],
@@ -107,11 +107,11 @@ export function securityPage({user, csrf, u, qr, secret, codes, left, others, ev
   const way = (logo, name, status, action) => `<div class="contact"><div class="way">${logo}<span><b>${name}</b><br>${status}</span></div><div>${action}</div></div>`;
   const prov = (p, name) => providers[p] || idOf(p) ? way(LOGO[p], name, idOf(p) ? `<span class="muted">${esc(idOf(p).email || idOf(p).username || '')}</span> <span class="badge yes">ligado</span>` : '<span class="muted">não ligado</span>',
     idOf(p) ? `<form method="post" action="/painel/seguranca/desligar/${p}" data-confirm="Desligar o login com ${name}?">${csrfField(csrf)}<button class="btn sm ghost">Desligar</button></form>` : `<a class="btn sm" href="/entrar/${p}?ligar=1">Ligar</a>`) : '';
-  const waysCard = `<section class="card" id="entrar"><h2>Formas de entrar</h2><p class="muted">Ligue quantas quiser. Todas continuam pedindo a verificação em 2 etapas, se ela estiver ativada.</p>
+  const waysCard = `<section class="card" id="entrar"><h2>Formas de entrar ${help('Formas de entrar', '<p>Os jeitos de entrar na sua conta: e-mail e senha, Google, Discord ou um código no WhatsApp.</p><p>Ter mais de um é bom: se perder um, ainda entra pelo outro.</p>', 'entrar')}</h2><p class="muted">Ligue quantas quiser. Todas continuam pedindo a verificação em 2 etapas, se ela estiver ativada.</p>
 ${prov('google', 'Google')}${prov('discord', 'Discord')}
 ${way(LOGO.whatsapp, 'Código no WhatsApp', u.phone && u.phone_verified ? `<span class="muted">${esc(mask.phone(u.phone))}</span> <span class="badge yes">ligado</span>` : '<span class="muted">confirme seu número em Contatos, abaixo</span>', u.phone && u.phone_verified ? '' : '<a class="btn sm ghost" href="#contatos">Configurar</a>')}
 ${way(LOGO.email, 'E-mail e senha', u.has_password ? `<span class="muted">${esc(u.email)}</span> <span class="badge yes">ligado</span>` : '<span class="muted">sem senha ainda</span>', u.has_password ? '' : '<a class="btn sm ghost" href="/painel#conta">Criar senha</a>')}</section>`;
-  const noticeCard = `<section class="card" id="avisos"><h2>Onde receber avisos de segurança</h2>
+  const noticeCard = `<section class="card" id="avisos"><h2>Onde receber avisos de segurança ${help('Avisos de segurança', '<p>Quando algo importante acontece na sua conta (alguém entrou, um computador novo foi aprovado, uma senha mudou), a gente te avisa nos canais marcados aqui.</p><p>Se você receber um aviso e não foi você, troque a senha na hora.</p>', 'avisos')}</h2>
 <p class="muted">Avisamos na hora quando alguém entra na sua conta, cria uma chave de acesso, conecta um computador ou uma IA, muda a senha ou a verificação em 2 etapas. Escolha um, dois ou os três.</p>
 <form method="post" action="/painel/seguranca/avisos" class="form">${csrfField(csrf)}<div class="pickers">${notices.map(c => `<label class="pick${c.ready ? '' : ' off'}"><input type="checkbox" name="canal" value="${c.id}"${c.on && c.ready ? ' checked' : ''}${c.ready ? '' : ' disabled'}>${LOGO[c.id]}<span><b>${c.label}</b><br><small class="muted">${c.ready ? esc(c.id === 'email' ? c.target : c.id === 'whatsapp' ? mask.phone(c.target) : 'mensagem direta do bot') : c.id === 'whatsapp' ? 'confirme o número em Contatos' : 'ligue o Discord em Formas de entrar'}</small></span></label>`).join('')}</div>
 <div class="row"><button class="btn sm">Salvar</button></div></form>
@@ -119,15 +119,15 @@ ${way(LOGO.email, 'E-mail e senha', u.has_password ? `<span class="muted">${esc(
   const score = [u.totp_enabled, u.email_verified, u.recovery_email_verified || u.phone_verified].filter(Boolean).length;
   const check = (ok, text) => `<li class="${ok ? 'done' : 'todo'}">${ok ? '✓' : '○'} ${text}</li>`;
   return layout({title: 'Segurança da conta', user: {...user, csrf}, body: `<h1 class="pagetitle">Segurança da conta</h1>${flash(msg)}
-<section class="card"><h2>Nível de proteção: ${['baixo', 'médio', 'bom', 'excelente'][score]}</h2>
+<section class="card"><h2>Nível de proteção: ${['baixo', 'médio', 'bom', 'excelente'][score]} ${help('Nível de proteção', '<p>Uma nota para a segurança da sua conta. Ela sobe quando você liga a verificação em 2 etapas e cadastra um jeito de recuperar a conta.</p>', 'seguranca')}</h2>
 <ul class="checklist">${check(u.totp_enabled, '<a href="#2fa">Verificação em 2 etapas</a> com app autenticador')}${check(u.email_verified, '<a href="#contatos">E-mail principal confirmado</a>')}${check(u.recovery_email_verified || u.phone_verified, '<a href="#contatos">E-mail de recuperação ou telefone confirmado</a>')}</ul></section>
 
-${codes ? `<section class="card secret" id="codigos"><h2>Seus códigos de recuperação</h2><p><b>Guarde agora</b> (imprima ou salve num gerenciador de senhas). Cada código funciona uma vez, quando você estiver sem o celular. Eles não serão mostrados de novo.</p>
+${codes ? `<section class="card secret" id="codigos"><h2>Seus códigos de recuperação ${help('Códigos de recuperação', '<p>São códigos de emergência. Se você perder o celular com o app autenticador, um destes códigos te deixa entrar.</p><p>Guarde num lugar seguro, como um papel na gaveta. Cada código só funciona uma vez.</p>', '2etapas')}</h2><p><b>Guarde agora</b> (imprima ou salve num gerenciador de senhas). Cada código funciona uma vez, quando você estiver sem o celular. Eles não serão mostrados de novo.</p>
 <div class="rcodes">${codes.map(c => `<code>${esc(c)}</code>`).join('')}</div>${copy(codes.join('\n'), 'copiar todos')}</section>` : ''}
 
 ${waysCard}
 
-<section class="card" id="2fa"><h2>Verificação em 2 etapas</h2>
+<section class="card" id="2fa"><h2>Verificação em 2 etapas ${help('Verificação em 2 etapas', '<p>Além da senha, a conta pede um número de 6 dígitos que muda a cada 30 segundos num app do seu celular (Google Authenticator, por exemplo).</p><p>Assim, mesmo que alguém descubra sua senha, não consegue entrar.</p>', '2etapas')}</h2>
 ${u.totp_enabled ? `<p><span class="badge yes">ativada</span> O login pede a senha e o código do app autenticador. Códigos de recuperação restantes: <b>${left}</b>.</p>
 <details id="codigos"><summary>Gerar novos códigos de recuperação</summary><form method="post" action="/painel/seguranca/codigos" class="form inline-form">${csrfField(csrf)}${pw}<button class="btn sm">Gerar novos</button></form></details>
 <details><summary>Desligar a verificação em 2 etapas</summary><form method="post" action="/painel/seguranca/2fa/desativar" class="form inline-form" data-confirm="Desligar a verificação em 2 etapas? Sua conta fica menos protegida.">${csrfField(csrf)}${pw}<label>Código do app ou de recuperação${codeInput()}</label><button class="btn sm danger">Desligar</button></form></details>`
@@ -141,7 +141,7 @@ Não dá para escanear? Digite esta chave no app (tipo: baseada em tempo):${copy
 <form method="post" action="/painel/seguranca/2fa/iniciar">${csrfField(csrf)}<button class="btn">Configurar com app autenticador</button></form>`}
 </section>
 
-<section class="card" id="contatos"><h2>Contatos de recuperação</h2>
+<section class="card" id="contatos"><h2>Contatos de recuperação ${help('Contatos de recuperação', '<p>Um e-mail ou telefone extra para recuperar a conta se você esquecer a senha.</p>', 'entrar')}</h2>
 <p class="muted">Usados para recuperar a conta se você perder a senha ou o celular, e para avisos de segurança.${emailReady ? '' : ' <b>O envio de e-mails ainda está sendo configurado.</b>'}</p>
 <div class="contact"><div><b>E-mail principal</b><br>${esc(u.email)} ${u.email_verified ? '<span class="badge yes">confirmado</span>' : '<span class="badge">não confirmado</span>'}</div>
 ${u.email_verified ? '' : `<div><form method="post" action="/painel/seguranca/email/enviar">${csrfField(csrf)}<button class="btn sm" ${emailReady ? '' : 'disabled'}>Enviar código</button></form>
@@ -162,10 +162,10 @@ ${u.phone ? `<form method="post" action="/painel/seguranca/remover/telefone" cla
 
 ${noticeCard}
 
-<div class="cols"><section class="card" id="sessoes"><h2>Sessões</h2><p>${others ? `Sua conta está aberta em mais <b>${others}</b> navegador(es) além deste.` : 'Sua conta está aberta só neste navegador.'}</p>
+<div class="cols"><section class="card" id="sessoes"><h2>Sessões ${help('Sessões', '<p>Cada navegador ou aparelho em que você entrou na conta. Se aparecer um que você não reconhece, encerre e troque a senha.</p>', 'entrar')}</h2><p>${others ? `Sua conta está aberta em mais <b>${others}</b> navegador(es) além deste.` : 'Sua conta está aberta só neste navegador.'}</p>
 ${others ? `<form method="post" action="/painel/seguranca/sessoes">${csrfField(csrf)}<button class="btn sm ghost">Sair de todos os outros</button></form>` : ''}
 <p class="muted">Para trocar a senha, use <a href="/painel">Painel → Conta e senha</a>.</p></section>
-<section class="card"><h2>Atividade de segurança</h2>${events.length ? `<table class="log" id="atividade-seg">${events.map((e, i) => `<tr${i >= 5 ? ' class="more"' : ''}><td>${date(e.ts)}</td><td>${esc(EVENT[e.action] || e.action.replaceAll('_', ' '))}</td></tr>`).join('')}</table>${events.length > 5 ? `<button type="button" class="btn sm ghost showmore" data-showmore="atividade-seg" data-less="Exibir menos">Exibir mais (${events.length - 5})</button>` : ''}` : '<p class="muted">Nada ainda.</p>'}</section></div>
+<section class="card"><h2>Atividade de segurança ${help('Atividade de segurança', '<p>Um diário das coisas importantes da conta: entradas, senhas trocadas, 2 etapas ligada ou desligada.</p>', 'avisos')}</h2>${events.length ? `<table class="log" id="atividade-seg">${events.map((e, i) => `<tr${i >= 5 ? ' class="more"' : ''}><td>${date(e.ts)}</td><td>${esc(EVENT[e.action] || e.action.replaceAll('_', ' '))}</td></tr>`).join('')}</table>${events.length > 5 ? `<button type="button" class="btn sm ghost showmore" data-showmore="atividade-seg" data-less="Exibir menos">Exibir mais (${events.length - 5})</button>` : ''}` : '<p class="muted">Nada ainda.</p>'}</section></div>
 <p class="muted small">Quer sair do Kukylink? <a href="/painel#apagar-conta">Apagar minha conta</a> apaga tudo na hora.</p>`});
 }
 

@@ -180,3 +180,6 @@ document.querySelectorAll('[data-showmore]').forEach(b => {
   const t = document.getElementById(b.dataset.showmore), more = b.textContent;
   b.addEventListener('click', () => { const open = t.classList.toggle('open'); b.textContent = open ? b.dataset.less : more; });
 });
+
+// Guide index: open on wide screens, folded on phones so the content comes first.
+document.querySelectorAll('[data-open-wide]').forEach(d => { if (matchMedia('(min-width: 861px)').matches) d.open = true; });

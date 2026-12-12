@@ -294,3 +294,34 @@ html{scrollbar-color:#3d3644 transparent}
 .tabs.sub .tablist{margin-top:4px}.tabs.sub .tablist button{font-size:.9em;padding:6px 12px}
 details.manual{margin-top:12px;border-top:1px solid #ffffff14;padding-top:10px}details.manual summary{cursor:pointer;color:#b7b0c0;font-size:.95em}details.manual[open] summary{margin-bottom:8px}
 .tablist button.on svg.logo{filter:brightness(0) opacity(.8)}
+
+/* help "?" buttons and their popovers */
+.help{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff0d;color:#cfc8d8;font:700 12px/1 inherit;cursor:pointer;vertical-align:middle;margin-left:6px;padding:0;transition:background .15s,color .15s}
+.help:hover,.help:focus-visible{background:#ff7a1a;color:#140c06;border-color:#ff7a1a}
+.help.static{cursor:default}
+.helppop{max-width:min(420px,calc(100vw - 32px));border:1px solid #ffffff22;border-radius:16px;background:#1b1520;color:#ece6f2;padding:18px 20px 16px;box-shadow:0 20px 60px #000a;font-size:15px;line-height:1.5;text-align:left;font-weight:400}
+.helppop::backdrop{background:#0006}
+.helppop b:first-of-type{display:block;font-size:17px;margin-bottom:6px;padding-right:24px}
+.helppop p{margin:6px 0}.helppop ul{margin:6px 0;padding-left:20px}
+.helppop .x{position:absolute;top:10px;right:12px;background:none;border:0;color:#b7b0c0;font-size:22px;cursor:pointer;line-height:1}
+.helppop .more{display:inline-block;margin-top:8px;color:#ff8a3d}
+.permhelp{margin:4px 0 8px;color:#b7b0c0;font-size:.92em}
+label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}label.check input{width:auto;margin-top:4px}
+.tablist button.on svg.logo.color{filter:none}
+
+/* beginner's guide */
+.guide{display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:start}
+.gtoc{position:sticky;top:16px;font-size:.93em}.gtoc ol{list-style:none;padding:0;margin:0;display:grid;gap:2px}
+.gtoc a{display:block;padding:6px 10px;border-radius:10px;color:#cfc8d8;text-decoration:none}.gtoc a:hover{background:#ffffff0d;color:#fff}
+.gbody{max-width:780px}.gbody .lead{font-size:1.1em;color:#d9d2e2}
+.gsec{padding-top:12px;border-top:1px solid #ffffff12;margin-top:22px;scroll-margin-top:16px}
+.gsec h2{display:flex;align-items:center;gap:10px}.gemoji{font-size:1.2em}
+.gsec p,.gsec li,.gsec dd{line-height:1.65;font-size:1.03em}
+.gsteps{counter-reset:s;list-style:none;padding:0}.gsteps li{counter-increment:s;position:relative;padding:6px 0 6px 40px}
+.gsteps li::before{content:counter(s);position:absolute;left:0;top:4px;width:28px;height:28px;border-radius:50%;background:#ff7a1a;color:#140c06;font-weight:800;display:grid;place-items:center}
+.gdl dt{font-weight:700;margin-top:10px}.gdl dd{margin:2px 0 0 0;color:#d9d2e2}
+.gtip,.gwarn{border-radius:12px;padding:10px 14px;margin:12px 0}.gtip{background:#ff7a1a14;border:1px solid #ff7a1a40}.gwarn{background:#ff3b3014;border:1px solid #ff3b3045}
+.gex li{margin:4px 0}.gsec .logo{vertical-align:-3px}
+@media (max-width:860px){.guide{grid-template-columns:1fr}.gtoc{position:static}}
+.gtoc summary{cursor:pointer;list-style:none;margin-bottom:8px}.gtoc summary::-webkit-details-marker{display:none}
+@media (max-width:860px){.gtoc{border:1px solid #ffffff1a;border-radius:14px;padding:12px 14px}}
