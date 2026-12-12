@@ -173,3 +173,9 @@ document.querySelectorAll('.pillnav').forEach(n => {
   f(); n.addEventListener('scroll', f, {passive: true}); addEventListener('resize', f);
   n.querySelector('a.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
 });
+
+// "Exibir mais" on long lists (recent activity shows 5 rows at first).
+document.querySelectorAll('[data-showmore]').forEach(b => {
+  const t = document.getElementById(b.dataset.showmore), more = b.textContent;
+  b.addEventListener('click', () => { const open = t.classList.toggle('open'); b.textContent = open ? b.dataset.less : more; });
+});
