@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.10.3';
+const VERSION = '3.11.0';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -315,6 +315,7 @@ async function daemon() {
   let ws;
   try { ws = new Workspace(c.workspace, {write: c.allow_write, commands: c.allow_commands}); ws.adminMode = adminMode(c); ws.approval = approvalMode(c); }
   catch (e) { log('pasta inválida: ' + e.message); setState({connected: false, error: 'pasta inválida: ' + e.message}); return; }
+  installLauncher(); // keeps the "kukylink" command (and its PATH entry) for installs made before it existed
   log(`iniciado v${VERSION} · pasta ${ws.root} · edição ${ws.write ? 'sim' : 'não'} · comandos ${ws.commands ? 'sim' : 'não'} · admin ${ws.adminMode}`);
   let connected = false, backoff = 2000, nextUpdate = Date.now() + 60_000, lastPush = 0;
   while (true) {
@@ -584,7 +585,7 @@ async function setup(flags) {
   if (c.ai_token) out(aiHelp(launcher));
   out(`\n  Outras IAs (Claude, ChatGPT): ${C.o(c.server + '/painel')}`);
   const k = launcher === 'kukylink' ? 'kukylink' : NPX;
-  out(`  Mudar permissões aqui: ${C.o(k + ' painel')}  ${C.d('·  todos os comandos: ' + k + ' ajuda')}`);
+  out(`  Painel no terminal: ${C.o(k)}${WIN ? C.d(' (num terminal novo)') : ''}  ${C.d('·  todos os comandos: ' + k + ' ajuda')}`);
   out(C.d('  Atualiza sozinho: assim que sai uma versão nova ela é instalada em segundos.\n'));
 }
 
@@ -596,9 +597,15 @@ function installLauncher() {
     if (WIN) {
       const f = path.join(APP, 'kukylink.cmd');
       fs.writeFileSync(f, `@echo off\r\n"${process.execPath}" "${INSTALLED}" %*\r\n`);
-      return f;
+      // So "kukylink" works in any new terminal: add the app folder to the user's PATH once (never the system PATH).
+      if (!ENV('HOME') && !(process.env.PATH || '').toLowerCase().split(';').includes(APP.toLowerCase())) {
+        const ps = `$p=[Environment]::GetEnvironmentVariable('Path','User'); if(-not $p){$p=''}; if(($p -split ';') -notcontains '${APP.replace(/'/g, "''")}'){[Environment]::SetEnvironmentVariable('Path',($p.TrimEnd(';')+';${APP.replace(/'/g, "''")}').TrimStart(';'),'User')}`;
+        try { spawn('powershell', ['-NoProfile', '-Command', ps], {stdio: 'ignore', windowsHide: true}).on('error', () => {}); } catch {}
+      }
+      return 'kukylink';
     }
-    const bin = ENV('HOME') ? path.join(DIR, 'bin') : path.join(HOME, '.local', 'bin'), f = path.join(bin, 'kukylink');
+    // Termux keeps ~/.local/bin off the PATH; its own bin folder is always on it.
+    const bin = ENV('HOME') ? path.join(DIR, 'bin') : ANDROID && process.env.PREFIX ? path.join(process.env.PREFIX, 'bin') : path.join(HOME, '.local', 'bin'), f = path.join(bin, 'kukylink');
     fs.mkdirSync(bin, {recursive: true});
     fs.writeFileSync(f, `#!/bin/sh\nexec "${process.execPath}" "${INSTALLED}" "$@"\n`, {mode: 0o755});
     return (process.env.PATH || '').split(':').includes(bin) ? 'kukylink' : f;
@@ -677,12 +684,22 @@ function permRows(c) {
     `${pad(C.b('Pelo site'), 12)}${c.web_control === false ? C.d('○ site não pode mudar') : C.g('● o site pode mudar')}`,
   ];
 }
+const autostartOn = () => NO_SERVICE ? false : WIN ? fs.existsSync(startupVbs()) : ANDROID ? fs.existsSync(TERMUX_BOOT)
+  : MAC ? fs.existsSync(plistPath) : fs.existsSync(unitPath);
+const lastEvent = () => { try { const l = fs.readFileSync(LOG, 'utf8').trim().split('\n').pop() || ''; return l.replace(/^(\S{10})T(\S{5})\S*/, '$1 $2'); } catch { return ''; } };
+function connState() {
+  const s = readJson(STATE), pid = readPid(), run = !!(pid && alive(pid));
+  return {run, connected: run && !!s.connected, error: s.error};
+}
 function panelText() {
-  const c = conf(), s = readJson(STATE), pid = readPid(), run = pid && alive(pid);
+  const c = conf(), k = connState();
   const title = C.o(C.b('kukylink')) + C.d(' v' + VERSION);
   if (!c.token) return box(title, [C.r('○ Não pareado'), C.d('Rode: ' + NPX)]);
-  const st = run ? (s.connected ? C.g('● Conectado') : C.r('○ Sem conexão') + (s.error ? C.d(` (${s.error})`) : '')) : C.r('○ Parado');
-  return box(title, [`${st}  ${C.d('·')}  ${C.b(c.name || os.hostname())}`, `${pad(C.b('Pasta'), 12)}${c.workspace}`, '-', ...permRows(c), '-', C.d(`Painel web: ${c.server}/painel`)]);
+  const st = k.run ? (k.connected ? C.g('● Conectado') : C.r('○ Sem conexão') + (k.error ? C.d(` (${k.error})`) : '')) : C.r('○ Parado');
+  const ev = lastEvent();
+  return box(title, [`${st}  ${C.d('·')}  ${C.b(c.name || os.hostname())}`, `${pad(C.b('Pasta'), 12)}${c.workspace}`,
+    `${pad(C.b('Ao ligar'), 12)}${autostartOn() ? C.g('● inicia sozinho') : C.d('○ não inicia sozinho')}`, '-', ...permRows(c), '-',
+    ...(ev ? [C.d('Último: ' + (ev.length > 60 ? ev.slice(0, 59) + '…' : ev))] : []), C.d(`Painel web: ${c.server}/painel`)]);
 }
 async function status() { out('\n' + panelText() + '\n'); }
 
@@ -699,46 +716,90 @@ function setPerm(key, value) {
 }
 const WARN_ALL = 'Qualquer IA da sua conta poderá ler, mudar e apagar arquivos e rodar comandos no computador inteiro, sem pedir.';
 
+// Interactive panel: opens with plain "kukylink" on a terminal. Every action is one key.
 async function painel() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return status();
   if (!conf().token) return status();
   const rl = await import('node:readline');
   rl.emitKeypressEvents(process.stdin);
   process.stdin.setRawMode(true);
-  let msg = '', confirmAll = false;
-  const menu = () => [
-    `${C.o('1')} Edição   ${C.o('2')} Comandos   ${C.o('3')} Aprovação   ${C.o('4')} Admin   ${C.o('5')} Controle pelo site`,
-    `${C.o('T')} ${y('Sempre permitir tudo')}   ${C.o('P')} Padrão   ${C.o('L')} Logs   ${C.o('R')} Reiniciar   ${C.o('Q')} Sair`].join('\n  ');
+  let msg = '', ask = null, busy = false;
+  // Stopped when the panel opens: offer to start it right away.
+  if (!connState().run) ask = {text: C.b('O Kukylink está parado.') + ' Iniciar agora?' + C.b('  [S/n]'), yes: 'start', dflt: true};
+  const key = (k, t) => `${C.o(k)} ${t}`;
+  const menu = () => {
+    const run = connState().run;
+    return [C.d('Conexão    ') + [run ? key('S', 'Parar') : key('S', 'Iniciar'), key('R', 'Reconectar'), key('D', 'Desconectar'), key('W', 'Abrir painel web')].join('   '),
+      C.d('Permissões ') + [key('1', 'Edição'), key('2', 'Comandos'), key('3', 'Aprovação'), key('4', 'Admin'), key('5', 'Site')].join('   '),
+      C.d('           ') + [key('T', y('Sempre permitir tudo')), key('P', 'Padrão')].join('   '),
+      C.d('Outros     ') + [key('L', 'Logs'), key('U', 'Atualizar'), key('?', 'Ajuda'), key('Q', 'Sair')].join('   ')].join('\n  ');
+  };
   const draw = () => {
     process.stdout.write('\x1b[2J\x1b[H');
     out('\n' + panelText());
     out('\n  ' + menu());
-    out('\n  ' + (confirmAll ? y('Liberar TUDO? ') + WARN_ALL + C.b('  [s/N]') : msg));
+    out('\n  ' + (ask ? ask.text : msg));
   };
-  const timer = setInterval(draw, 2000);
+  const actions = {
+    async start() { msg = C.d('Iniciando…'); draw(); installSelf(); await startBackground(); msg = (await waitConnected()) ? C.g('● Conectado') : C.r('○ Não conectou; veja os logs (L)'); },
+    async stop() { msg = C.d('Parando…'); draw(); await stopBackground(); setState({connected: false, stopped: true}); msg = C.d('Parado. Volta sozinho no próximo login, se "Ao ligar" estiver ligado.'); },
+    async reconnect() {
+      msg = C.d('Reconectando…'); draw(); installSelf();
+      if (!autostartOn()) await enableAutostart();
+      await stopBackground(); await startBackground();
+      msg = (await waitConnected()) ? C.g('● Reconectado') + C.d(' e inicia sozinho ao ligar') : C.r('○ Não conectou; veja os logs (L)');
+    },
+    async disconnect() {
+      msg = C.d('Desconectando…'); draw(); await stopBackground(); await disableAutostart(); setState({connected: false, stopped: true});
+      msg = C.d('Desconectado: parado e não inicia sozinho. Para voltar: R (Reconectar).');
+    },
+    async tudo() { msg = setPerm('tudo') + ' ' + y('Tudo liberado.'); },
+    async update() {
+      msg = C.d('Procurando versão nova…'); draw();
+      const v = await fetchUpdate(conf().server, 8000);
+      if (!v) { msg = C.g(`✓ Você já tem a versão mais nova (v${VERSION}).`); return; }
+      if (connState().run) { await stopBackground(); await startBackground(); }
+      msg = C.g(`✓ Atualizado para v${v}.`) + ' Feche (Q) e abra o painel de novo para ver as novidades.';
+    },
+  };
+  const timer = setInterval(() => { if (!busy) draw(); }, 2000);
   draw();
   await new Promise(resolve => {
-    process.stdin.on('keypress', async (str, key = {}) => {
-      const k = (str || '').toLowerCase();
-      if (key.ctrl && key.name === 'c') return resolve();
-      if (confirmAll) { confirmAll = false; msg = k === 's' || k === 'y' ? setPerm('tudo') + ' ' + y('Tudo liberado.') : C.d('Cancelado.'); return draw(); }
-      const c = conf();
-      if (k === 'q' || key.name === 'escape') return resolve();
-      if (k === '1') msg = setPerm('allow_write', !c.allow_write);
-      else if (k === '2') msg = setPerm('allow_commands', !c.allow_commands);
-      else if (k === '3') msg = setPerm('command_approval', approvalMode(c) === 'always' ? 'ask' : 'always');
-      else if (k === '4') msg = setPerm('admin', {off: 'ask', ask: 'always', always: 'off'}[adminMode(c)]);
-      else if (k === '5') msg = setPerm('web', c.web_control === false);
-      else if (k === 't') confirmAll = true;
-      else if (k === 'p') msg = setPerm('padrao');
-      else if (k === 'r') { msg = C.d('Reiniciando…'); draw(); await stopBackground(); await startBackground(); msg = (await waitConnected()) ? C.g('● Reconectado') : C.r('○ Não conectou; veja os logs (L)'); }
-      else if (k === 'l') { const lines = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-8) : []; msg = C.d(lines.join('\n  ') || '(sem registros)'); }
-      draw();
+    process.stdin.on('keypress', async (str, k = {}) => {
+      if (busy) return;
+      const ch = (str || '').toLowerCase();
+      if (k.ctrl && k.name === 'c') return resolve();
+      busy = true;
+      try {
+        if (ask) {
+          const a = ask; ask = null;
+          const yes = ch === 's' || ch === 'y' || (k.name === 'return' && a.dflt);
+          if (yes) await actions[a.yes](); else msg = C.d('Cancelado.');
+          return;
+        }
+        const c = conf();
+        if (ch === 'q' || k.name === 'escape') return resolve();
+        if (ch === 's') await (connState().run ? actions.stop() : actions.start());
+        else if (ch === 'r') await actions.reconnect();
+        else if (ch === 'd') ask = {text: y('Desconectar?') + ' O Kukylink para e não inicia sozinho até você reconectar.' + C.b('  [s/N]'), yes: 'disconnect'};
+        else if (ch === 'w') { openBrowser(c.server + '/painel'); msg = C.g('✓ Abrindo ') + c.server + '/painel'; }
+        else if (ch === '1') msg = setPerm('allow_write', !c.allow_write);
+        else if (ch === '2') msg = setPerm('allow_commands', !c.allow_commands);
+        else if (ch === '3') msg = setPerm('command_approval', approvalMode(c) === 'always' ? 'ask' : 'always');
+        else if (ch === '4') msg = setPerm('admin', {off: 'ask', ask: 'always', always: 'off'}[adminMode(c)]);
+        else if (ch === '5') msg = setPerm('web', c.web_control === false);
+        else if (ch === 't') ask = {text: y('Liberar TUDO? ') + WARN_ALL + C.b('  [s/N]'), yes: 'tudo'};
+        else if (ch === 'p') msg = setPerm('padrao');
+        else if (ch === 'u') await actions.update();
+        else if (ch === 'l') { const lines = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-8) : []; msg = C.d(lines.join('\n  ') || '(sem registros)'); }
+        else if (ch === '?' || ch === 'h') msg = C.d(`Comandos sem painel: kukylink ajuda  ·  1-5 trocam cada permissão  ·  T libera tudo  ·  P volta ao padrão`);
+      } finally { busy = false; draw(); }
     });
   });
   clearInterval(timer);
   process.stdin.setRawMode(false); process.stdin.pause();
-  out('');
+  process.stdout.write('\x1b[2J\x1b[H');
+  out(panelText() + C.d('\n  Até mais! Abra de novo com: kukylink\n'));
 }
 
 function parseArgs(argv) {
@@ -756,7 +817,9 @@ function parseArgs(argv) {
 
 async function main() {
   const {pos, flags} = parseArgs(process.argv.slice(2));
-  const cmd = (pos[0] || 'remote').toLowerCase();
+  // Plain "kukylink" on a terminal opens the panel once this computer is set up; otherwise it installs and pairs.
+  const ready = conf().token && conf().ai_token;
+  const cmd = (pos[0] || (ready && !Object.keys(flags).length && process.stdin.isTTY && process.stdout.isTTY ? 'painel' : 'remote')).toLowerCase();
   if (await migrateLegacy()) {
     // An old daemon that just self-updated: hand over to the new install and leave.
     if (cmd === 'run') { await startBackground(); await finishLegacy(); process.exit(0); }
@@ -776,7 +839,7 @@ async function main() {
   switch (cmd) {
     case 'atualizar': case 'update':
       return out(`  ${C.g('✓')} Kukylink v${VERSION}, a versão mais nova.` + (conf().token ? '' : ` Para instalar: ${NPX}`));
-    case 'remote': case 'setup': case 'instalar': case 'conectar': return setup(flags);
+    case 'remote': case 'setup': case 'instalar': case 'conectar': case 'parear': return setup(flags);
     case 'run': return daemon();
     case 'ia': case 'ai': return out(conf().ai_token ? aiHelp() : `  A IA deste computador ainda não foi liberada. Rode: ${NPX}`);
     case 'computadores': case 'devices': return callTool('list_devices', {});
@@ -854,7 +917,7 @@ async function main() {
     default: {
       const row = (a, b) => `  ${C.o(pad(a, 24))} ${b}`;
       out(`\n  ${C.o(C.b('kukylink'))} ${C.d('v' + VERSION)}  ${C.d('·')}  use: ${C.d(NPX)} <comando>  ${C.d('(ou só "kukylink <comando>")')}\n`);
-      out(C.b('  Básico')); [['(nada)', 'instala, pareia e roda em segundo plano'], ['painel', 'painel interativo com status e permissões'], ['status', 'mostra se está conectado'],
+      out(C.b('  Básico')); [['(nada)', 'abre o painel (ou instala e pareia, na primeira vez)'], ['painel', 'painel interativo: conexão, permissões, logs'], ['instalar', 'pareia de novo / repara a instalação'], ['status', 'mostra se está conectado'],
         ['stop | start', 'para / inicia'], ['logs', 'últimos registros'], ['pasta DIR', 'troca a pasta da IA'], ['atualizar', 'instala a versão mais nova agora'], ['desinstalar', 'remove deste computador']].forEach(r => out(row(...r)));
       out(C.b('\n  Permissões')); [['edicao on|off', 'deixa a IA criar e mudar arquivos'], ['comandos on|off', 'deixa a IA rodar comandos'], ['aprovacao pedir|sempre', 'pedir cada comando no painel, ou sempre permitir'],
         ['admin on|sempre|off', 'computador inteiro: com aprovação, sempre, ou nunca'], ['liberar-tudo', y('sempre permitir tudo (sem pedir)')], ['padrao', 'volta ao padrão seguro'], ['site on|off', 'deixa ou não o site mudar estas permissões']].forEach(r => out(row(...r)));

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Falha de segurança (privado)
+    url: https://github.com/kuky13/kukylink/security/advisories/new
+    about: Não abra issue pública para falhas de segurança.
+  - name: Suporte pelo site
+    url: https://mcp.kuky.solutions/painel
+    about: Dúvidas sobre a sua conta ou o seu computador.

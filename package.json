@@ -1,1 +1,38 @@
-{"name": "drippy-mcp", "version": "3.10.3", "private": true, "license": "MIT", "type": "module", "scripts": {"start": "node server.mjs", "test": "node --test test/"}, "engines": {"node": ">=22.5"}, "dependencies": {"@modelcontextprotocol/sdk": "^1.32.2", "express": "^5.3.0", "nodemailer": "^10.6.4", "qrcode": "^1.5.4", "zod": "^3.25.76"}, "repository": "https://github.com/kuky13/kukylink"}
+{
+  "name": "drippy-mcp",
+  "version": "3.11.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch scripts/dev.mjs server",
+    "admin": "node scripts/dev.mjs admin",
+    "agente": "node scripts/dev.mjs agente"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "nodemailer": "^10.6.4",
+    "qrcode": "^1.5.4",
+    "zod": "^3.25.76"
+  },
+  "repository": "https://github.com/kuky13/kukylink",
+  "description": "Conecte Claude, ChatGPT e outras IAs aos arquivos do seu computador e celular por MCP, só na pasta que você liberar.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "chatgpt",
+    "ai",
+    "files",
+    "remote",
+    "agent",
+    "oauth"
+  ],
+  "homepage": "https://mcp.kuky.solutions",
+  "bugs": "https://github.com/kuky13/kukylink/issues"
+}
