@@ -29,8 +29,10 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('submit', e => {
-  const msg = e.target.dataset.confirm;
-  if (msg) { haptic('warn'); if (!confirm(msg)) { e.preventDefault(); return; } }
+  const f = e.target, msg = f.dataset.confirm;
+  // Risky actions ask first in the site's own dialog; once confirmed, the same submit goes through.
+  if (msg && !f.dataset.ok) { e.preventDefault(); askConfirm(f, e.submitter); return; }
+  delete f.dataset.ok;
   // One click is enough: the button shows it is working and can't send twice.
   const btn = e.submitter && e.submitter.matches('button') ? e.submitter : null;
   if (!btn || btn.classList.contains('link')) return;
@@ -233,3 +235,25 @@ document.addEventListener('click', e => {
 
 // Popover help: also closes with a tap outside on older iOS that lacks light dismiss.
 document.addEventListener('toggle', e => { if (e.target.matches?.('.helppop') && e.newState === 'open') haptic('tap'); }, true);
+
+// Confirmation dialog for forms with data-confirm (title, text, button label, optional link to check something first).
+let confirmBox;
+function askConfirm(form, submitter) {
+  haptic('warn');
+  if (!confirmBox) {
+    confirmBox = document.createElement('dialog'); confirmBox.className = 'confirm';
+    confirmBox.innerHTML = '<form method="dialog"><h2></h2><p></p><a class="more"></a><div class="actions"><button class="btn ghost" value="no">Cancelar</button><button class="btn" value="yes"></button></div></form>';
+    document.body.append(confirmBox);
+    confirmBox.addEventListener('click', e => { if (e.target === confirmBox) confirmBox.close('no'); }); // tap outside = cancel
+  }
+  const d = form.dataset, ok = confirmBox.querySelector('[value=yes]'), link = confirmBox.querySelector('a.more');
+  confirmBox.querySelector('h2').textContent = d.confirmTitle || 'Tem certeza?';
+  confirmBox.querySelector('p').textContent = d.confirm;
+  ok.textContent = d.confirmOk || 'Confirmar';
+  ok.classList.toggle('danger', !d.confirmOk || /apagar|remover|liberar|sair|desligar|revogar/i.test(d.confirmOk + ' ' + d.confirm.slice(0, 40)));
+  link.hidden = !d.confirmLink; if (d.confirmLink) { link.href = d.confirmLink; link.textContent = d.confirmLinkText || 'Saber mais'; }
+  confirmBox.returnValue = '';
+  confirmBox.onclose = () => { if (confirmBox.returnValue === 'yes') { form.dataset.ok = 1; haptic('tap'); form.requestSubmit(submitter && submitter.form === form ? submitter : undefined); } };
+  confirmBox.showModal();
+  confirmBox.querySelector('[value=no]').focus(); // the safe choice is the default
+}

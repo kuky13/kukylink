@@ -364,3 +364,12 @@ details[open]::details-content{height:auto}
 .tabs.sub .tablist button{padding-top:calc(6px + .04em);padding-bottom:calc(6px - .04em)}
 .tablist button svg.logo{position:relative;top:-.04em}
 details>summary:before{position:relative;top:-.03em}
+/* confirmation dialog */
+dialog.confirm{border:1px solid #ffffff22;border-radius:20px;background:#1b1520;color:#ece6f2;padding:24px;max-width:min(440px,calc(100vw - 32px));box-shadow:0 24px 70px #000b}
+dialog.confirm::backdrop{background:#000a;backdrop-filter:blur(3px)}
+dialog.confirm h2{margin:0 0 10px;font-size:20px}dialog.confirm p{margin:0 0 12px;line-height:1.55;color:#d9d2e2}
+dialog.confirm .more{display:inline-block;margin-bottom:18px;color:#ff8a3d}
+dialog.confirm .actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+dialog.confirm .btn.danger{background:#e5484d;color:#fff}
+dialog.confirm[open]{animation:pop .22s var(--ease)}
+@media(max-width:480px){dialog.confirm .actions .btn{flex:1}}

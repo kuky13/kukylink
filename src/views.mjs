@@ -44,7 +44,7 @@ export function layout({title, user, body, wide = false}) {
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
 <nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
     : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a><a href="/seguranca">Segurança</a><a href="/suporte">Ajuda</a>'}</nav>
-<div class="acts">${user ? `<form method="post" action="/sair" class="inline">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
+<div class="acts">${user ? `<form method="post" action="/sair" class="inline" data-confirm-title="Sair da sua conta?" data-confirm="Para entrar de novo, você vai precisar da sua senha ou de outra forma de entrar (Google, Discord ou um código no e-mail ou WhatsApp). Sem acesso a nenhuma delas, você pode ficar fora da conta." data-confirm-ok="Sair" data-confirm-link="/painel/seguranca#entrar" data-confirm-link-text="Conferir minhas formas de entrar">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : '<a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>'}</div></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
 <footer class="shell foot${wide ? ' wide' : ''}"><div><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="22" height="22">kuky<em>link</em></a>
