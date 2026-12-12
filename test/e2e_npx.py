@@ -219,6 +219,50 @@ time.sleep(27)
 err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'), admin=True)
 check('admin sempre: sem pedir aprovação', not err and 'fora da pasta' in txt, txt)
 drippy('admin', 'on')
+time.sleep(27)  # the terminal change reaches the server
+
+# 4b. permissions from the website and from the terminal
+conf_file = home / 'config.json'
+dev_id = json.loads(tool('list_devices')[1])[0]['id']
+s, _, page = req(BASE, adm, 'GET', '/painel')
+check('painel tem "Sempre permitir tudo"', 'Sempre permitir tudo' in page and 'Salvar permissões' in page, '')
+req(BASE, adm, 'POST', f'/painel/dispositivos/{dev_id}/permissoes', {'_csrf': CSRF, 'preset': 'tudo'})
+got = {}
+for _ in range(30):
+    got = json.loads(conf_file.read_text())
+    if got.get('command_approval') == 'always': break
+    time.sleep(0.5)
+check('site liberou tudo no computador em segundos', got.get('command_approval') == 'always' and got.get('admin') == 'always' and got.get('allow_write'), got)
+time.sleep(2)
+err, txt = tool('run_command', '/mcp/avancado', command='echo sem-aprovacao-pelo-site')
+check('comando roda sem aprovação depois de "tudo"', not err and 'sem-aprovacao-pelo-site' in txt, txt)
+err, txt = tool('read_file', '/mcp/avancado', path=str(fora / 'longe.txt'), admin=True)
+check('admin sem pedir depois de "tudo"', not err and 'fora da pasta' in txt, txt)
+check('painel mostra comandos sem aprovação', 'comandos sem aprovação' in req(BASE, adm, 'GET', '/painel')[2], '')
+st = drippy('status')
+check('terminal mostra o que o site mudou', 'sempre permitir' in st and 'SEMPRE' in st, st)
+out = drippy('padrao')
+check('padrao no terminal', 'Salvo' in out, out)
+time.sleep(27)
+check('site vê o padrão escolhido no terminal', 'comandos com aprovação' in req(BASE, adm, 'GET', '/painel')[2], '')
+res = {}
+th = threading.Thread(target=lambda: res.update(zip(('err', 'txt'), tool('run_command', '/mcp/avancado', command='echo pede-de-novo'))))
+th.start()
+pend = []
+for _ in range(30):
+    pend = [a for a in json.loads(req(BASE, adm, 'GET', '/painel/aprovacoes.json')[2]) if a.get('kind') == 'command']
+    if pend: break
+    time.sleep(0.5)
+check('depois do padrão o comando volta a pedir aprovação', pend and pend[0]['command'] == 'echo pede-de-novo', pend)
+if pend: req(BASE, adm, 'POST', '/painel/aprovacoes/' + pend[0]['id'], {'_csrf': CSRF, 'decisao': 'recusar'})
+th.join(30)
+out = drippy('site', 'off')
+time.sleep(27)
+req(BASE, adm, 'POST', f'/painel/dispositivos/{dev_id}/permissoes', {'_csrf': CSRF, 'preset': 'tudo'})
+time.sleep(5)
+check('com "site off" o site não muda o computador', json.loads(conf_file.read_text()).get('command_approval') == 'ask', conf_file.read_text())
+drippy('site', 'on')
+drippy('admin', 'on')
 out = drippy('stop')
 time.sleep(1)
 st = drippy('status')
