@@ -96,6 +96,42 @@ Procedimento:
 5. Se alguma ferramenta do MCP não cobrir comandos de terminal ou print de tela, mantenha a rota atual do Kukylink pela CLI como reserva e me diga o que ficou de fora.
 
 Regras: nunca peça senha ou token no chat, não rode comandos nem altere arquivos nos meus computadores sem eu pedir, e me avise se qualquer etapa falhar, com o erro exato.`;
+// One prompt per AI, written by Muse for the way each one connects. Each ends by listing the computers (quick proof it works).
+const SAFE = 'Não rode comandos nem altere arquivos nos meus computadores sem eu pedir.';
+const AI_PROMPTS = {
+  claude: `Quero conectar o Kukylink a você como conector personalizado, para você acessar os arquivos dos meus computadores.
+
+Servidor MCP: ${MCP_URL}
+Login: OAuth com a minha conta Kukylink.
+
+Se você não consegue adicionar o conector sozinho, me guie passo a passo com os nomes exatos dos menus: Customize, Connectors, Add custom connector, colar a URL e escolher OAuth. Depois que eu conectar e fizer login, liste os computadores que eu tenho no Kukylink para conferir se funcionou. ${SAFE}`,
+  chatgpt: `Quero conectar o Kukylink a você como servidor MCP personalizado, para você acessar os arquivos dos meus computadores.
+
+Servidor MCP: ${MCP_URL}
+Login: OAuth com a minha conta Kukylink.
+
+Me guie passo a passo com os nomes exatos dos menus: Plugins, botão +, Add custom MCP server, colar a URL, escolher OAuth e aceitar o aviso de risco. Se a opção não aparecer para mim, me diga se pode ser limitação do meu plano e quais planos permitem. Depois que eu conectar e fizer login, liste os computadores que eu tenho no Kukylink para conferir. Não altere arquivos nos meus computadores sem eu pedir.`,
+  gemini: `Quero conectar o Kukylink a você como serviço conectado personalizado, para você acessar os arquivos dos meus computadores.
+
+Servidor MCP: ${MCP_URL}
+Login: OAuth com a minha conta Kukylink.
+
+Me guie passo a passo com os nomes exatos dos menus no Gemini web: Customization, Connected Services, botão + Custom, colar a URL e concluir o login OAuth. Se a opção não aparecer para mim, me diga o que pode estar faltando, como região ou tipo de conta. Depois que eu conectar, liste os computadores que eu tenho no Kukylink para conferir. Não altere arquivos nos meus computadores sem eu pedir.`,
+  code: `Quero conectar o Kukylink a você via MCP, para você acessar os arquivos dos meus computadores.
+
+Adicione o servidor você mesmo com o nome kukylink:
+claude mcp add --transport http kukylink ${MCP_URL}
+
+Depois me avise para eu rodar /mcp e autenticar com a minha conta Kukylink no OAuth. Conectado, liste os computadores que eu tenho no Kukylink para conferir. ${SAFE}`,
+  codex: `Quero conectar o Kukylink a você via MCP, para você acessar os arquivos dos meus computadores.
+
+Adicione o servidor você mesmo com o nome kukylink:
+codex mcp add kukylink --url ${MCP_URL}
+codex mcp login kukylink
+
+Me avise quando abrir o navegador para eu fazer login com a minha conta Kukylink. Conectado, liste os computadores que eu tenho no Kukylink para conferir. ${SAFE}`,
+};
+const promptFor = (k, name) => `<p>Copie e mande no chat do <b>${name}</b>: ele se conecta ou te guia pelos menus.</p><div class="promptbox"><pre>${esc(AI_PROMPTS[k])}</pre><button type="button" class="btn sm" data-copy="${esc(AI_PROMPTS[k])}">Copiar prompt para o ${name}</button></div><p class="or-manual">Ou faça à mão:</p>`;
 const musePromptBox = () => `<div class="promptbox"><pre>${esc(MUSE_PROMPT)}</pre><button type="button" class="btn sm" data-copy="${esc(MUSE_PROMPT)}">Copiar prompt para o Muse</button></div>`;
 const connectPromptBox = () => `<div class="askai"><p><b>O jeito mais fácil:</b> peça para a própria IA. Copie o texto abaixo e mande no chat dela. Ela se conecta sozinha ou te guia pelos menus.</p>
 <div class="promptbox"><pre>${esc(CONNECT_PROMPT)}</pre><button type="button" class="btn sm" data-copy="${esc(CONNECT_PROMPT)}">Copiar prompt</button></div></div>`;
@@ -225,11 +261,13 @@ export function consentPage({user, csrf, client, params, redirectHost}) {
 
 function connectBlock() {
   return `${connectPromptBox()}<p class="or-manual">Ou siga o passo a passo da sua IA:</p><div class="tabs" data-tabs>
-  <div class="tablist"><button type="button" data-tab="claude" class="on">Claude</button><button type="button" data-tab="chatgpt">ChatGPT</button><button type="button" data-tab="code">Claude Code</button><button type="button" data-tab="muse">${LOGO.meta}Muse</button><button type="button" data-tab="other">Outras IAs</button><button type="button" data-tab="local">IA no computador</button></div>
-  <div class="tab on" data-panel="claude"><ol><li>No claude.ai, abra <b>Configurações → Conectores</b>.</li><li>Clique em <b>Adicionar conector personalizado</b>, dê o nome <b>Kukylink</b> e cole a URL:<br>${copy(MCP_URL)}</li><li>Clique em <b>Conectar</b>, entre com esta conta e aperte <b>Permitir</b>.</li><li>Na conversa, ative o Kukylink no menu de ferramentas e peça, por exemplo: "liste os arquivos do meu computador".</li></ol><p class="muted">Vale também para o Claude Desktop e o app de celular, que usam a mesma conta.</p></div>
-  <div class="tab" data-panel="chatgpt"><ol><li>No ChatGPT, abra <b>Configurações → Apps e Conectores → Configurações avançadas</b> e ative o <b>Modo desenvolvedor</b>.</li><li>Volte e clique em <b>Criar</b>. Nome: <b>Kukylink</b>. URL do servidor MCP:<br>${copy(MCP_URL)}</li><li>Autenticação: <b>OAuth</b>. Confirme, entre com esta conta e aperte <b>Permitir</b>.</li></ol></div>
+  <div class="tablist"><button type="button" data-tab="claude" class="on">Claude</button><button type="button" data-tab="chatgpt">ChatGPT</button><button type="button" data-tab="gemini">Gemini</button><button type="button" data-tab="code">Claude Code</button><button type="button" data-tab="codex">Codex</button><button type="button" data-tab="muse">${LOGO.meta}Muse</button><button type="button" data-tab="other">Outras IAs</button><button type="button" data-tab="local">IA no computador</button></div>
+  <div class="tab on" data-panel="claude">${promptFor('claude', 'Claude')}<ol><li>No claude.ai, abra <b>Configurações → Conectores</b>.</li><li>Clique em <b>Adicionar conector personalizado</b>, dê o nome <b>Kukylink</b> e cole a URL:<br>${copy(MCP_URL)}</li><li>Clique em <b>Conectar</b>, entre com esta conta e aperte <b>Permitir</b>.</li><li>Na conversa, ative o Kukylink no menu de ferramentas e peça, por exemplo: "liste os arquivos do meu computador".</li></ol><p class="muted">Vale também para o Claude Desktop e o app de celular, que usam a mesma conta.</p></div>
+  <div class="tab" data-panel="chatgpt">${promptFor('chatgpt', 'ChatGPT')}<ol><li>No ChatGPT, abra <b>Configurações → Apps e Conectores → Configurações avançadas</b> e ative o <b>Modo desenvolvedor</b>.</li><li>Volte e clique em <b>Criar</b>. Nome: <b>Kukylink</b>. URL do servidor MCP:<br>${copy(MCP_URL)}</li><li>Autenticação: <b>OAuth</b>. Confirme, entre com esta conta e aperte <b>Permitir</b>.</li></ol></div>
   <div class="tab" data-panel="muse"><p>Copie o prompt abaixo e mande no chat do <b>Muse</b>. Ele cria o conector Kukylink com login pela sua conta, confere se funcionou e guarda para as próximas conversas.</p>${musePromptBox()}<p class="muted">Ele vai te mandar um link de autorização: abra, entre com esta conta e aperte <b>Permitir</b>. Quer que o Muse também rode comandos no computador dele? Use a aba <b>Muse</b> em "Adicionar computador".</p></div>
-  <div class="tab" data-panel="code"><p>Instale o plugin (gratuito) dentro do Claude Code:</p>${copy(`/plugin marketplace add ${BASE}/claude.git`)}${copy('/plugin install kukylink@kukylink')}<p>Ou só o servidor MCP, no terminal:</p>${copy(`claude mcp add --transport http kukylink ${MCP_ADV}`)}<p>Depois rode <code>/mcp</code> dentro do Claude Code, escolha <b>kukylink</b> e faça login.</p><p class="muted">Este endereço (<code>/mcp/avancado</code>) inclui a ferramenta de comandos de terminal, que você aprova no painel. O endereço normal <code>/mcp</code> tem só as ferramentas de arquivos.</p></div>
+  <div class="tab" data-panel="gemini">${promptFor('gemini', 'Gemini')}<ol><li>No Gemini (web), abra <b>Customization → Connected Services</b>.</li><li>Clique em <b>+ Custom</b> e cole a URL:<br>${copy(MCP_URL)}</li><li>Conclua o login com esta conta e aperte <b>Permitir</b>.</li></ol><p class="muted">Se a opção não aparecer, pode ser limitação de região ou do tipo de conta.</p></div>
+  <div class="tab" data-panel="codex">${promptFor('codex', 'Codex')}${copy(`codex mcp add kukylink --url ${MCP_URL}`)}${copy('codex mcp login kukylink')}<p class="muted">Para comandos de terminal (aprovados no painel), use <code>${esc(MCP_ADV)}</code> no lugar.</p></div>
+  <div class="tab" data-panel="code">${promptFor('code', 'Claude Code')}<p>Instale o plugin (gratuito) dentro do Claude Code:</p>${copy(`/plugin marketplace add ${BASE}/claude.git`)}${copy('/plugin install kukylink@kukylink')}<p>Ou só o servidor MCP, no terminal:</p>${copy(`claude mcp add --transport http kukylink ${MCP_ADV}`)}<p>Depois rode <code>/mcp</code> dentro do Claude Code, escolha <b>kukylink</b> e faça login.</p><p class="muted">Este endereço (<code>/mcp/avancado</code>) inclui a ferramenta de comandos de terminal, que você aprova no painel. O endereço normal <code>/mcp</code> tem só as ferramentas de arquivos.</p></div>
   <div class="tab" data-panel="local"><p>Se a IA roda no próprio computador (Codex, Muse, agentes numa VM), conecte esse computador com o comando de instalação. Ao aprovar o código, a IA dali ganha acesso total à conta e usa:</p>${copy('kukylink computadores')}${copy('kukylink rodar NOME-DO-PC "comando"')}<p class="muted">Também tem <code>kukylink ferramentas</code>, <code>kukylink chamar</code> e <code>kukylink mcp</code> (MCP local). Não precisa de token.</p></div>
   <div class="tab" data-panel="other"><p>Qualquer IA que aceite <b>conectores</b>, <b>plugins</b> ou <b>servidores MCP</b>: adicione um com este link e, quando ela pedir login, entre com esta conta.</p>${copy(MCP_URL)}<p>Se a IA pedir uma <b>chave</b> em vez de login, crie um <b>token de API</b> abaixo e configure:</p>${copy(MCP_URL)}<p class="muted">Com comandos de terminal (aprovados no painel): <code>${esc(MCP_ADV)}</code></p><p>Cabeçalho: <code>Authorization: Bearer SEU_TOKEN</code>. No Codex (<code>~/.codex/config.toml</code>):</p>
   <pre>[mcp_servers.kukylink]\nurl = "${esc(MCP_ADV)}"\nbearer_token_env_var = "KUKYLINK_TOKEN"</pre></div>
