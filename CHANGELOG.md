@@ -4,6 +4,13 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.18.1 · 13/12/2026
+### Cafezinho de volta, com a Drippy pedindo
+- Página do cafezinho nova: escolha R$ 1, 5, 10, 25, 50 ou digite qualquer valor, até centavos
+- O Pix já sai com o valor escolhido
+- Uma xícara animada e a Drippy pedindo pro pão de amanhã e pro upgrade da memória RAM dela
+Para quem usa: mcp.kuky.solutions/cafe, se quiser ajudar.
+
 ## 3.18.0 · importante · 13/12/2026
 ### Discord oficial e planos mais claros
 - O Discord virou o canal oficial de atendimento: bugs em #bugs, dúvidas com a Drippy em #suporte e papo com a comunidade

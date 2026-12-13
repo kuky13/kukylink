@@ -58,18 +58,30 @@ export function layout({title, user, body, wide = false}) {
 export const errorPage = (title, msg) => layout({title, body: `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn" href="/">Voltar ao início</a></section>`});
 
 // "Pay the team a coffee": Pix donation ask, shown where it fits.
-export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-txt"><h3>Que tal agradecer a equipe com um cafezinho?</h3>
-<p>${compact ? 'O Kukylink é grátis. Se ele te ajudou, um Pix de qualquer valor ajuda a manter o servidor ligado.' : 'O Kukylink é grátis e feito por uma equipe pequena. Se ele te ajudou, manda um Pix de qualquer valor: um cafezinho, ou 1 real pro pão de amanhã. Já ajuda a manter o servidor ligado. 🥖'}</p>
-<a class="btn sm" href="/cafe">Pagar um cafezinho via Pix</a></div></section>`;
+// Animated coffee cup (steam rises with CSS; stops for people who prefer less motion)
+export const COFFEE = (size = 64) => `<svg class="coffee" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
+<path class="steam s1" d="M24 22c-3-4 3-6 0-11" /><path class="steam s2" d="M32 22c-3-4 3-6 0-11" /><path class="steam s3" d="M40 22c-3-4 3-6 0-11" />
+<path d="M14 28h34v12a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14z" fill="#ff8a33"/><path d="M48 31h3a6 6 0 0 1 0 12h-4" fill="none" stroke="#ff8a33" stroke-width="4"/>
+<path d="M14 28h34v4H14z" fill="#5a3a22"/><circle cx="25" cy="40" r="1.8" fill="#140f0a"/><circle cx="37" cy="40" r="1.8" fill="#140f0a"/><path d="M28 45q3 3 6 0" fill="none" stroke="#140f0a" stroke-width="1.8" stroke-linecap="round"/>
+<ellipse cx="31" cy="57" rx="22" ry="3" fill="#ffffff14"/></svg>`;
+export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-row">${COFFEE(compact ? 52 : 64)}<div class="cafe-txt"><h3>${compact ? 'Me paga um cafezinho? ☕' : 'Oi, é a Drippy. Me empresta 1 real? 🥺'}</h3>
+<p>${compact ? 'O Kukylink é grátis. Qualquer valor ajuda a manter o servidor ligado (e a minha memória RAM feliz).' : 'O Kukylink é grátis, mas o pão de amanhã não é. Com 1 real eu compro um pãozinho; juntando vários, faço o tão sonhado <b>upgrade da minha memória RAM</b> e paro de esquecer onde deixei os óculos. Qualquer valor vale, até 50 centavos.'}</p>
+<a class="btn sm" href="/cafe">Pagar um cafezinho via Pix</a></div></div></section>`;
 
-export function cafePage(user, {qr, code, pix}) {
-  return layout({title: 'Pague um cafezinho', user, body: `<section class="card narrow cafe-page"><h1>☕ Pague um cafezinho pra equipe</h1>
-<p>O Kukylink é gratuito. Se ele te poupou tempo, que tal retribuir com um cafezinho? Qualquer valor vale, até 1 real pro pãozinho. 🥖</p>
+const brlc = c => 'R$\u00a0' + (c / 100).toFixed(2).replace('.', ',');
+const TIPS = [[100, '🥖 1 pãozinho'], [500, '☕ um café de verdade'], [1000, '🧠 +1 GB de RAM'], [2500, '🚀 RAM turbo'], [5000, '👑 me adota']];
+export function cafePage(user, {qr, code, pix, amount, bad}) {
+  return layout({title: 'Pague um cafezinho', user, body: `<section class="card narrow cafe-page">${COFFEE(96)}<h1>Me paga um cafezinho? ☕</h1>
+<p class="drippy-ask">Oi, é a Drippy! O Kukylink é grátis, mas eu não vivo de luz. Com <b>1 real</b> eu compro o pão de amanhã. Juntando mais uns, faço o <b>upgrade da minha memória RAM</b> e finalmente paro de esquecer onde deixei os óculos (tá na cabeça, né? sempre tá). Qualquer valor ajuda, de 1 centavo pra cima, sério.</p>
+<div class="tips">${TIPS.map(([c, t]) => `<a class="tip${amount === c ? ' on' : ''}" href="/cafe?valor=${c / 100}"><b>${brlc(c)}</b><span>${t}</span></a>`).join('')}</div>
+<form class="tipform" method="get" action="/cafe"><label>Outro valor (R$)<input name="valor" inputmode="decimal" placeholder="ex.: 0,50 ou 7,77" value="${amount ? (amount / 100).toFixed(2).replace('.', ',') : ''}"></label><button class="btn sm">Gerar Pix</button></form>
+${bad ? '<p class="alert">Esse valor não rolou. Use algo entre R$ 0,01 e R$ 10.000,00.</p>' : ''}
+<p class="muted">${amount ? `Pix de <b>${brlc(amount)}</b> pronto. ${amount >= 1000 ? 'Minha RAM agradece de joelhos. 🧠✨' : amount >= 500 ? 'Café garantido, obrigada! ☕' : amount >= 100 ? 'Pão garantido! 🥖' : 'Cada centavo conta, de verdade. 🧡'}` : 'Sem valor escolhido: o app do banco vai pedir quanto você quer mandar.'}</p>
 <div class="qr"><img src="${qr}" alt="QR code Pix para doação" width="220" height="220"></div>
 <p class="muted">Abra o app do seu banco → Pix → <b>Ler QR code</b>, ou use o <b>Pix copia e cola</b>:</p>
 ${copy(code, 'copiar')}
 <dl class="pixinfo"><dt>Chave Pix (e-mail)</dt><dd>${copy(pix.key)}</dd><dt>Nome</dt><dd>${esc(pix.name)}</dd><dt>CNPJ</dt><dd>${esc(pix.cnpj)}</dd></dl>
-<p class="muted small">Doação voluntária: não dá acesso a nenhum recurso extra e não tem reembolso. Valeu demais! 🧡</p></section>`});
+<p class="muted small">Doação voluntária: não dá acesso a nenhum recurso extra e não tem reembolso. A RAM é força de expressão (mas o servidor agradece de verdade). Valeu demais! 🧡</p></section>`});
 }
 
 // Install steps per system, shared by the home page, the download page and the empty dashboard.

@@ -1,5 +1,5 @@
 // Plans: pricing page, the Pix order page, the "Seu plano" card in the dashboard and the admin page for payments.
-import {layout, esc, csrfField, date, copy, adminTabs} from './views.mjs';
+import {layout, esc, csrfField, date, copy, adminTabs, cafeCard} from './views.mjs';
 import {PLANS, LIMITS, INFINITO_TOTAL, brl, savings, nextReset} from './plans.mjs';
 
 const n = v => Number(v).toLocaleString('pt-BR');
@@ -47,7 +47,7 @@ ${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? ''
 <p class="lead">Compre uma vez. Aproveite enquanto existir.</p>
 <p class="price">${brl(PLANS.infinito.price)}</p><p class="muted small">pagamento único · acesso vitalício</p>
 <p class="freedays gold"><b>Custa o mesmo que ${Math.round(PLANS.infinito.price / PLANS.mensal.price)} meses do Mensal</b> <span>e depois é tudo seu, sem pagar mais nada</span></p>
-${li(['Tudo do Pro, sem mensalidade e sem renovação', 'Vale enquanto a humanidade ainda existir<sup>*</sup>', 'Pessoal: fica na sua conta e não pode ser transferido', 'Cargo exclusivo no Discord e suporte com prioridade máxima: você vira tipo o nosso rei da Inglaterra 👑 (a gente só falta fazer reverência)'])}
+${li(['Tudo do Pro, sem mensalidade e sem renovação', 'Válido enquanto a humanidade existir ou enquanto durar o estoque<sup>*</sup>', 'Pessoal: fica na sua conta e não pode ser transferido', 'Cargo exclusivo no Discord e suporte com prioridade máxima: você vira tipo o nosso rei da Inglaterra 👑 (a gente só falta fazer reverência)'])}
 <p class="left"><b>${left > 0 ? `Restam ${left} de ${INFINITO_TOTAL}` : 'Esgotado'}</b> <span class="muted small">· só ${INFINITO_TOTAL} licenças, para sempre</span></p>
 <p class="muted small"><sup>*</sup> Brincadeira com fundo de verdade: vale enquanto o Kukylink existir. Detalhes nas perguntas abaixo.</p>
 ${t?.kind === 'infinito' ? '<span class="btn disabled">Você é Infinito</span>' : left > 0 ? buy(user, csrf, 'infinito', 'Garantir minha licença', 'gold') : '<span class="btn disabled">Esgotado</span>'}</article>
@@ -63,7 +63,8 @@ ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Ku
 <p><b>O que acontece no fim do período?</b> A conta volta para o Free. Nada é apagado.</p>
 <p><b>O que significa vitalício no Infinito?</b> Acesso Pro enquanto o serviço Kukylink existir, não pela vida toda do comprador. Se um dia o serviço fechar, avisamos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu.</p>
 <p><b>Posso desistir?</b> Sim. Em até 7 dias depois do pagamento devolvemos o valor inteiro, é só pedir no <a href="/suporte">Suporte</a>.</p>
-<p class="muted small">Detalhes completos nos <a href="/termos#planos">Termos de uso</a>. "Economize" compara com pagar o plano semanal pelo mesmo número de dias.</p></section>`});
+<p class="muted small">Detalhes completos nos <a href="/termos#planos">Termos de uso</a>. "Economize" compara com pagar o plano semanal pelo mesmo número de dias.</p></section>
+<div class="narrow-wrap">${cafeCard(true)}</div>`});
 }
 
 export function orderPage({user, csrf, o, qr, code, pix, done}) {

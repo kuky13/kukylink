@@ -100,7 +100,15 @@ app.get(['/guia', '/docs'], (req, res) => res.send(V.guidePage(req.user)));
 startBackups();
 // ---------- "pague um cafezinho" (Pix donation) ----------
 const PIX_QR = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(PIX_CODE, {type: 'svg', margin: 1})).toString('base64');
-for (const p of ['/cafe', '/pix', '/doar']) app.get(p, (req, res) => res.send(V.cafePage(req.user, {qr: PIX_QR, code: PIX_CODE, pix: PIX})));
+// any amount is welcome: ?valor=1 or 2,50 puts it in the code; without it the bank app asks for the value
+const cents = v => { const n = Math.round(Number(String(v || '').replace(/[^\d,.]/g, '').replace(',', '.')) * 100); return n >= 1 && n <= 1e6 ? n : null; };
+for (const p of ['/cafe', '/pix', '/doar']) app.get(p, async (req, res) => {
+  const amount = cents(req.query.valor);
+  if (!amount) return res.send(V.cafePage(req.user, {qr: PIX_QR, code: PIX_CODE, pix: PIX, bad: req.query.valor !== undefined && req.query.valor !== ''}));
+  const code = pixCode({amount});
+  const qr = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(code, {type: 'svg', margin: 1})).toString('base64');
+  res.send(V.cafePage(req.user, {qr, code, pix: PIX, amount}));
+});
 app.get(['/suporte', '/support'], (req, res) => res.send(V.supportPage(req.user, {sent: req.query.ok === '1', csrf: req.csrf})));
 app.post('/suporte', (req, res) => {
   const b = req.body || {}, again = error => res.status(400).send(V.supportPage(req.user, {error, csrf: req.csrf}));
