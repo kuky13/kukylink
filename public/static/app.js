@@ -333,7 +333,10 @@ const isLoginForm = f => /^\/(entrar|criar-conta)(\/|$)/.test(new URL(f.action, 
     const zone = svg.closest('.card') || svg;
     zone.addEventListener('pointerenter', () => { c.goal = 1; c.v += .9; });
     zone.addEventListener('pointerleave', () => { c.goal = 0; });
-    svg.addEventListener('pointerdown', () => {
+    // never selectable or draggable like a normal picture: it would break the magic
+    for (const ev of ['selectstart', 'dragstart', 'contextmenu', 'dblclick']) svg.addEventListener(ev, e => e.preventDefault());
+    svg.addEventListener('pointerdown', e => {
+      e.preventDefault(); getSelection()?.removeAllRanges();
       const now = performance.now() / 1000;
       if (now - c.hopAt < .55) return;
       c.hopAt = now; c.winkAt = now + .1; c.goal = 1; c.openGoal = 1; c.puff = 1;
