@@ -45,8 +45,8 @@ export function layout({title, user, body, wide = false}) {
 <title>${esc(title)} · Kukylink</title><meta name="description" content="Kukylink conecta ChatGPT, Claude e outras IAs às pastas que você escolher no seu computador.">
 <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script>${headExtra}</head>
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
-<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a><a href="/discord">Discord</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
-    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/discord">Discord</a><a href="/suporte">Ajuda</a>'}</nav>
+<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a><a href="/oficina">Oficina</a><a href="/discord">Discord</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
+    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/oficina">Oficina</a><a href="/discord">Discord</a><a href="/suporte">Ajuda</a>'}</nav>
 <div class="acts">${user ? `<form method="post" action="/sair" class="inline" data-confirm-title="Sair da sua conta?" data-confirm="Para entrar de novo, você vai precisar da sua senha ou de outra forma de entrar (Google, Discord ou um código no e-mail ou WhatsApp). Sem acesso a nenhuma delas, você pode ficar fora da conta." data-confirm-ok="Sair" data-confirm-link="/painel/seguranca#entrar" data-confirm-link-text="Conferir minhas formas de entrar">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : '<a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>'}</div></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
@@ -576,7 +576,7 @@ const ICON = {critical: '⛔', serious: '▲', warning: '⚠'};
 const LEVEL = {critical: 'Crítico', serious: 'Sério', warning: 'Atenção'};
 
 export function adminTabs(active) {
-  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a><a href="/admin/planos" class="${active === 'planos' ? 'on' : ''}">Planos e pagamentos</a><a href="/drippy" class="${active === 'drippy' ? 'on' : ''}">Drippy</a></nav>`;
+  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a><a href="/admin/planos" class="${active === 'planos' ? 'on' : ''}">Planos e pagamentos</a><a href="/admin/oficina" class="${active === 'oficina' ? 'on' : ''}">Oficina</a><a href="/drippy" class="${active === 'drippy' ? 'on' : ''}">Drippy</a></nav>`;
 }
 
 export function trafficPage({user, csrf, r, online, saved}) {

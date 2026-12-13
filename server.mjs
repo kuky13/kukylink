@@ -24,6 +24,8 @@ import {TERMS_UPDATED} from './src/db.mjs';
 import * as P from './src/plans.mjs';
 import {mountCommunity, loadDrippy, syncRoles} from './src/community.mjs';
 import {dcCall, dcStatus} from './src/security.mjs';
+import * as B from './src/blog.mjs'; // FRENTE C
+import * as VB from './src/views-blog.mjs'; // FRENTE C
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -662,6 +664,71 @@ app.post('/admin/usuarios/:id/:acao', requireUser, requireAdmin, checkCsrf, (req
   }
   res.redirect(303, '/admin');
 });
+
+// === FRENTE C === Oficina: Pro-only posts (src/blog.mjs) and the announcement in the Discord #oficina channel
+{
+  const siteUser = req => req.user && req.user.age === 'ok' ? req.user : null;
+  const canRead = u => !!u && (u.admin || P.tier(u.id).pro);
+  const notFound = res => res.status(404).send(V.errorPage('Post não encontrado', 'Esse post não existe ou saiu do ar.'));
+  app.get(['/blog', '/blog/*rest'], (req, res) => res.redirect(301, req.originalUrl.replace(/^\/blog/, '/oficina')));
+  app.get('/oficina', (req, res) => { const u = siteUser(req); res.send(VB.blogList({user: u, posts: B.published(), canRead: canRead(u)})); });
+  app.get('/oficina/arquivo/:slug/:file', (req, res) => {
+    const u = siteUser(req), p = B.get(req.params.slug);
+    if (!p || (p.status !== 'publicado' && !u?.admin)) return res.status(404).send('Não encontrado');
+    const f = B.attachment(p, req.params.file);
+    if (!f) return res.status(404).send('Não encontrado');
+    // the cover of a published post is public (list, Discord card); everything else is for Pro
+    if (!canRead(u) && !(p.capa === req.params.file && B.isImage(p.capa))) return res.status(403).send('Exclusivo para Pro.');
+    res.set({'Content-Type': B.typeOf(req.params.file), 'Content-Disposition': `attachment; filename="${req.params.file}"`, 'Cache-Control': 'private, max-age=300'});
+    res.sendFile(f, {dotfiles: 'deny'});
+  });
+  app.get('/oficina/:slug', (req, res) => {
+    const u = siteUser(req), p = B.get(req.params.slug);
+    if (!p || (p.status !== 'publicado' && !u?.admin)) return notFound(res);
+    res.send(VB.blogPost({user: u, p, canRead: canRead(u)}));
+  });
+  const announcePost = async p => {
+    try {
+      const r = await dcCall('POST', '/oficina', {base: BASE, slug: p.slug, title: p.titulo, summary: p.resumo || '', url: `${BASE}/oficina/${p.slug}`,
+        image: p.capa && B.isImage(p.capa) ? `${BASE}/oficina/arquivo/${p.slug}/${encodeURIComponent(p.capa)}` : null});
+      return !!r?.ok;
+    } catch { return false; }
+  };
+  const takeFlash = req => { const f = flashes.get(req.csrf); flashes.delete(req.csrf); return typeof f === 'string' ? f : null; };
+  app.get('/admin/oficina', requireUser, requireAdmin, (req, res) => res.send(VB.adminBlog({user: req.user, csrf: req.csrf, posts: B.list(), msg: takeFlash(req)})));
+  app.post('/admin/oficina/novo', requireUser, requireAdmin, checkCsrf, (req, res) => {
+    const titulo = String(req.body.titulo || '').trim().slice(0, 140);
+    let slug = B.slugify(titulo) || 'post', n = 1;
+    while (B.get(slug)) slug = `${B.slugify(titulo).slice(0, 74) || 'post'}-${++n}`;
+    try { B.save(slug, {titulo, status: 'rascunho', data: B.today()}, ''); } catch (e) { flash(req, e.message); return res.redirect(303, '/admin/oficina'); }
+    res.redirect(303, '/admin/oficina/' + slug);
+  });
+  app.get('/admin/oficina/:slug', requireUser, requireAdmin, (req, res) => {
+    const p = B.get(req.params.slug); if (!p) return notFound(res);
+    res.send(VB.adminBlogEdit({user: req.user, csrf: req.csrf, p, msg: takeFlash(req)}));
+  });
+  app.post('/admin/oficina/:slug/:acao', requireUser, requireAdmin, checkCsrf, async (req, res) => {
+    const p = B.get(req.params.slug); if (!p) return notFound(res);
+    const b = req.body, s = (v, n) => String(v ?? '').slice(0, n), back = () => res.redirect(303, '/admin/oficina/' + p.slug);
+    if (req.params.acao === 'salvar') {
+      B.update(p.slug, {titulo: s(b.titulo, 140), resumo: s(b.resumo, 300), tags: s(b.tags, 200), capa: s(b.capa, 120).trim(), body: s(b.corpo, 200000)});
+      flash(req, 'Salvo.');
+    } else if (req.params.acao === 'publicar') {
+      const np = B.update(p.slug, {status: 'publicado', motivo: '', data: p.status === 'publicado' ? p.data : B.today()});
+      audit(req.user.id, null, 'admin_oficina_publicado', p.slug, 'ok');
+      let note = '';
+      if (!np.anunciado) { if (await announcePost(np)) { B.update(p.slug, {anunciado: 'sim'}); note = ' Anunciado no Discord.'; } else note = ' O Discord não respondeu: o anúncio não foi feito.'; }
+      flash(req, 'Publicado.' + note);
+    } else if (req.params.acao === 'recusar') {
+      B.update(p.slug, {status: 'recusado', motivo: s(b.motivo, 200).trim() || 'Sem motivo'});
+      audit(req.user.id, null, 'admin_oficina_recusado', p.slug, 'ok'); flash(req, 'Recusado.');
+    } else if (req.params.acao === 'rascunho') {
+      B.update(p.slug, {status: 'rascunho'}); flash(req, 'Voltou para rascunho.');
+    } else return notFound(res);
+    back();
+  });
+}
+// === fim FRENTE C ===
 
 app.use((req, res) => res.status(404).send(V.errorPage('Página não encontrada', 'Esse endereço não existe.')));
 app.use((err, req, res, _next) => {
