@@ -149,6 +149,8 @@ if (liveBox) {
 document.querySelectorAll('.pillnav a').forEach(a => {
   const p = new URL(a.href).pathname;
   if (p !== '/' && (location.pathname === p || (p !== '/painel' && location.pathname.startsWith(p + '/')))) a.classList.add('on');
+  // narrow phones show just "Baixar" (CSS hides the second word), so the menu fits in one line
+  if (a.textContent === 'Baixar app') { const s = document.createElement('span'); s.className = 'nm'; s.textContent = ' app'; a.textContent = 'Baixar'; a.append(s); }
 });
 
 // Copy with a small confirmation that doesn't move anything on the page.

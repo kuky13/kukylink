@@ -1,5 +1,5 @@
 // Public community screens: /comunidade and /novidades, and the daily Drippy art.
-import {layout, esc} from './views.mjs';
+import {layout, esc, cafeCard} from './views.mjs';
 
 // a different Drippy every day (pose + background); 09 stays only on Discord
 const ART = ['01', '02', '03', '04', '05', '06', '07', '08', '10'];
@@ -18,7 +18,8 @@ export function communityPage({user, invite}) {
 <section class="card"><h3>🎫 Suporte com tickets</h3><p>Em <b>#suporte</b>: tire dúvidas com a Drippy em particular, ou abra um ticket e fale com a equipe quando precisar de um humano.</p></section>
 <section class="card"><h3>🚀 Novidades primeiro</h3><p>Toda atualização importante ganha um card em <b>#atualizações</b>. Toque em "Quero ser avisado" para ser marcado. <a href="/novidades">Ver as novidades</a></p></section></div>
 <section class="card narrow prose"><h2>Como entrar</h2><ol><li>Toque em <b>Entrar no Discord</b>.</li><li>Leia as regras e toque em <b>Li e aceito as regras</b>: o servidor libera na hora.</li><li>Dê um oi para a Drippy em <b>#fale-com-a-drippy</b>.</li></ol>
-<p class="muted small">Quem tem Pro ou Infinito e liga o Discord na conta (Painel → Segurança) ganha o cargo no servidor. A Drippy usa IA: ela pode errar, e nunca pede senha, código ou chave. O que você escreve para ela é enviado à IA para gerar a resposta (veja a <a href="/privacidade">Privacidade</a>).</p></section>`});
+<p class="muted small">Quem tem Pro ou Infinito e liga o Discord na conta (Painel → Segurança) ganha o cargo no servidor. A Drippy usa IA: ela pode errar, e nunca pede senha, código ou chave. O que você escreve para ela é enviado à IA para gerar a resposta (veja a <a href="/privacidade">Privacidade</a>).</p></section>
+<div class="narrow-wrap">${cafeCard(true)}</div>`});
 }
 
 export function newsPage({user, list, invite}) {

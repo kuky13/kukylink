@@ -1,5 +1,5 @@
 // Plans: pricing page, the Pix order page, the "Seu plano" card in the dashboard and the admin page for payments.
-import {layout, esc, csrfField, date, copy, adminTabs, cafeCard} from './views.mjs';
+import {layout, esc, csrfField, date, copy, adminTabs} from './views.mjs';
 import {PLANS, LIMITS, INFINITO_TOTAL, brl, savings, nextReset} from './plans.mjs';
 
 const n = v => Number(v).toLocaleString('pt-BR');
@@ -21,12 +21,12 @@ export function plansPage({user, csrf, t, used, left, error}) {
     return `<article class="plan ${cls}">${tag ? `<span class="ptag">${tag}</span>` : ''}<h3>${p.name}</h3>
 <p class="price">${brl(p.price)}</p>
 <p class="muted small">${k === 'semanal' ? `7 dias · ${brl(Math.round(p.price / 7))} por dia` : `${p.days} dias${s.perMonth ? ` · ${brl(s.perMonth)}/mês` : ' de acesso'}`}</p>
-${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><div class="freedays"><span class="fdmain">Você paga por ${s.paidDays} dias e usa por ${p.days} dias <details class="qhelp"><summary aria-label="Como funciona essa conta?">?</summary><div class="qpop r">
+${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> <span class="nw">Economize ${brl(s.save)}</span></p><div class="freedays"><span class="fdmain">Você paga por ${s.paidDays} dias e usa por <span class="nw">${p.days} dias <details class="qhelp"><summary aria-label="Como funciona essa conta?">?</summary><div class="qpop r">
 <div class="qtop"><b>Como funciona essa conta</b><button type="button" class="qclose" aria-label="Fechar">×</button></div>
 <p>No Semanal, cada dia sai por ${brl(Math.round(PLANS.semanal.price / 7))}.</p>
 <p>Com ${brl(p.price)} você pagaria só <b>${s.paidDays} dias</b> no Semanal. No ${p.name}, esse mesmo valor vale <b>${p.days} dias</b>.</p>
 <p>São <b>${p.days - s.paidDays} dias a mais pra você</b>, sem pagar nada a mais. Por dia, sai ${brl(Math.round(p.price / p.days))}.</p>
-</div></details></span><span>No Semanal, ${brl(p.price)} dariam só ${s.paidDays} dias</span></div>` : '<p class="save none">Para testar sem compromisso</p>'}
+</div></details></span></span><span>No Semanal, ${brl(p.price)} dariam só <span class="nw">${s.paidDays} dias</span></span></div>` : '<p class="save none">Para testar sem compromisso</p>'}
 ${buy(user, csrf, k, t?.pro && !t.lifetime ? 'Renovar' : 'Assinar', k === 'mensal' ? '' : 'ghost')}</article>`;
   };
   return layout({title: 'Planos', user: user && {...user, csrf}, wide: true, body: `<section class="plans-hero"><h1>Escolha seu plano</h1>
@@ -49,10 +49,10 @@ ${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? ''
 </div></details></span>`, 'Servidor hospedado e cuidado por nós'])}</div>
 <div class="procards">${card('semanal')}${card('mensal', 'MAIS POPULAR', 'pop')}${card('semestral')}${card('anual', 'MELHOR OFERTA RECORRENTE', 'best')}</div></div>
 <article class="plan infinito"><span class="ptag gold">∞ ILIMITADO PARA SEMPRE · ${INFINITO_TOTAL} VAGAS</span><h3>INFINITO</h3>
-<p class="lead">Compre uma vez. Aproveite enquanto existir.</p>
+<p class="lead">Compre uma vez. Aproveite enquanto o Kukylink existir.</p>
 <p class="price">${brl(PLANS.infinito.price)}</p><p class="muted small">pagamento único · acesso vitalício</p>
 <p class="freedays gold"><b>Custa o mesmo que ${Math.round(PLANS.infinito.price / PLANS.mensal.price)} meses do Mensal</b> <span>e depois é tudo seu, sem pagar mais nada</span></p>
-${li(['Tudo do Pro, sem mensalidade e sem renovação', 'Válido enquanto a humanidade existir ou enquanto durar o estoque', 'Pessoal: fica na sua conta e não pode ser transferido', 'Cargo exclusivo no Discord e suporte com prioridade máxima: você vira tipo o nosso rei da Inglaterra (a gente só falta fazer reverência)'])}
+${li(['Tudo do Pro, sem mensalidade e sem renovação', 'Vale enquanto o serviço Kukylink existir (e se um dia ele fechar, a gente avisa 90 dias antes)', 'Pessoal: fica na sua conta e não pode ser transferido', 'Cargo exclusivo no Discord e suporte com prioridade máxima: você vira tipo o nosso rei da Inglaterra (a gente só falta fazer reverência)'])}
 <p class="left"><b>${left > 0 ? `Restam ${left} de ${INFINITO_TOTAL}` : 'Esgotado'}</b></p>
 ${t?.kind === 'infinito' ? '<span class="btn disabled">Você é Infinito</span>' : left > 0 ? buy(user, csrf, 'infinito', 'Garantir minha licença', 'gold') : '<span class="btn disabled">Esgotado</span>'}</article>
 <article class="plan self"><h3>Self-hosted</h3><p class="price">Grátis</p><p class="muted small">código aberto</p>
@@ -67,8 +67,7 @@ ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Ku
 <details class="faq"><summary>O que acontece no fim do período?</summary><p>A conta volta para o Free. Nada é apagado.</p></details>
 <details class="faq"><summary>O que significa vitalício no Infinito?</summary><p>Acesso Pro enquanto o serviço Kukylink existir, não pela vida toda do comprador. Se um dia o serviço fechar, avisamos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu.</p></details>
 <details class="faq"><summary>Posso desistir?</summary><p>Sim. Em até 7 dias depois do pagamento devolvemos o valor inteiro, é só pedir no <a href="/suporte">Suporte</a>.</p></details>
-<p class="muted small">Detalhes completos nos <a href="/termos#planos">Termos de uso</a>.</p></section>
-<div class="narrow-wrap">${cafeCard(true)}</div>`});
+<p class="muted small">Detalhes completos nos <a href="/termos#planos">Termos de uso</a>.</p></section>`});
 }
 
 export function orderPage({user, csrf, o, qr, code, pix, done}) {

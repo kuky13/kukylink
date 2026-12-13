@@ -81,7 +81,7 @@ const brlc = c => 'R$\u00a0' + (c / 100).toFixed(2).replace('.', ',');
 const TIPS = [[100, '🥖 1 pãozinho'], [500, '☕ um café de verdade'], [1000, '🧠 +1 GB de RAM'], [2500, '🚀 RAM turbo'], [5000, '👑 me adota']];
 export function cafePage(user, {qr, code, pix, amount, bad}) {
   return layout({title: 'Pague um cafezinho', user, body: `<section class="card narrow cafe-page">${COFFEE(96)}<h1>Me paga um cafezinho? ☕</h1>
-<p class="drippy-ask">Oi, é a Drippy! O Kukylink é grátis, mas eu não vivo de luz. Com <b>1 real</b> eu compro o pão de amanhã. Juntando mais uns, faço o <b>upgrade da minha memória RAM</b> e finalmente paro de esquecer onde deixei os óculos (tá na cabeça, né? sempre tá). Qualquer valor ajuda, de 1 centavo pra cima, sério.</p>
+<p class="drippy-ask">Oi, é a Drippy! O Kukylink é grátis, mas eu não vivo de luz: com <b>1 real</b> já compro o pão de amanhã, e juntando uns faço o <b>upgrade da minha RAM</b> pra parar de esquecer onde deixei os óculos (tá na cabeça, né? sempre tá).</p>
 <div class="tips">${TIPS.map(([c, t]) => `<a class="tip${amount === c ? ' on' : ''}" href="/cafe?valor=${c / 100}"><b>${brlc(c)}</b><span>${t}</span></a>`).join('')}</div>
 <form class="tipform" method="get" action="/cafe"><label>Outro valor (R$)<input name="valor" inputmode="decimal" placeholder="ex.: 0,50 ou 7,77" value="${amount ? (amount / 100).toFixed(2).replace('.', ',') : ''}"></label><button class="btn sm">Gerar Pix</button></form>
 ${bad ? '<p class="alert">Esse valor não rolou. Use algo entre R$ 0,01 e R$ 10.000,00.</p>' : ''}
@@ -240,9 +240,8 @@ export function landing(user) {
   </div>
 </section>
 <section class="drippyband"><img src="${drippyArt()}" alt="Drippy, a gatinha do Kukylink, de óculos redondos e moletom verde-água" width="1200" height="675" loading="lazy">
-<div><p class="eyebrow">Comunidade</p><h2>Conheça a Drippy</h2><p>Nosso Discord é o canal oficial de atendimento: relate bugs, tire dúvidas e converse com a comunidade. A Drippy responde na hora, até em call de voz, e avisa cada novidade.</p>
-<a class="btn" href="/discord">Entrar no Discord</a> <a class="btn ghost" href="/comunidade">Conheça a Drippy</a></div></section>
-${cafeCard()}`});
+<div><p class="eyebrow">Comunidade</p><h2>Ficou com dúvida? A Drippy responde</h2><p>Nosso Discord é o canal oficial de atendimento: relate bugs, tire dúvidas e converse com a comunidade. A Drippy responde na hora, até em call de voz, e avisa cada novidade.</p>
+<div class="actions"><a class="btn" href="/discord">Entrar no Discord</a><a class="btn ghost" href="/comunidade">Conheça a Drippy</a></div></div></section>`});
 }
 
 // Brand logos (inline SVG, so they work with the strict CSP). Discord and WhatsApp marks from Simple Icons (CC0).

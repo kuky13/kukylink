@@ -481,3 +481,76 @@ textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l
 .freedays .withq{display:inline}.freedays .qhelp{display:inline-block;vertical-align:middle;margin-left:2px}.freedays .qpop{font-weight:400;color:var(--t)}.freedays .qpop p{margin:8px 0 0}
 @media(min-width:701px){.qpop.r{left:auto;right:-14px}}
 .plan .freedays .fdmain{font-weight:700;color:var(--t);font-size:13.5px}
+/* ---------- comfort pass: line breaks, touch targets, legibility ---------- */
+/* text: no lonely last words, balanced titles */
+h1,h2,h3,.sec,.btn,.askchip,.ptag{text-wrap:balance}
+p,li,dd,.save,.freedays{text-wrap:pretty}
+.nw{white-space:nowrap}.plan .freedays .nw{color:inherit;font-size:inherit}
+/* readable line length on long text */
+.timeline p,.gsec p,.gsec li,.gsec dd,.or-manual,.prose p,.trust-grid p,.drippyband p{max-width:68ch}
+.cafe-page .drippy-ask{max-width:52ch;margin-inline:auto}
+/* controls you can see against the dark background */
+input,select,textarea,.trustpick select{border-color:#5a5262}
+input:focus,select:focus,textarea:focus{border-color:var(--o)}
+input::placeholder,textarea::placeholder{color:#8f8796}
+/* disclosures: the whole line is the target */
+details>summary{min-height:44px}
+.gtoc summary.eyebrow{font-size:15px;margin-bottom:0}
+.qhelp>summary{min-height:0}
+/* small icon buttons keep their look, but the finger gets 44px */
+.help::after{inset:-11px}
+.qhelp>summary{position:relative}.qhelp>summary::after{content:"";position:absolute;inset:-12px}
+.qclose{position:relative}.qclose::after{content:"";position:absolute;inset:-7px}
+.helppop .x{top:2px;right:2px;min-width:44px;min-height:44px}
+/* footer links: easier to hit */
+.foot ul{gap:0}.foot li a{display:inline-block;padding:7px 0}
+.news .badge{white-space:nowrap}
+/* tables on phones: cells wrap again (only logs stay on one line), and a soft shadow says "there is more to the side" */
+@media(max-width:700px){
+  th,td{white-space:normal}.log th,.log td{white-space:nowrap}
+  table{background:linear-gradient(90deg,var(--s1) 30%,#0000) left/24px 100% no-repeat local,linear-gradient(270deg,var(--s1) 30%,#0000) right/24px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,#000a,#0000) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,#000a,#0000) right/12px 100% no-repeat scroll}
+  .qpop table,table.kv{background:none}
+}
+/* fingers: 44px targets on touch screens */
+@media(pointer:coarse){
+  .btn,.btn.sm,button,summary,.copy,.tablist button,.pillnav a,.askchip,.acts>a,.pwtoggle,.subnav a,.brand{min-height:44px}
+  .pillnav a,.acts>a,.subnav a{display:inline-flex;align-items:center}
+  .help,.qclose,.qhelp>summary{min-height:0}
+  .foot li a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:0}
+  a[href="/esqueci-senha"]{display:inline-block;padding:13px 0}
+}
+/* phones: nothing smaller than 13px, running text 14px */
+@media(max-width:700px){
+  .ptag{font-size:13px;letter-spacing:.6px;right:18px;width:max-content;max-width:calc(100% - 36px)}
+  .eyebrow,.tablist .you,.off,.badge,.foot .ver,.cafe-page .copyrow code,.qhelp>summary{font-size:13px}
+  .small,.muted.small,.form small,.plan .freedays span,.tip span,.copy,.qpop,.qpop table{font-size:14px}
+  .plan .freedays .fdmain{font-size:14px}
+}
+/* the Pro "?" sheet: words stay whole ("Sem limite", "Não existe") */
+.qpop,.qpop th,.qpop td{white-space:normal}
+@media(max-width:700px){.qpop td,.qpop th{overflow-wrap:normal;word-break:normal;hyphens:auto}}
+/* sign up: the "18 years" box keeps its size next to long text */
+label.check input{flex:none;width:20px;height:20px;accent-color:var(--o)}
+/* phone header: one line of pages, no wider than the screen, short enough to leave room */
+@media(max-width:520px){
+  .top{padding:6px 0}.top .shell{gap:4px 8px}
+  .pillnav{flex-wrap:wrap;justify-content:center;padding:0;gap:0}
+  .pillnav a{padding-left:10px;padding-right:10px}
+  .pillnav a[href="/#como"],.pillnav .nm{display:none}
+}
+@media(max-width:360px){.pillnav a{padding-left:7px;padding-right:7px}}
+/* plans on a computer: Free keeps its height, the Pro title sits above wider cards */
+@media(min-width:981px){
+  .plan.free{align-self:start}
+  .pro{grid-template-columns:1fr}
+  .prohead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px}
+  .prohead .feats{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
+}
+/* cookie bar: pinned 10px from both edges (no centring transform that can push it off a phone screen), text wraps */
+/* (svw = the real screen, even if something on the page is wider than it) */
+.cookiebar{left:10px;right:auto;width:calc(100svw - 20px);max-width:760px;margin:0;transform:none;box-sizing:border-box}
+@media(min-width:781px){.cookiebar{left:0;right:0;width:auto;margin-inline:auto}}
+.cookiebar p{min-width:0;overflow-wrap:anywhere}.cookiebar .cbtns{min-width:0;flex-wrap:wrap}
+@media(max-width:560px){.cookiebar .cbtns{flex:none}.cookiebar .cbtns>*{flex:1 1 0;min-width:0}}
+/* plans on a phone: the most popular plan comes first */
+@media(max-width:620px){.procards .plan.pop{order:-1}}
