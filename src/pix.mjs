@@ -12,8 +12,9 @@ function crc16(s) {
   }
   return c.toString(16).toUpperCase().padStart(4, '0');
 }
-export function pixCode({key = PIX.key, name = PIX.name, city = 'BRASIL', txid = 'CAFEZINHO'} = {}) {
-  const body = f('00', '01') + f('26', f('00', 'br.gov.bcb.pix') + f('01', key)) + f('52', '0000') + f('53', '986') + f('58', 'BR')
+// amount (in centavos) fixes the value the bank app shows; txid lets the payment be matched to an order in the statement.
+export function pixCode({key = PIX.key, name = PIX.name, city = 'BRASIL', txid = 'CAFEZINHO', amount} = {}) {
+  const body = f('00', '01') + f('26', f('00', 'br.gov.bcb.pix') + f('01', key)) + f('52', '0000') + f('53', '986') + (amount ? f('54', (amount / 100).toFixed(2)) : '') + f('58', 'BR')
     + f('59', ascii(name).slice(0, 25)) + f('60', ascii(city).slice(0, 15)) + f('62', f('05', txid)) + '6304';
   return body + crc16(body);
 }

@@ -6,6 +6,7 @@ import {notify, getUserSec} from './security.mjs';
 import {BASE} from './session.mjs';
 
 import {VERSION} from './version.mjs';
+import {gateCall} from './plans.mjs';
 const text = (t, isError = false) => ({content: [{type: 'text', text: t}], ...(isError ? {isError: true} : {})});
 
 function devicesOf(user) {
@@ -96,6 +97,8 @@ export function buildServer(user, {advanced = false} = {}) {
     description: 'List the computers paired with this Kukylink account: whether each is online, the name of its shared folder, and whether editing is allowed. Read-only.',
     inputSchema: {}, annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: true}
   }, async () => {
+    const g = gateCall(user.id);
+    if (g.block) return text(g.block, true);
     const list = devicesOf(user).map(d => ({
       nome: d.name, id: d.id, sistema: d.os || null, online: d.online, pasta: d.workspace,
       pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands} : {}),
@@ -104,7 +107,7 @@ export function buildServer(user, {advanced = false} = {}) {
       comandos_liberados_ate: trustStatus(d.id) ? new Date(trustStatus(d.id)).toISOString() : null,
       visto_por_ultimo: d.last_seen ? new Date(d.last_seen).toISOString() : null
     }));
-    return text(list.length ? JSON.stringify(list, null, 2) : `Nenhum computador conectado. Instale o Kukylink: ${BASE}/baixar`);
+    return text((list.length ? JSON.stringify(list, null, 2) : `Nenhum computador conectado. Instale o Kukylink: ${BASE}/baixar`) + (g.note || ''));
   });
 
   for (const [name, title, description, schema, o] of advanced ? [...TOOLS, RUN_COMMAND] : TOOLS) {
@@ -116,13 +119,15 @@ export function buildServer(user, {advanced = false} = {}) {
         return text('Por segurança, o Kukylink não acessa arquivos de senhas, chaves ou credenciais (.env, chaves SSH, certificados etc.).', true);
       const p = pick(user, ref);
       if (p.error) return text(p.error, true);
+      const g = gateCall(user.id);
+      if (g.block) return text(g.block, true);
       if (p.d.legacy && !['list_directory', 'read_file'].includes(name))
         return text(`"${p.d.name}" usa o agente antigo, que só lista e lê arquivos. Atualize o Kukylink nesse computador.`, true);
       if (admin && p.d.legacy) return text(`"${p.d.name}" usa o agente antigo, sem modo admin. Atualize o Kukylink nesse computador.`, true);
       const r = await dispatch(user, p.d.id, name, args, {timeout: o.timeout || 45_000, need: o.need, admin});
       if (r.ok && r.kind === 'image' && r.mime?.startsWith('image/'))
-        return {content: [{type: 'image', data: r.output, mimeType: r.mime}]};
-      return text(r.output || (r.ok ? 'OK' : 'Falhou'), !r.ok);
+        return {content: [{type: 'image', data: r.output, mimeType: r.mime}, ...(g.note ? [{type: 'text', text: g.note.trim()}] : [])]};
+      return text((r.output || (r.ok ? 'OK' : 'Falhou')) + (g.note || ''), !r.ok);
     });
   }
   {

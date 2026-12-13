@@ -14,13 +14,14 @@ import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus,
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
 import QRCode from 'qrcode';
-import {PIX, PIX_CODE} from './src/pix.mjs';
+import {PIX, PIX_CODE, pixCode} from './src/pix.mjs';
 import {mountAccount, afterPassword, welcome, securityStatus} from './src/account.mjs';
 import {cleanupSecurity, notify, notifyLogin, getUserSec} from './src/security.mjs';
 import {mountSocial} from './src/social.mjs';
 import {place} from './src/geo.mjs';
 import {startBackups, listBackups, KEEP_DAYS} from './src/backup.mjs';
 import {TERMS_UPDATED} from './src/db.mjs';
+import * as P from './src/plans.mjs';
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -296,7 +297,7 @@ function dashData(user) {
   const tokens = db.prepare('SELECT id, name, last_used, full FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
   const activity = db.prepare(`SELECT a.ts, a.action, a.detail, a.outcome, d.name device_name FROM audit a LEFT JOIN devices d ON d.id=a.device_id
     WHERE a.user_id=? ORDER BY a.ts DESC LIMIT 40`).all(user.id);
-  return {devices, conns, tokens, activity};
+  return {devices, conns, tokens, activity, plan: {t: P.tier(user.id), used: P.callsUsed(user.id), devices: devices.length}};
 }
 const flashes = new Map(); // one-shot messages keyed by session csrf
 const flash = (req, msg) => flashes.set(req.csrf, msg);
@@ -381,6 +382,8 @@ function deleteAccount(uid) {
   db.prepare(`DELETE FROM outbox WHERE target IN (SELECT email FROM users WHERE id=? UNION SELECT recovery_email FROM users WHERE id=? UNION SELECT phone FROM users WHERE id=?)`).run(uid, uid, uid);
   // Rows without a foreign key to users go by hand; the rest cascades (sessions, devices, tokens, identities, codes).
   db.prepare('DELETE FROM traffic WHERE user_id=?').run(uid);
+  db.prepare('DELETE FROM calls WHERE user_id=?').run(uid);
+  db.prepare("DELETE FROM orders WHERE user_id=? AND status<>'paid' AND status<>'refunded'").run(uid); // paid orders stay (tax records), without name or e-mail
   db.prepare('DELETE FROM pairings WHERE user_id=?').run(uid);
   db.prepare('DELETE FROM login_flows WHERE user_id=?').run(uid);
   db.prepare('DELETE FROM users WHERE id=?').run(uid);
@@ -456,8 +459,10 @@ app.post('/parear', requireUser, checkCsrf, (req, res) => {
   }
   const existing = p.device_id && db.prepare('SELECT id FROM devices WHERE id=? AND user_id=?').get(p.device_id, req.user.id);
   if (p.device_id && !existing) return res.send(V.pairPage({user: req.user, csrf: req.csrf, error: 'Esse computador está em outra conta.'}));
-  if (!existing && db.prepare('SELECT count(*) n FROM devices WHERE user_id=?').get(req.user.id).n >= 20)
-    return res.send(V.pairPage({user: req.user, csrf: req.csrf, error: 'Limite de 20 computadores por conta. Remova algum no painel.'}));
+  const maxDev = P.limits(req.user.id).devices;
+  if (!existing && db.prepare('SELECT count(*) n FROM devices WHERE user_id=?').get(req.user.id).n >= maxDev)
+    return res.send(V.pairPage({user: req.user, csrf: req.csrf, error: P.tier(req.user.id).pro ? `Limite de ${maxDev} computadores por conta. Remova algum no painel.`
+      : `O plano Free permite ${maxDev} aparelhos. Remova algum no painel ou assine o Pro em ${BASE}/planos.`}));
   let id = existing?.id, token = 'existing';
   if (!existing) {
     id = randomUUID(); token = 'drd_' + secret();
@@ -498,7 +503,7 @@ function mcpAuth(req, res, next) {
     return res.status(401).json({error: 'invalid_token', error_description: 'Faça login pelo seu cliente MCP.'});
   }
   req.mcpUser = u; // attributes this request's bytes even when it is refused below
-  if (limited('mcp:' + u.id, Number(T.getSetting('rate_per_min')) || 600, 60e3)) { T.noteLimited(u.id); return res.status(429).json({error: 'rate limit'}); }
+  if (limited('mcp:' + u.id, P.tier(u.id).pro ? (Number(T.getSetting('rate_per_min')) || 600) : P.LIMITS.free.rate, 60e3)) { T.noteLimited(u.id); return res.status(429).json({error: 'rate limit'}); }
   const blocked = T.quotaBlock(u.id);
   if (blocked) { T.noteLimited(u.id); return res.status(200).json({jsonrpc: '2.0', id: req.body?.id ?? null, error: {code: -32000, message: blocked}}); }
   next();
@@ -517,6 +522,78 @@ app.all(['/mcp', '/mcp/avancado'], mcpAuth, (_q, r) => r.status(405).set('Allow'
 mountOAuth(app);
 mountSocial(app, {signup: SIGNUP});
 mountAccount(app);
+
+// ---------- plans ----------
+const admins = () => db.prepare('SELECT id FROM users WHERE is_admin=1 AND disabled=0').all();
+const userByEmail = e => db.prepare('SELECT id, email FROM users WHERE lower(email)=lower(?)').get(String(e || '').trim());
+app.get('/planos', (req, res) => {
+  const u = req.user && req.user.age === 'ok' ? req.user : null;
+  res.send(V.plansPage({user: u, csrf: req.csrf, t: u ? P.tier(u.id) : null, used: u ? P.callsUsed(u.id) : 0, left: P.infinitoLeft(), error: req.query.erro ? String(req.query.erro).slice(0, 200) : null}));
+});
+app.post('/planos/:plan/assinar', requireUser, checkCsrf, (req, res) => {
+  const r = P.createOrder(req.user.id, req.params.plan);
+  if (r.error) return res.redirect(303, '/planos?erro=' + encodeURIComponent(r.error));
+  if (r.order.created_at > now() - 2000) audit(req.user.id, null, 'pedido_criado', req.params.plan, 'ok');
+  res.redirect(303, '/planos/pedido/' + r.order.id);
+});
+app.get('/planos/pedido/:id', requireUser, async (req, res) => {
+  const o = P.getOrder(req.params.id, req.user.id);
+  if (!o) return res.status(404).send(V.errorPage('Pedido não encontrado', 'Esse pedido não existe ou não é da sua conta.'));
+  const code = pixCode({txid: o.txid, amount: o.amount});
+  const qr = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(code, {type: 'svg', margin: 1})).toString('base64');
+  const f = flashes.get(req.csrf); flashes.delete(req.csrf);
+  res.send(V.orderPage({user: req.user, csrf: req.csrf, o, qr, code, pix: PIX, done: typeof f === 'string' ? f : null}));
+});
+app.post('/planos/pedido/:id/paguei', requireUser, checkCsrf, (req, res) => {
+  const o = P.getOrder(req.params.id, req.user.id);
+  if (o && P.claimOrder(o.id, req.user.id)) {
+    audit(req.user.id, null, 'pedido_pago_aviso', o.plan, 'ok');
+    for (const a of admins()) notify(getUserSec(a.id), `Kukylink: Pix de ${P.brl(o.amount)} para conferir`,
+      `${req.user.email} avisou que pagou o plano ${P.PLANS[o.plan].name} (${P.brl(o.amount)}).\nPedido: ${o.txid}\nConfira o extrato e confirme em ${BASE}/admin/planos`).catch(() => {});
+    flash(req, 'Aviso recebido! Assim que o Pix aparecer, liberamos o seu plano e avisamos você.');
+  }
+  res.redirect(303, '/planos/pedido/' + req.params.id);
+});
+app.post('/planos/pedido/:id/cancelar', requireUser, checkCsrf, (req, res) => {
+  P.cancelOrder(req.params.id, req.user.id);
+  res.redirect(303, '/planos');
+});
+app.get('/admin/planos', requireUser, requireAdmin, (req, res) => {
+  const f = flashes.get(req.csrf); flashes.delete(req.csrf);
+  res.send(V.adminPlansPage({user: req.user, csrf: req.csrf, pending: P.pendingOrders(), recent: P.recentOrders(), rev: P.revenue(), sold: P.infinitoSold(), left: P.infinitoLeft(), msg: typeof f === 'string' ? f : null}));
+});
+const planDone = (uid, plan, until) => notify(getUserSec(uid), plan === 'infinito' ? 'Kukylink: sua licença Infinito está ativa' : 'Kukylink: plano Pro ativado',
+  plan === 'infinito' ? `Bem-vindo ao Infinito! Sua conta tem tudo do Pro enquanto o Kukylink existir, sem mensalidade.\nPainel: ${BASE}/painel`
+    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal.\nNada renova sozinho: para continuar depois, é só renovar em ${BASE}/planos`).catch(() => {});
+app.post('/admin/planos/:id/confirmar', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  const r = P.confirmOrder(req.params.id, req.user.id);
+  if (r.error) flash(req, r.error);
+  else { audit(req.user.id, null, 'admin_pagamento_confirmado', r.order.txid, 'ok'); planDone(r.order.user_id, r.order.plan, r.until); flash(req, `Pagamento ${r.order.txid} confirmado e plano liberado.`); }
+  res.redirect(303, '/admin/planos');
+});
+app.post('/admin/planos/:id/recusar', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  P.rejectOrder(req.params.id, req.user.id); flash(req, 'Pedido recusado.'); res.redirect(303, '/admin/planos');
+});
+app.post('/admin/planos/:id/devolver', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  const r = P.refundOrder(req.params.id, req.user.id);
+  if (r.error) flash(req, r.error);
+  else { audit(req.user.id, null, 'admin_pagamento_devolvido', r.order.txid, 'ok'); flash(req, `Pedido ${r.order.txid} devolvido. Faça o Pix de volta de ${P.brl(r.order.amount)} pelo banco.`); }
+  res.redirect(303, '/admin/planos');
+});
+app.post('/admin/planos/dar', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  const u = userByEmail(req.body.email);
+  if (!u) { flash(req, 'Conta não encontrada.'); return res.redirect(303, '/admin/planos'); }
+  const r = P.grantPlan(u.id, String(req.body.plano));
+  if (!r || r.error) flash(req, r?.error || 'Plano inválido.');
+  else { audit(req.user.id, null, 'admin_plano_dado', `${u.email} ${req.body.plano}`, 'ok'); planDone(u.id, String(req.body.plano), r.until); flash(req, `Plano ${req.body.plano} dado para ${u.email}.`); }
+  res.redirect(303, '/admin/planos');
+});
+app.post('/admin/planos/encerrar', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  const u = userByEmail(req.body.email);
+  if (!u) flash(req, 'Conta não encontrada.');
+  else { P.endPlan(u.id); audit(req.user.id, null, 'admin_plano_encerrado', u.email, 'ok'); flash(req, `${u.email} voltou para o Free.`); }
+  res.redirect(303, '/admin/planos');
+});
 
 // ---------- admin ----------
 app.get('/admin', requireUser, requireAdmin, (req, res) => {
@@ -580,6 +657,6 @@ app.use((err, req, res, _next) => {
   console.error(err); if (!res.headersSent) res.status(500).send(V.errorPage('Erro', 'Algo deu errado. Tente de novo.'));
 });
 
-cleanup(); T.cleanupTraffic(); cleanupSecurity(); setInterval(() => { cleanup(); T.cleanupTraffic(); cleanupSecurity(); }, 3600e3).unref();
+cleanup(); T.cleanupTraffic(); cleanupSecurity(); P.cleanupOrders(); setInterval(() => { cleanup(); T.cleanupTraffic(); cleanupSecurity(); P.cleanupOrders(); }, 3600e3).unref();
 T.startMonitor();
 app.listen(PORT, '127.0.0.1', () => console.log(`kukylink ${VERSION} em 127.0.0.1:${PORT} (${BASE}, cadastro: ${SIGNUP})`));

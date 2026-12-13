@@ -43,14 +43,14 @@ export function layout({title, user, body, wide = false}) {
 <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script></head>
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
 <nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
-    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a><a href="/seguranca">Segurança</a><a href="/suporte">Ajuda</a>'}</nav>
+    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/suporte">Ajuda</a>'}</nav>
 <div class="acts">${user ? `<form method="post" action="/sair" class="inline" data-confirm-title="Sair da sua conta?" data-confirm="Para entrar de novo, você vai precisar da sua senha ou de outra forma de entrar (Google, Discord ou um código no e-mail ou WhatsApp). Sem acesso a nenhuma delas, você pode ficar fora da conta." data-confirm-ok="Sair" data-confirm-link="/painel/seguranca#entrar" data-confirm-link-text="Conferir minhas formas de entrar">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : '<a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>'}</div></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
 <footer class="shell foot${wide ? ' wide' : ''}"><div><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="22" height="22">kuky<em>link</em></a>
 <p>Sua IA nos arquivos do seu computador e do seu celular. Grátis e de código aberto, feito pela <a href="https://kuky.solutions">Kuky Solutions</a>.</p>
 <p class="ver" title="versão do site e do app dos computadores">Versão ${VERSION}</p></div>
-<div><h4>Produto</h4><ul><li><a href="/baixar">Baixar app</a></li><li><a href="/painel">Painel</a></li><li><a href="/status">Status</a></li><li><a href="https://github.com/kuky13/kukylink">Código aberto</a></li></ul></div>
+<div><h4>Produto</h4><ul><li><a href="/baixar">Baixar app</a></li><li><a href="/painel">Painel</a></li><li><a href="/planos">Planos</a></li><li><a href="/status">Status</a></li><li><a href="https://github.com/kuky13/kukylink">Código aberto</a></li></ul></div>
 <div><h4>Ajuda</h4><ul><li><a href="/guia">Guia para iniciantes</a></li><li><a href="/suporte">Suporte</a></li><li><a href="/seguranca">Segurança</a></li><li><a href="/cafe">Pague um café</a></li></ul></div>
 <div><h4>Legal</h4><ul><li><a href="/privacidade">Privacidade</a></li><li><a href="/termos">Termos</a></li><li><a href="/cookies">Cookies</a></li><li><a href="/painel/dados">Seus dados</a></li></ul></div></footer>${cookieBar(user)}</body></html>`;
 }
@@ -350,7 +350,7 @@ const ACTION_LABEL = {list_directory: 'listou uma pasta', read_file: 'leu um arq
   admin_recusado: 'você recusou o modo admin', admin_encerrado: 'modo admin encerrado', login: 'entrou na conta', token_criado: 'chave criada',
   computador_pareado: 'computador conectado', permissoes_alteradas: 'permissões alteradas', comandos_liberados: 'você liberou os próximos comandos', computador_removido: 'computador removido', ia_conectada: 'IA conectada'};
 
-export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}}) {
+export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}, plan}) {
   const u = {...user, csrf};
   const dev = devices.map(d => `<li class="dev" id="dev-${d.id}"><div class="devhead"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'online' : 'offline'}"></span>
     <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app v' + esc(d.agent.replace(/-node$/, '')) + (newer(agentVersion(), d.agent.replace(/-node$/, '')) ? ' <span class="badge">atualizando</span>' : '') : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
@@ -365,6 +365,7 @@ export function dashboard({user, csrf, devices, conns, tokens, activity, newToke
 ${flash ? `<p class="flash">${esc(flash)}</p>` : ''}
 ${!sec.mfa || !sec.recovery ? `<p class="nudge">🔒 <b>Proteja sua conta:</b> ${!sec.mfa ? 'ative a verificação em 2 etapas' : ''}${!sec.mfa && !sec.recovery ? ' e ' : ''}${!sec.recovery ? 'cadastre um e-mail de recuperação ou telefone' : ''}. <a href="/painel/seguranca">Fazer agora</a></p>` : ''}
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
+${plan ? planCard(plan) : ''}
 <div class="cols">
 <section class="card"><div class="cardhead"><h2>Computadores ${HELP.computadores()}</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
 ${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b> Conecte o primeiro:</p>${installTabs()}</div>`}</section>
@@ -456,7 +457,7 @@ export function securityPage(user) {
 <p class="muted">Veja também a <a href="/privacidade">Política de privacidade</a>.</p></section>`});
 }
 
-const UPDATED = '12 de dezembro de 2026';
+const UPDATED = '13 de dezembro de 2026';
 
 export function privacyPage(user) {
   return layout({title: 'Política de privacidade', user, body: `<section class="card narrow prose"><h1>Política de privacidade</h1>
@@ -477,11 +478,12 @@ export function privacyPage(user) {
 <h2>Cookies</h2><p>Usamos só cookies necessários: o de login (30 dias ou até sair) e cookies temporários de 10 minutos durante a verificação em 2 etapas e o login com Google, Discord ou código. Nenhum de propaganda, rastreio ou estatística, e nenhum script ou fonte de outra empresa. Ao entrar no site, você pode aceitar ou recusar; recusando, nenhum cookie é criado até você tentar entrar na conta. A lista completa e o botão para apagar tudo do seu navegador estão em <a href="/cookies">Cookies</a>.</p>
 <h2>Localização aproximada</h2><p>A cidade mostrada nos aparelhos conectados e nos avisos vem do endereço IP, consultada numa base de dados que fica no nosso próprio servidor (GeoLite2, da MaxMind). O IP não é enviado a nenhuma outra empresa para isso. A cidade é aproximada e pode ser a da sua operadora. Não usamos GPS nem a localização do aparelho.</p>
 <h2>Cópias de segurança</h2><p>Uma vez por dia fazemos uma cópia do banco de dados para recuperar o serviço em caso de falha. Cada cópia é criptografada com uma chave só dela e fica guardada por 30 dias. Depois disso, a chave é destruída e o arquivo é sobrescrito e apagado, sem como recuperar. Ao apagar sua conta, ela some na hora do sistema e das cópias em até 30 dias; as cópias nunca são usadas para trazer de volta uma conta apagada.</p>
+<h2>Planos e pagamentos</h2><p>Quando você assina um plano, guardamos o pedido: qual plano, valor, data, situação e um código de identificação (que aparece no Pix). O pagamento é por Pix direto para a nossa conta: não vemos nem guardamos dados do seu cartão ou do seu banco além do que o próprio extrato mostra (nome de quem pagou e valor), usado só para conferir o pedido. Também contamos quantas chamadas de ferramentas sua conta fez no mês, para o limite do plano Free. Pedidos pagos ficam guardados por 5 anos por exigência fiscal, mesmo se você apagar a conta, mas sem seu nome ou e-mail.</p>
 <h2>Para que usamos</h2><p>Só para fazer o serviço funcionar: entrar na conta, entregar pedidos ao computador certo, mostrar sua atividade no painel, proteger contra abuso e responder ao suporte. Não vendemos dados e não usamos seus dados para anúncios nem para treinar modelos de IA.</p>
 <h2>Com quem compartilhamos</h2><ul><li><b>O aplicativo de IA que você conectou</b> (por exemplo, OpenAI/ChatGPT ou Anthropic/Claude) recebe o resultado de cada ferramenta que ele chamar, inclusive conteúdo de arquivos que ele pediu para ler. O uso desses dados por eles segue a política de privacidade de cada um.</li>
 <li><b>Provedor de hospedagem</b> do servidor (Hostinger), que armazena o banco de dados.</li>
 <li>Autoridades, só quando a lei exigir.</li></ul>
-<h2>Por quanto tempo</h2><ul><li>Cópias de segurança: 30 dias, depois destruídas de vez.</li><li>Aparelhos conectados (IP e cidade): enquanto a sessão existir (até 30 dias, ou até você remover o aparelho ou sair).</li><li>Registro de atividade: 30 dias (você pode apagar antes, no painel).</li><li>Endereços IP no medidor de uso: 30 dias (depois fica só o total por conta, até 400 dias).</li><li>Mensagens de suporte: até 1 ano.</li><li>Códigos enviados por e-mail/WhatsApp: expiram em 10 minutos e são apagados em 1 dia; o registro de envios (sem o código) fica 30 dias.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
+<h2>Por quanto tempo</h2><ul><li>Cópias de segurança: 30 dias, depois destruídas de vez.</li><li>Aparelhos conectados (IP e cidade): enquanto a sessão existir (até 30 dias, ou até você remover o aparelho ou sair).</li><li>Registro de atividade: 30 dias (você pode apagar antes, no painel).</li><li>Endereços IP no medidor de uso: 30 dias (depois fica só o total por conta, até 400 dias).</li><li>Mensagens de suporte: até 1 ano.</li><li>Pedidos pagos: 5 anos (exigência fiscal). Pedidos não pagos: 7 dias. Contagem de chamadas: o mês atual e o anterior.</li><li>Códigos enviados por e-mail/WhatsApp: expiram em 10 minutos e são apagados em 1 dia; o registro de envios (sem o código) fica 30 dias.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
 <h2>Seus controles</h2><ul><li>Ver tudo o que guardamos, baixar uma cópia (JSON) e apagar tudo em <a href="/painel/dados">Seus dados</a>.</li><li>Ver e remover aparelhos conectados em <a href="/painel/seguranca#sessoes">Segurança</a>.</li><li>Aceitar, recusar ou apagar os cookies em <a href="/cookies">Cookies</a>.</li><li>Ver toda a atividade e remover computadores no <a href="/painel">painel</a>.</li><li>Revogar o acesso de qualquer IA conectada no painel.</li><li>Desligar a edição ou desinstalar o agente com um comando.</li><li>Apagar seu histórico de atividade a qualquer momento no painel.</li><li>Apagar sua conta no <a href="/painel#apagar-conta">painel</a> (<b>Apagar minha conta</b>): conta, computadores, chaves, histórico e dados de uso são apagados na hora.</li><li>Pedir acesso, correção ou exclusão pelo <a href="/suporte">suporte</a>, conforme a LGPD.</li></ul>
 <h2>Segurança</h2><p>Conexões só por HTTPS, senhas com scrypt, tokens guardados como hash, acesso limitado à pasta escolhida e bloqueio de arquivos de credenciais. Detalhes em <a href="/seguranca">Segurança</a>.</p>
 <h2>Contato</h2><p>Pelo <a href="/suporte">formulário de suporte</a>.</p>
@@ -500,18 +502,20 @@ export function privacyPage(user) {
 export function termsPage(user) {
   return layout({title: 'Termos de uso', user, body: `<section class="card narrow prose"><h1>Termos de uso</h1>
 <p class="muted">Kukylink, operado por Kuky Solutions · atualizados em ${UPDATED} · <a href="#en">English below</a></p>
-<ol><li><b>O serviço.</b> O Kukylink permite que assistentes de IA que você conectar acessem uma pasta escolhida por você nos seus próprios computadores. O serviço é gratuito e oferecido "no estado em que se encontra".</li>
+<ol><li><b>O serviço.</b> O Kukylink permite que assistentes de IA que você conectar acessem uma pasta escolhida por você nos seus próprios computadores. Existe um plano gratuito e planos pagos (veja abaixo). O serviço é oferecido "no estado em que se encontra".</li>
 <li><b>Aceite.</b> Ao criar a conta (ou entrar com Google ou Discord pela primeira vez) você aceita estes termos e a <a href="/privacidade">Política de privacidade</a>. Quando eles mudarem, pedimos o aceite de novo antes de continuar; se não aceitar, você pode baixar seus dados e apagar a conta.</li>
 <li><b>Idade.</b> O Kukylink é só para maiores de 18 anos. Contas de quem informar idade menor são bloqueadas.</li>
 <li><b>Sua conta.</b> Você é responsável pela sua senha e pelo que conectar à sua conta. Só instale o agente em computadores que são seus ou que você tem autorização para usar.</li>
 <li><b>Uso permitido.</b> É proibido usar o Kukylink para acessar computadores de outras pessoas sem consentimento, para vigiar alguém, para distribuir malware ou para qualquer atividade ilegal.</li>
 <li><b>O que a IA faz.</b> Ações feitas pela IA na pasta compartilhada são pedidas por você ou pelo assistente que você conectou. Revise o que permite: edição pode ser desligada e apagados vão para uma lixeira recuperável. Faça backup do que for importante.</li>
+<li id="planos"><b>Planos e pagamentos.</b> <b>Free:</b> grátis, até 5 aparelhos, 5.000 chamadas de ferramentas por mês e 50 GB de tráfego por mês; a franquia renova no dia 1º às 00:00 (UTC) e, ao acabar, as ferramentas pausam até a renovação. <b>Pro</b> (semanal, mensal, semestral ou anual): chamadas sem limite para uso normal, com um teto de uso justo para proteger o serviço de todos: até 50 aparelhos, 500 GB de tráfego por mês e 600 pedidos por minuto; se alguém passar disso, entramos em contato antes de limitar. O pagamento é por Pix, à vista, e o plano vale pelo número de dias comprado a partir da confirmação; não existe renovação nem cobrança automática, e ao fim do período a conta volta ao Free sem perder dados. <b>Infinito:</b> pagamento único que dá os recursos Pro, atuais e futuros, enquanto o serviço Kukylink existir (não durante toda a vida do comprador). É pessoal e intransferível, limitado a 5 licenças no total, e esse número não aumenta. Se o serviço for encerrar, avisaremos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu. <b>Desistência:</b> em até 7 dias depois do pagamento devolvemos o valor inteiro, a pedido pelo Suporte (Código de Defesa do Consumidor, art. 49). Contas suspensas por violar estes termos não têm reembolso do período restante.</li>
 <li><b>Disponibilidade.</b> Podemos mudar, suspender ou encerrar o serviço ou contas que violem estes termos.</li>
 <li><b>Responsabilidade.</b> Na extensão permitida pela lei, a Kuky Solutions não responde por perda de dados ou danos indiretos decorrentes do uso.</li>
 <li><b>Privacidade.</b> Veja a <a href="/privacidade">Política de privacidade</a>.</li>
 <li><b>Lei aplicável.</b> Leis da República Federativa do Brasil.</li></ol>
 <hr><h1 id="en">Terms of use (English)</h1>
-<ol><li><b>Service.</b> Kukylink lets AI assistants you connect access one folder you choose on your own computers. It is free and provided "as is".</li>
+<ol><li><b>Service.</b> Kukylink lets AI assistants you connect access one folder you choose on your own computers. There is a free plan and paid plans; it is provided "as is".</li>
+<li><b>Plans.</b> Free: 5 devices, 5,000 tool calls and 50 GB per month. Pro: unlimited calls for normal use under a fair-use ceiling (50 devices, 500 GB per month, 600 requests per minute), paid by Pix, no automatic renewal. Infinito: one-time payment for Pro while the service exists, personal, limited to 5 licenses ever, with 90 days notice if the service ends. Full refund within 7 days of payment.</li>
 <li><b>Your account.</b> You are responsible for your password and for what you connect. Only install the agent on computers you own or are authorized to use.</li>
 <li><b>Acceptable use.</b> Don't use Kukylink to access other people's computers without consent, to monitor anyone, to distribute malware, or for anything illegal.</li>
 <li><b>AI actions.</b> Actions in the shared folder are requested by you or the assistant you connected. Editing can be turned off and deletions go to a recoverable trash. Keep backups of important files.</li>
@@ -544,7 +548,7 @@ const ICON = {critical: '⛔', serious: '▲', warning: '⚠'};
 const LEVEL = {critical: 'Crítico', serious: 'Sério', warning: 'Atenção'};
 
 export function adminTabs(active) {
-  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a></nav>`;
+  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a><a href="/admin/planos" class="${active === 'planos' ? 'on' : ''}">Planos e pagamentos</a></nav>`;
 }
 
 export function trafficPage({user, csrf, r, online, saved}) {
@@ -614,4 +618,6 @@ ${limitedMode ? `<p class="big"><b data-live="vps_month">${fmtBytes(L.vps_month)
 }
 export {guidePage} from './views-guide.mjs';
 export {devicesCard, cookieBar, cookiesPage, termsAcceptPage, dataPage} from './views-data.mjs';
+export {plansPage, orderPage, planCard, adminPlansPage} from './views-plans.mjs';
+import {planCard} from './views-plans.mjs';
 import {cookieBar} from './views-data.mjs';

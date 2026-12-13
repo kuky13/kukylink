@@ -188,7 +188,7 @@ python3 test/e2e.py http://127.0.0.1:18771 voce@exemplo.com SENHA       # site, 
 python3 test/e2e_npx.py http://127.0.0.1:18771 voce@exemplo.com SENHA   # agente real: pareamento, aprovações, permissões
 ```
 
-Cada teste imprime `PASS` ou `FAIL` por item e termina com `TUDO OK`. Os testes criam computadores e tokens, então rode cada um com um banco novo (apague `.dev/` e crie o admin de novo). `test/e2e_social.py`, `test/e2e_security.py`, `test/e2e_idade.py` e `test/e2e_privacidade.py` (termos, cookies, aparelhos conectados, Seus dados e backups) explicam no topo o que precisam.
+Cada teste imprime `PASS` ou `FAIL` por item e termina com `TUDO OK`. Os testes criam computadores e tokens, então rode cada um com um banco novo (apague `.dev/` e crie o admin de novo). `test/e2e_social.py`, `test/e2e_security.py`, `test/e2e_idade.py` e `test/e2e_privacidade.py` (termos, cookies, aparelhos conectados, Seus dados e backups) e `test/e2e_planos.py` (planos, Pix, limite do Free, Infinito) explicam no topo o que precisam.
 
 ## 🏠 Rodar o seu próprio servidor (produção)
 

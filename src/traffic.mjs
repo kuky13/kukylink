@@ -19,8 +19,10 @@ const DEFAULTS = {mode: 'limited', franchise_tb: '8', user_quota_gb: '50', auto_
 export const getSetting = k => db.prepare('SELECT value FROM settings WHERE key=?').get(k)?.value ?? DEFAULTS[k] ?? null;
 export const setSetting = (k, v) => db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, String(v));
 export const settings = () => Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, getSetting(k)]));
-// Per-user quota in GB; '' = use default, '0' = unlimited.
-export const userQuotaGB = uid => { const v = getSetting('quota:' + uid); return v === null || v === '' ? Number(getSetting('user_quota_gb')) : Number(v); };
+// Per-user quota in GB: an admin override for that user wins ('0' = unlimited); otherwise the plan's (plans.mjs), else the default.
+let planQuota = () => null;
+export const usePlanQuota = fn => { planQuota = fn; };
+export const userQuotaGB = uid => { const v = getSetting('quota:' + uid); return v === null || v === '' ? (planQuota(uid) ?? Number(getSetting('user_quota_gb'))) : Number(v); };
 
 // ---------- per-request metering ----------
 const day = (t = now()) => new Date(t).toISOString().slice(0, 10);

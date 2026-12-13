@@ -1,0 +1,98 @@
+// Plans: pricing page, the Pix order page, the "Seu plano" card in the dashboard and the admin page for payments.
+import {layout, esc, csrfField, date, copy, adminTabs} from './views.mjs';
+import {PLANS, LIMITS, INFINITO_TOTAL, brl, savings, nextReset} from './plans.mjs';
+
+const n = v => Number(v).toLocaleString('pt-BR');
+const day = t => new Date(t).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'});
+const KIND = {free: 'Free', admin: 'Administrador', infinito: 'Infinito', ...Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, 'Pro ' + p.name]))};
+const STATUS = {pending: 'aguardando o Pix', claimed: 'conferindo o pagamento', paid: 'pago', canceled: 'cancelado', refunded: 'devolvido'};
+const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const li = items => `<ul class="feats">${items.map(i => `<li>${CHECK}<span>${i}</span></li>`).join('')}</ul>`;
+
+function buy(user, csrf, plan, label, cls = '') {
+  if (!user) return `<a class="btn ${cls}" href="/criar-conta?voltar=/planos">${label}</a>`;
+  return `<form method="post" action="/planos/${plan}/assinar">${csrfField(csrf)}<button class="btn ${cls}">${label}</button></form>`;
+}
+
+export function plansPage({user, csrf, t, used, left, error}) {
+  const F = LIMITS.free, P = LIMITS.pro, mine = k => t && (t.kind === k || (k === 'free' && !t.pro));
+  const card = (k, tag, cls = '') => {
+    const p = PLANS[k], s = savings(k);
+    return `<article class="plan ${cls}">${tag ? `<span class="ptag">${tag}</span>` : ''}<h3>${p.name}</h3>
+<p class="price">${brl(p.price)}</p>
+<p class="muted small">${k === 'semanal' ? `7 dias · ${brl(Math.round(p.price / 7))} por dia` : `${p.days} dias${s.perMonth ? ` · ${brl(s.perMonth)}/mês` : ' de acesso'}`}</p>
+${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p>` : '<p class="save none">Para testar sem compromisso</p>'}
+${buy(user, csrf, k, t?.pro && !t.lifetime ? 'Renovar' : 'Assinar', k === 'mensal' ? '' : 'ghost')}</article>`;
+  };
+  return layout({title: 'Planos', user: user && {...user, csrf}, wide: true, body: `<section class="plans-hero"><h1>Escolha seu plano</h1>
+<p>Mais economia, mais tempo e opções para cada necessidade. Comece grátis e mude quando quiser.</p>
+${t ? `<p class="myplan">Seu plano agora: <b>${esc(KIND[t.kind] || 'Pro')}</b>${t.until ? ` até ${day(t.until)}` : ''}${!t.pro ? ` · ${n(used)} de ${n(F.calls)} chamadas este mês` : ''}</p>` : ''}
+${error ? `<p class="alert">${esc(error)}</p>` : ''}</section>
+<div class="plangrid">
+<article class="plan free"><h3>Free</h3><p class="price">R$ 0</p><p class="muted small">para sempre</p>
+${li([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês`, `${F.gb} GB de tráfego por mês`, 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
+${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? '' : '<a class="btn ghost" href="/criar-conta">Começar grátis</a>'}</article>
+<div class="pro"><div class="prohead"><h2>Pro</h2>${li(['<b>Chamadas sem limite</b> para uso normal', `Até ${P.devices} aparelhos`, 'Todos os recursos Pro', 'Servidor hospedado e cuidado por nós'])}</div>
+<div class="procards">${card('semanal')}${card('mensal', 'MAIS POPULAR', 'pop')}${card('semestral')}${card('anual', 'MELHOR OFERTA RECORRENTE', 'best')}</div></div>
+<article class="plan infinito"><span class="ptag gold">EDIÇÃO LIMITADA · ${INFINITO_TOTAL} VAGAS</span><h3>INFINITO</h3>
+<p class="lead">Compre uma vez. Aproveite enquanto existir.</p>
+<p class="price">${brl(PLANS.infinito.price)}</p><p class="muted small">pagamento único · acesso vitalício</p>
+${li(['Tudo do Pro, sem mensalidade e sem renovação', 'Vale enquanto o Kukylink estiver funcionando', 'Pessoal: fica na sua conta e não pode ser transferido', `Somente ${INFINITO_TOTAL} licenças, para sempre: o número não volta a subir`])}
+<p class="left"><b>${left > 0 ? `Restam ${left} de ${INFINITO_TOTAL}` : 'Esgotado'}</b></p>
+${t?.kind === 'infinito' ? '<span class="btn disabled">Você é Infinito</span>' : left > 0 ? buy(user, csrf, 'infinito', 'Garantir minha licença', 'gold') : '<span class="btn disabled">Esgotado</span>'}</article>
+<article class="plan self"><h3>Self-hosted</h3><p class="price">Grátis</p><p class="muted small">código aberto</p>
+${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Kukylink', 'Servidor e manutenção por sua conta'])}
+<a class="btn ghost" href="https://github.com/kuky13/kukylink">Ver no GitHub</a></article>
+</div>
+<section class="card narrow prose plansfaq"><h2>Perguntas rápidas</h2>
+<p><b>Como pago?</b> Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.</p>
+<p><b>O que é "uso normal" no Pro?</b> Sem limite de chamadas. Para proteger o servidor de todos, existe um teto bem alto: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p>
+<p><b>O que acontece no fim do período?</b> A conta volta para o Free. Nada é apagado.</p>
+<p><b>O que significa vitalício no Infinito?</b> Acesso Pro enquanto o serviço Kukylink existir, não pela vida toda do comprador. Se um dia o serviço fechar, avisamos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu.</p>
+<p><b>Posso desistir?</b> Sim. Em até 7 dias depois do pagamento devolvemos o valor inteiro, é só pedir no <a href="/suporte">Suporte</a>.</p>
+<p class="muted small">Detalhes completos nos <a href="/termos#planos">Termos de uso</a>. "Economize" compara com pagar o plano semanal pelo mesmo número de dias.</p></section>`});
+}
+
+export function orderPage({user, csrf, o, qr, code, pix, done}) {
+  const p = PLANS[o.plan], open = ['pending', 'claimed'].includes(o.status);
+  return layout({title: 'Pagamento', user: {...user, csrf}, body: `<section class="card narrow cafe-page order"><h1>${o.plan === 'infinito' ? 'Licença Infinito' : 'Pro ' + esc(p.name)}</h1>
+<p class="price">${brl(o.amount)}</p><p class="muted">Pedido <code>${esc(o.txid)}</code> · ${esc(STATUS[o.status])}</p>
+${done ? `<p class="alert ok">${esc(done)}</p>` : ''}
+${o.status === 'pending' ? `<ol class="paysteps"><li>Abra o app do seu banco → Pix → <b>Ler QR code</b> (ou Pix copia e cola). O valor já vem preenchido.</li><li>Pague e volte aqui para tocar em <b>Já paguei</b>.</li></ol>
+<div class="qr"><img src="${qr}" alt="QR code Pix de ${brl(o.amount)}" width="220" height="220"></div>${copy(code, 'copiar')}
+<dl class="pixinfo"><dt>Recebedor</dt><dd>${esc(pix.name)}</dd><dt>CNPJ</dt><dd>${esc(pix.cnpj)}</dd><dt>Valor</dt><dd>${brl(o.amount)}</dd></dl>
+<form method="post" action="/planos/pedido/${o.id}/paguei">${csrfField(csrf)}<button class="btn">Já paguei</button></form>
+${o.plan === 'infinito' ? '<p class="muted small">Sua licença fica reservada por 24 horas enquanto o pagamento não chega.</p>' : ''}` : ''}
+${o.status === 'claimed' ? '<p>Recebemos o seu aviso. Assim que o Pix aparecer na conta, o plano é liberado e você recebe uma mensagem. Normalmente leva poucas horas.</p>' : ''}
+${o.status === 'paid' ? `<p>Plano liberado em ${esc(date(o.paid_at))}. Obrigado por apoiar o Kukylink! 🧡</p><a class="btn" href="/painel">Ir para o painel</a>` : ''}
+${open ? `<form method="post" action="/planos/pedido/${o.id}/cancelar" data-confirm-title="Cancelar este pedido?" data-confirm="Se você já pagou, não cancele: fale com o Suporte." data-confirm-ok="Cancelar pedido">${csrfField(csrf)}<button class="btn sm ghost">Cancelar pedido</button></form>` : ''}
+<p class="muted small">Não existe cobrança automática. Desistiu? Até 7 dias depois do pagamento devolvemos tudo: peça no <a href="/suporte">Suporte</a>.</p></section>`});
+}
+
+// Card at the top of the dashboard.
+export function planCard({t, used, devices}) {
+  const F = LIMITS.free;
+  if (t.pro) return `<section class="card plancard pro"><div><span class="badge yes">${esc(KIND[t.kind] || 'Pro')}</span> <b>Chamadas sem limite</b>
+<p class="muted small">${t.lifetime ? 'Acesso vitalício.' : `Válido até ${day(t.until)}. Nada renova sozinho.`} ${devices} de ${LIMITS.pro.devices} aparelhos.</p></div>${t.lifetime ? '' : '<a class="btn sm ghost" href="/planos">Renovar</a>'}</section>`;
+  const pct = Math.min(used / F.calls * 100, 100), warn = pct >= 80;
+  return `<section class="card plancard"><div class="grow"><div class="row between"><span><span class="badge">Free</span> <b>${n(used)}</b> de ${n(F.calls)} chamadas este mês</span><span class="muted small">renova ${day(nextReset())}</span></div>
+<div class="meter${warn ? ' warn' : ''}" role="meter" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Chamadas usadas"><i style="width:${pct.toFixed(1)}%"></i></div>
+<p class="muted small">${devices} de ${F.devices} aparelhos${t.expired ? ` · seu Pro terminou em ${day(t.expired)}` : ''}${warn ? ' · <b>Você já passou de 80%.</b>' : ''}</p></div>
+<a class="btn sm" href="/planos">Ver planos</a></section>`;
+}
+
+export function adminPlansPage({user, csrf, pending, recent, rev, sold, left, msg}) {
+  const row = o => `<tr><td>${esc(date(o.created_at))}</td><td>${esc(o.email || '(conta apagada)')}</td><td>${esc(PLANS[o.plan]?.name || o.plan)}</td><td><b>${brl(o.amount)}</b></td><td><code>${esc(o.txid)}</code></td><td><span class="badge ${o.status === 'claimed' ? 'warn' : ''}">${esc(STATUS[o.status])}</span></td>`;
+  return layout({title: 'Planos e pagamentos', user: {...user, csrf}, wide: true, body: `${adminTabs('planos')}<h1 class="pagetitle">Planos e pagamentos</h1>
+${msg ? `<p class="flash">${esc(msg)}</p>` : ''}
+<div class="tiles"><div class="tile"><span>Recebido este mês</span><b>${brl(rev.month)}</b></div><div class="tile"><span>Assinantes Pro agora</span><b>${rev.pro}</b></div><div class="tile"><span>Contas Free</span><b>${rev.free}</b></div><div class="tile"><span>Infinito vendidas</span><b>${sold} de ${INFINITO_TOTAL}</b></div></div>
+<section class="card"><h2>Esperando confirmação</h2><p class="muted small">Confira no extrato do banco o <b>valor</b> e, quando aparecer, o identificador do pedido. Só confirme depois que o dinheiro entrou.</p>
+${pending.length ? `<table><tr><th>Quando</th><th>Conta</th><th>Plano</th><th>Valor</th><th>Pedido</th><th>Situação</th><th></th></tr>${pending.map(o => `${row(o)}<td class="acts2">
+<form method="post" action="/admin/planos/${o.id}/confirmar" data-confirm-title="Confirmar pagamento?" data-confirm="Confirme só se ${brl(o.amount)} entrou na conta. O plano ${esc(PLANS[o.plan]?.name)} será liberado para ${esc(o.email)}." data-confirm-ok="Pagamento recebido">${csrfField(csrf)}<button class="btn sm">Pagamento recebido</button></form>
+<form method="post" action="/admin/planos/${o.id}/recusar">${csrfField(csrf)}<button class="btn sm ghost">Recusar</button></form></td></tr>`).join('')}</table>` : '<p class="muted">Nenhum pedido aberto.</p>'}</section>
+<div class="cols"><section class="card"><h2>Dar ou corrigir um plano</h2><p class="muted small">Para presentes, parcerias ou corrigir um erro. Não gera cobrança.</p>
+<form method="post" action="/admin/planos/dar" class="form">${csrfField(csrf)}<label>E-mail da conta<input name="email" type="email" required></label>
+<label>Plano<select name="plano">${Object.entries(PLANS).map(([k, p]) => `<option value="${k}">${p.name}${p.days ? ` (+${p.days} dias)` : ` (vitalício, ${left} livres)`}</option>`).join('')}</select></label><button class="btn sm">Dar plano</button></form>
+<form method="post" action="/admin/planos/encerrar" class="form mt" data-confirm="Voltar essa conta para o Free agora?">${csrfField(csrf)}<label>Voltar para o Free (e-mail)<input name="email" type="email" required></label><button class="btn sm ghost">Encerrar plano</button></form></section>
+<section class="card"><h2>Últimos pagamentos</h2>${recent.length ? `<table><tr><th>Quando</th><th>Conta</th><th>Plano</th><th>Valor</th><th>Pedido</th><th>Situação</th><th></th></tr>${recent.map(o => `${row(o)}<td>${o.status === 'paid' ? `<form method="post" action="/admin/planos/${o.id}/devolver" data-confirm-title="Devolver este pagamento?" data-confirm="Tira o plano que esse pedido deu. Faça o Pix de volta de ${brl(o.amount)} pelo banco." data-confirm-ok="Devolver">${csrfField(csrf)}<button class="btn sm ghost">Devolver</button></form>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum ainda.</p>'}</section></div>`});
+}
