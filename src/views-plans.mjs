@@ -21,7 +21,7 @@ export function plansPage({user, csrf, t, used, left, error}) {
     return `<article class="plan ${cls}">${tag ? `<span class="ptag">${tag}</span>` : ''}<h3>${p.name}</h3>
 <p class="price">${brl(p.price)}</p>
 <p class="muted small">${k === 'semanal' ? `7 dias · ${brl(Math.round(p.price / 7))} por dia` : `${p.days} dias${s.perMonth ? ` · ${brl(s.perMonth)}/mês` : ' de acesso'}`}</p>
-${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><p class="freedays"><b>+${s.freeDays} dias de graça</b> <span>vs. Semanal</span></p>` : '<p class="save none">Para testar sem compromisso</p>'}
+${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><p class="freedays"><b>Equivale a ${s.freeDays} dias grátis</b><span>${p.days} dias no plano Semanal sairiam ${brl(s.full)}</span></p>` : '<p class="save none">Para testar sem compromisso</p>'}
 ${buy(user, csrf, k, t?.pro && !t.lifetime ? 'Renovar' : 'Assinar', k === 'mensal' ? '' : 'ghost')}</article>`;
   };
   return layout({title: 'Planos', user: user && {...user, csrf}, wide: true, body: `<section class="plans-hero"><h1>Escolha seu plano</h1>
@@ -55,14 +55,14 @@ ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Ku
 <a class="btn ghost" href="https://github.com/kuky13/kukylink">Ver no GitHub</a></article>
 </div>
 <section class="card narrow prose plansfaq"><h2>Perguntas rápidas</h2>
-<p><b>Como pago?</b> Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.</p>
-<p><b>O Pro é ilimitado mesmo?</b> Para uso normal, sim: chamadas sem limite e sem bloqueio no fim do mês. Se o uso for exagerado, existe um teto bem alto para proteger o servidor de todos: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p>
-<p><b>O que são os "dias de graça"?</b> É a economia de cada plano contada em dias: comparando com pagar o Semanal pelo mesmo tempo, o Mensal sai como se ${savings('mensal').freeDays} dias fossem de graça.</p>
-<p><b>Achou um bug ou tem dúvida?</b> Fale com a gente no <a href="/discord">Discord</a>: a Drippy responde na hora e a equipe acompanha os bugs.</p>
-<p><b>O que acontece no fim do período?</b> A conta volta para o Free. Nada é apagado.</p>
-<p><b>O que significa vitalício no Infinito?</b> Acesso Pro enquanto o serviço Kukylink existir, não pela vida toda do comprador. Se um dia o serviço fechar, avisamos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu.</p>
-<p><b>Posso desistir?</b> Sim. Em até 7 dias depois do pagamento devolvemos o valor inteiro, é só pedir no <a href="/suporte">Suporte</a>.</p>
-<p class="muted small">Detalhes completos nos <a href="/termos#planos">Termos de uso</a>. "Economize" compara com pagar o plano semanal pelo mesmo número de dias.</p></section>
+<details class="faq"><summary>Como pago?</summary><p>Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.</p></details>
+<details class="faq"><summary>O Pro é ilimitado mesmo?</summary><p>Para uso normal, sim: chamadas sem limite e sem bloqueio no fim do mês. Se o uso for exagerado, existe um teto bem alto para proteger o servidor de todos: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p></details>
+<details class="faq"><summary>O que são os "dias grátis"?</summary><p>É quanto você economiza, contado em dias. Exemplo: 30 dias no plano Semanal custariam ${brl(savings('mensal').full)}. No Mensal você paga ${brl(PLANS.mensal.price)}, então é como se ganhasse ${savings('mensal').freeDays} dias de graça.</p></details>
+<details class="faq"><summary>Achou um bug ou tem dúvida?</summary><p>Fale com a gente no <a href="/discord">Discord</a>: a Drippy responde na hora e a equipe acompanha os bugs.</p></details>
+<details class="faq"><summary>O que acontece no fim do período?</summary><p>A conta volta para o Free. Nada é apagado.</p></details>
+<details class="faq"><summary>O que significa vitalício no Infinito?</summary><p>Acesso Pro enquanto o serviço Kukylink existir, não pela vida toda do comprador. Se um dia o serviço fechar, avisamos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu.</p></details>
+<details class="faq"><summary>Posso desistir?</summary><p>Sim. Em até 7 dias depois do pagamento devolvemos o valor inteiro, é só pedir no <a href="/suporte">Suporte</a>.</p></details>
+<p class="muted small">Detalhes completos nos <a href="/termos#planos">Termos de uso</a>.</p></section>
 <div class="narrow-wrap">${cafeCard(true)}</div>`});
 }
 

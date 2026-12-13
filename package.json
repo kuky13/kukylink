@@ -1,6 +1,6 @@
 {
   "name": "drippy-mcp",
-  "version": "3.18.8",
+  "version": "3.19.0",
   "private": true,
   "license": "MIT",
   "type": "module",

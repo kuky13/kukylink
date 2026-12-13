@@ -4,6 +4,15 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.19.0 · importante · 13/12/2026
+### Pergunte à Drippy, no site e no Discord
+- Chat novo no site: toque na Drippy no canto da tela e tire suas dúvidas na hora
+- Novo canal #tire-dúvidas-com-ia no Discord: abra uma conversa privada, só sua, com a IA
+- Planos: a explicação do "?" do Pro abre inteira no celular
+- Os dias grátis de cada plano agora vêm com a conta explicada
+- Perguntas rápidas mais limpas: toque na pergunta para ver a resposta
+Para quem usa: tem dúvida? Toque na Drippy no canto do site.
+
 ## 3.18.1 · 13/12/2026
 ### Cafezinho de volta, com a Drippy pedindo
 - Página do cafezinho nova: escolha R$ 1, 5, 10, 25, 50 ou digite qualquer valor, até centavos
