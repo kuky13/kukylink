@@ -21,7 +21,7 @@ export function plansPage({user, csrf, t, used, left, error}) {
     return `<article class="plan ${cls}">${tag ? `<span class="ptag">${tag}</span>` : ''}<h3>${p.name}</h3>
 <p class="price">${brl(p.price)}</p>
 <p class="muted small">${k === 'semanal' ? `7 dias · ${brl(Math.round(p.price / 7))} por dia` : `${p.days} dias${s.perMonth ? ` · ${brl(s.perMonth)}/mês` : ' de acesso'}`}</p>
-${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p>` : '<p class="save none">Para testar sem compromisso</p>'}
+${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><p class="freedays"><b>+${s.freeDays} dias de graça</b> <span>vs. Semanal</span></p>` : '<p class="save none">Para testar sem compromisso</p>'}
 ${buy(user, csrf, k, t?.pro && !t.lifetime ? 'Renovar' : 'Assinar', k === 'mensal' ? '' : 'ghost')}</article>`;
   };
   return layout({title: 'Planos', user: user && {...user, csrf}, wide: true, body: `<section class="plans-hero"><h1>Escolha seu plano</h1>
@@ -30,15 +30,26 @@ ${t ? `<p class="myplan">Seu plano agora: <b>${esc(KIND[t.kind] || 'Pro')}</b>${
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}</section>
 <div class="plangrid">
 <article class="plan free"><h3>Free</h3><p class="price">R$ 0</p><p class="muted small">para sempre</p>
-${li([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês`, `${F.gb} GB de tráfego por mês`, 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
+${li([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês`, 'Todos os recursos do app', 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
 ${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? '' : '<a class="btn ghost" href="/criar-conta">Começar grátis</a>'}</article>
-<div class="pro"><div class="prohead"><h2>Pro</h2>${li(['<b>Chamadas sem limite</b> para uso normal', `Até ${P.devices} aparelhos`, 'Todos os recursos Pro', 'Servidor hospedado e cuidado por nós'])}</div>
+<div class="pro"><div class="prohead"><h2>Pro</h2>${li(['<b>Chamadas sem limite</b> para uso normal', `Até ${P.devices} aparelhos`, `<span class="withq">Tudo do Free, mas sem limites <details class="qhelp"><summary aria-label="O que muda do Free para o Pro?">?</summary><div class="qpop">
+<b>O que muda do Free para o Pro</b>
+<table><tr><th></th><th>Free</th><th>Pro</th></tr>
+<tr><td>Chamadas de ferramentas</td><td>${n(F.calls)} por mês</td><td><b>Sem limite</b></td></tr>
+<tr><td>Aparelhos conectados</td><td>${F.devices}</td><td><b>Até ${P.devices}</b></td></tr>
+<tr><td>Pedidos por minuto</td><td>${F.rate}</td><td><b>${P.rate}</b></td></tr>
+<tr><td>Bloqueio no fim da franquia</td><td>Sim, até o dia 1º</td><td><b>Não existe</b></td></tr></table>
+<p>Os recursos do app são os mesmos nos dois: ler, achar, editar e organizar arquivos, comandos com sua aprovação e modo admin.</p>
+<p class="fair"><b>Ilimitado com uso justo:</b> para uso normal, você nunca vai sentir limite. Se o uso for exagerado (automação pesada sem parar, revenda de acesso, abuso), existe um teto alto para proteger o servidor de todos (${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto). Antes de limitar, a gente avisa.</p>
+</div></details></span>`, 'Servidor hospedado e cuidado por nós'])}</div>
 <div class="procards">${card('semanal')}${card('mensal', 'MAIS POPULAR', 'pop')}${card('semestral')}${card('anual', 'MELHOR OFERTA RECORRENTE', 'best')}</div></div>
-<article class="plan infinito"><span class="ptag gold">EDIÇÃO LIMITADA · ${INFINITO_TOTAL} VAGAS</span><h3>INFINITO</h3>
+<article class="plan infinito"><span class="ptag gold">∞ ILIMITADO PARA SEMPRE · ${INFINITO_TOTAL} VAGAS</span><h3>INFINITO</h3>
 <p class="lead">Compre uma vez. Aproveite enquanto existir.</p>
 <p class="price">${brl(PLANS.infinito.price)}</p><p class="muted small">pagamento único · acesso vitalício</p>
-${li(['Tudo do Pro, sem mensalidade e sem renovação', 'Vale enquanto o Kukylink estiver funcionando', 'Pessoal: fica na sua conta e não pode ser transferido', `Somente ${INFINITO_TOTAL} licenças, para sempre: o número não volta a subir`])}
-<p class="left"><b>${left > 0 ? `Restam ${left} de ${INFINITO_TOTAL}` : 'Esgotado'}</b></p>
+<p class="freedays gold"><b>Custa o mesmo que ${Math.round(PLANS.infinito.price / PLANS.mensal.price)} meses do Mensal</b> <span>e depois é tudo seu, sem pagar mais nada</span></p>
+${li(['Tudo do Pro, sem mensalidade e sem renovação', 'Vale enquanto a humanidade ainda existir<sup>*</sup>', 'Pessoal: fica na sua conta e não pode ser transferido', 'Cargo exclusivo no Discord e suporte com prioridade máxima: você vira tipo o nosso rei da Inglaterra 👑 (a gente só falta fazer reverência)'])}
+<p class="left"><b>${left > 0 ? `Restam ${left} de ${INFINITO_TOTAL}` : 'Esgotado'}</b> <span class="muted small">· só ${INFINITO_TOTAL} licenças, para sempre</span></p>
+<p class="muted small"><sup>*</sup> Brincadeira com fundo de verdade: vale enquanto o Kukylink existir. Detalhes nas perguntas abaixo.</p>
 ${t?.kind === 'infinito' ? '<span class="btn disabled">Você é Infinito</span>' : left > 0 ? buy(user, csrf, 'infinito', 'Garantir minha licença', 'gold') : '<span class="btn disabled">Esgotado</span>'}</article>
 <article class="plan self"><h3>Self-hosted</h3><p class="price">Grátis</p><p class="muted small">código aberto</p>
 ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Kukylink', 'Servidor e manutenção por sua conta'])}
@@ -46,7 +57,9 @@ ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Ku
 </div>
 <section class="card narrow prose plansfaq"><h2>Perguntas rápidas</h2>
 <p><b>Como pago?</b> Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.</p>
-<p><b>O que é "uso normal" no Pro?</b> Sem limite de chamadas. Para proteger o servidor de todos, existe um teto bem alto: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p>
+<p><b>O Pro é ilimitado mesmo?</b> Para uso normal, sim: chamadas sem limite e sem bloqueio no fim do mês. Se o uso for exagerado, existe um teto bem alto para proteger o servidor de todos: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p>
+<p><b>O que são os "dias de graça"?</b> É a economia de cada plano contada em dias: comparando com pagar o Semanal pelo mesmo tempo, o Mensal sai como se ${savings('mensal').freeDays} dias fossem de graça.</p>
+<p><b>Achou um bug ou tem dúvida?</b> Fale com a gente no <a href="/discord">Discord</a>: a Drippy responde na hora e a equipe acompanha os bugs.</p>
 <p><b>O que acontece no fim do período?</b> A conta volta para o Free. Nada é apagado.</p>
 <p><b>O que significa vitalício no Infinito?</b> Acesso Pro enquanto o serviço Kukylink existir, não pela vida toda do comprador. Se um dia o serviço fechar, avisamos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu.</p>
 <p><b>Posso desistir?</b> Sim. Em até 7 dias depois do pagamento devolvemos o valor inteiro, é só pedir no <a href="/suporte">Suporte</a>.</p>

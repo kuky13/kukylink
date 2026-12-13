@@ -42,8 +42,8 @@ export function layout({title, user, body, wide = false}) {
 <title>${esc(title)} · Kukylink</title><meta name="description" content="Kukylink conecta ChatGPT, Claude e outras IAs às pastas que você escolher no seu computador.">
 <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script></head>
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
-<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
-    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/suporte">Ajuda</a>'}</nav>
+<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a><a href="/discord">Discord</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
+    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/discord">Discord</a><a href="/suporte">Ajuda</a>'}</nav>
 <div class="acts">${user ? `<form method="post" action="/sair" class="inline" data-confirm-title="Sair da sua conta?" data-confirm="Para entrar de novo, você vai precisar da sua senha ou de outra forma de entrar (Google, Discord ou um código no e-mail ou WhatsApp). Sem acesso a nenhuma delas, você pode ficar fora da conta." data-confirm-ok="Sair" data-confirm-link="/painel/seguranca#entrar" data-confirm-link-text="Conferir minhas formas de entrar">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : '<a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>'}</div></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
@@ -51,7 +51,7 @@ export function layout({title, user, body, wide = false}) {
 <p>Sua IA nos arquivos do seu computador e do seu celular. Grátis e de código aberto, feito pela <a href="https://kuky.solutions">Kuky Solutions</a>.</p>
 <p class="ver" title="versão do site e do app dos computadores">Versão ${VERSION}</p></div>
 <div><h4>Produto</h4><ul><li><a href="/baixar">Baixar app</a></li><li><a href="/painel">Painel</a></li><li><a href="/planos">Planos</a></li><li><a href="/status">Status</a></li><li><a href="https://github.com/kuky13/kukylink">Código aberto</a></li></ul></div>
-<div><h4>Ajuda</h4><ul><li><a href="/guia">Guia para iniciantes</a></li><li><a href="/suporte">Suporte</a></li><li><a href="/seguranca">Segurança</a></li><li><a href="/comunidade">Discord e Drippy</a></li><li><a href="/novidades">Novidades</a></li><li><a href="/cafe">Pague um café</a></li></ul></div>
+<div><h4>Ajuda</h4><ul><li><a href="/guia">Guia para iniciantes</a></li><li><a href="/suporte">Suporte</a></li><li><a href="/seguranca">Segurança</a></li><li><a href="/discord">Discord: suporte e comunidade</a></li><li><a href="/bugs">Relatar um bug</a></li><li><a href="/comunidade">Conheça a Drippy</a></li><li><a href="/novidades">Novidades</a></li><li><a href="/cafe">Pague um café</a></li></ul></div>
 <div><h4>Legal</h4><ul><li><a href="/privacidade">Privacidade</a></li><li><a href="/termos">Termos</a></li><li><a href="/cookies">Cookies</a></li><li><a href="/painel/dados">Seus dados</a></li></ul></div></footer>${cookieBar(user)}</body></html>`;
 }
 
@@ -219,8 +219,8 @@ export function landing(user) {
   </div>
 </section>
 <section class="drippyband"><img src="${drippyArt()}" alt="Drippy, a gatinha do Kukylink, de óculos redondos e moletom verde-água" width="1200" height="675" loading="lazy">
-<div><p class="eyebrow">Comunidade</p><h2>Conheça a Drippy</h2><p>A assistente que cuida do nosso Discord: tira dúvidas na hora, atende o suporte e avisa cada novidade.</p>
-<a class="btn" href="/comunidade">Entrar na comunidade</a></div></section>
+<div><p class="eyebrow">Comunidade</p><h2>Conheça a Drippy</h2><p>Nosso Discord é o canal oficial de atendimento: relate bugs, tire dúvidas e converse com a comunidade. A Drippy responde na hora, até em call de voz, e avisa cada novidade.</p>
+<a class="btn" href="/discord">Entrar no Discord</a> <a class="btn ghost" href="/comunidade">Conheça a Drippy</a></div></section>
 ${cafeCard()}`});
 }
 
@@ -532,6 +532,7 @@ export function termsPage(user) {
 
 export function supportPage(user, {sent, error, csrf} = {}) {
   return layout({title: 'Suporte', user: user && csrf ? {...user, csrf} : user, body: `<section class="card narrow"><h1>Suporte</h1>
+<div class="dcbox"><div><b>O jeito mais rápido: nosso Discord</b><p>Relate bugs em <b>#bugs</b>, tire dúvidas com a Drippy em <b>#suporte</b> (ela responde na hora e abre ticket com a equipe) e converse com a comunidade.</p></div><a class="btn" href="/discord">Entrar no Discord</a></div>
 ${sent ? '<p class="flash">Mensagem enviada. Respondemos pelo e-mail informado.</p>' : ''}${error ? `<p class="alert">${esc(error)}</p>` : ''}
 <details><summary><b>Perguntas frequentes</b></summary><ul class="ticks">
 <li><b>O computador aparece offline.</b> Rode <code>${esc(CMD)} status</code> nele. Se estiver parado, use <code>start</code>.</li>
@@ -544,7 +545,7 @@ ${sent ? '<p class="flash">Mensagem enviada. Respondemos pelo e-mail informado.<
 <label>Mensagem<textarea name="mensagem" required minlength="10" maxlength="4000" rows="6"></textarea></label>
 <label class="hp" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
 <button class="btn">Enviar</button></form>
-<p class="muted">English is fine. Status do serviço: <a href="/status">/status</a>.</p></section>
+<p class="muted">Prefere e-mail? Use o formulário acima. English is fine. Status do serviço: <a href="/status">/status</a>.</p></section>
 ${cafeCard(true)}`});
 }
 

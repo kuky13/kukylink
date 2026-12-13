@@ -4,6 +4,16 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.18.0 · importante · 13/12/2026
+### Discord oficial e planos mais claros
+- O Discord virou o canal oficial de atendimento: bugs em #bugs, dúvidas com a Drippy em #suporte e papo com a comunidade
+- Links novos e fáceis: mcp.kuky.solutions/discord e mcp.kuky.solutions/bugs
+- A Drippy agora entra nas calls de voz com /join e conversa com todo mundo
+- Planos: cada plano pago mostra quantos dias de graça você ganha comparado ao Semanal
+- O Pro ganhou um "?" que explica exatamente o que fica ilimitado em relação ao Free
+- O Infinito ficou em destaque, com cargo exclusivo e suporte com prioridade máxima
+Para quem usa: achou um bug? Entre no Discord e conte para a gente em #bugs.
+
 ## 3.17.0 · importante · 13/12/2026
 ### A Drippy de visual novo
 - A Drippy ganhou 10 expressões novas, do aceno à gargalhada, e cenários espaciais

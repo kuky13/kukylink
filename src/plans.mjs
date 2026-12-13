@@ -40,7 +40,8 @@ export function savings(kind) {
   const p = PLANS[kind], w = PLANS.semanal;
   if (!p.days || kind === 'semanal') return null;
   const full = Math.round(w.price * p.days / 7), save = full - p.price;
-  return {full, save, pct: Math.round(save / full * 100), perMonth: p.days >= 60 ? Math.round(p.price / (p.days / 30)) : null};
+  return {full, save, pct: Math.round(save / full * 100), perMonth: p.days >= 60 ? Math.round(p.price / (p.days / 30)) : null,
+    freeDays: Math.round(save / (w.price / 7))}; // the saving, counted in days of the weekly plan
 }
 
 export function tier(uid) {

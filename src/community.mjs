@@ -28,6 +28,7 @@ export function changelog() {
 
 export function mountCommunity(app) {
   const who = req => req.user && req.user.age === 'ok' ? req.user : null;
+  app.get(['/discord', '/bugs'], (req, res) => res.redirect(getSetting('discord_invite') || '/comunidade'));
   app.get('/comunidade', (req, res) => res.send(communityPage({user: who(req), invite: getSetting('discord_invite')})));
   app.get('/novidades', (req, res) => res.send(newsPage({user: who(req), list: changelog(), invite: getSetting('discord_invite')})));
 }
