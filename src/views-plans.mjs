@@ -21,7 +21,12 @@ export function plansPage({user, csrf, t, used, left, error}) {
     return `<article class="plan ${cls}">${tag ? `<span class="ptag">${tag}</span>` : ''}<h3>${p.name}</h3>
 <p class="price">${brl(p.price)}</p>
 <p class="muted small">${k === 'semanal' ? `7 dias · ${brl(Math.round(p.price / 7))} por dia` : `${p.days} dias${s.perMonth ? ` · ${brl(s.perMonth)}/mês` : ' de acesso'}`}</p>
-${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><p class="freedays"><b>Você paga ${s.paidDays} dias e usa ${p.days}</b><span>No Semanal, ${brl(p.price)} dariam só ${s.paidDays} dias</span></p>` : '<p class="save none">Para testar sem compromisso</p>'}
+${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><div class="freedays"><span class="fdmain">Você paga por ${s.paidDays} dias e usa por ${p.days} dias <details class="qhelp"><summary aria-label="Como funciona essa conta?">?</summary><div class="qpop r">
+<div class="qtop"><b>Como funciona essa conta</b><button type="button" class="qclose" aria-label="Fechar">×</button></div>
+<p>No Semanal, cada dia sai por ${brl(Math.round(PLANS.semanal.price / 7))}.</p>
+<p>Com ${brl(p.price)} você pagaria só <b>${s.paidDays} dias</b> no Semanal. No ${p.name}, esse mesmo valor vale <b>${p.days} dias</b>.</p>
+<p>São <b>${p.days - s.paidDays} dias a mais pra você</b>, sem pagar nada a mais. Por dia, sai ${brl(Math.round(p.price / p.days))}.</p>
+</div></details></span><span>No Semanal, ${brl(p.price)} dariam só ${s.paidDays} dias</span></div>` : '<p class="save none">Para testar sem compromisso</p>'}
 ${buy(user, csrf, k, t?.pro && !t.lifetime ? 'Renovar' : 'Assinar', k === 'mensal' ? '' : 'ghost')}</article>`;
   };
   return layout({title: 'Planos', user: user && {...user, csrf}, wide: true, body: `<section class="plans-hero"><h1>Escolha seu plano</h1>
