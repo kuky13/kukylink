@@ -150,7 +150,7 @@ try:
 
     approve(bpix[0])
     cases = {'segredo errado': dict(secret='errado' * 8), 'assinatura errada': dict(sig='ts=%d,v1=%s' % (time.time() * 1000, 'a' * 64)), 'sem assinatura': dict(noSig=True),
-             'sem data.id na query': dict(noQuery=True), 'ts de 11 minutos atrás': dict(ts=int(time.time() * 1000) - 11 * 60000), 'lixo': dict(sig='abc')}
+             'sem data.id na query': dict(noQuery=True), 'ts de 3 dias atrás': dict(ts=int(time.time() * 1000) - 72 * 3600000), 'lixo': dict(sig='abc')}
     for name, kw in cases.items():
         s, b = send('payment', bpix[0]['id'], **kw)
         check(f'aviso com {name}: 401', s == 401, (s, b))

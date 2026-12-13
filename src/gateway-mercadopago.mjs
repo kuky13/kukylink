@@ -129,7 +129,9 @@ export function verifyWebhook(_raw, headers, query) {
   const ts = String(parts.ts || ''), v1 = String(parts.v1 || '');
   if (!/^\d{9,14}$/.test(ts) || !/^[0-9a-f]{64}$/i.test(v1)) return {ok: false, why: 'assinatura'};
   const ms = ts.length <= 10 ? Number(ts) * 1000 : Number(ts);
-  if (Math.abs(Date.now() - ms) > 10 * 60e3) return {ok: false, why: 'antigo'};
+  // Mercado Pago resends the same signed notice for hours; a replay is harmless (state is re-read from the API and events are idempotent), so only reject absurdly old or future stamps.
+  const age = Date.now() - ms;
+  if (age > 48 * 3600e3 || age < -5 * 60e3) return {ok: false, why: 'antigo'};
   const id = /^[a-z0-9]+$/i.test(did) ? did.toLowerCase() : did;
   const manifest = `id:${id};${typeof rid === 'string' && rid ? `request-id:${rid};` : ''}ts:${ts};`;
   const good = secrets.some(s => same(createHmac('sha256', s).update(manifest).digest('hex'), v1.toLowerCase()));

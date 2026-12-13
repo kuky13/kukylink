@@ -208,7 +208,7 @@ function markPaid(ev) {
   if (!row) return 'desconhecido';
   if (['paid', 'erro', 'refunded', 'disputa', 'perdido'].includes(row.status)) return 'repetido';
   // Defense in depth: what was really paid (read back from the gateway) must match the plan's price; otherwise nothing is given.
-  const wrong = ev.amount != null && ev.amount !== P.PLANS[row.plan]?.price ? 'valor pago diferente do preço do plano' : null;
+  const wrong = ev.amount !== P.PLANS[row.plan]?.price ? 'valor pago diferente do preço do plano' : null;
   let order = row.order_id && db.prepare("SELECT id FROM orders WHERE id=? AND status IN ('pending','claimed')").get(row.order_id);
   if (wrong) {
     db.prepare("UPDATE billing_payments SET status='erro', paid_at=?, qr_payload=NULL, qr_image=NULL WHERE id=?").run(now(), row.id);
