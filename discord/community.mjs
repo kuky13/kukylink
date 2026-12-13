@@ -86,13 +86,23 @@ export function community({dir, getClient, getGuild, base}) {
     ['🛡️ EQUIPE', 'staff', [['equipe', 'Conversa da equipe.'], ['logs-moderação', 'Alertas do AutoMod e ações de moderação.']]]
   ];
 
+  // Discord flags bursts of server changes as suspicious: setup runs one at a time, at most every 10 minutes,
+  // and waits a little between each change.
+  const gap = (ms = 1500) => new Promise(r => setTimeout(r, ms));
+  let setupBusy = false, lastSetup = 0;
   async function setup() {
+    if (setupBusy) throw Object.assign(new Error('Já estou montando o servidor, espere terminar.'), {status: 409});
+    if (Date.now() - lastSetup < 600e3) throw Object.assign(new Error(`Montei há pouco. Para não parecer spam para o Discord, tente de novo em ${Math.ceil((600e3 - (Date.now() - lastSetup)) / 60e3)} min.`), {status: 429});
+    setupBusy = true;
+    try { return await setupRun(); } finally { setupBusy = false; lastSetup = Date.now(); }
+  }
+  async function setupRun() {
     const g = getGuild(); if (!g) throw new Error('O bot não está no servidor configurado.');
     const log = [];
     await g.roles.fetch(); await g.channels.fetch();
     for (const [name, color, hoist, perms] of ROLES) {
       let r = g.roles.cache.get(st.roles[name]) || g.roles.cache.find(x => x.name === name);
-      if (!r) { r = await g.roles.create({name, color, hoist, permissions: perms, mentionable: name === 'Avisos de atualização' || name === 'Equipe', reason: 'Drippy: montar servidor'}); log.push('cargo ' + name); }
+      if (!r) { await gap(); r = await g.roles.create({name, color, hoist, permissions: perms, mentionable: name === 'Avisos de atualização' || name === 'Equipe', reason: 'Drippy: montar servidor'}); log.push('cargo ' + name); }
       st.roles[name] = r.id;
     }
     const R = n => st.roles[n], every = g.roles.everyone.id, me = getClient().user.id;
@@ -107,13 +117,13 @@ export function community({dir, getClient, getGuild, base}) {
     };
     for (const [cat, ckind, chans] of LAYOUT) {
       let c = g.channels.cache.get(st.channels[cat]) || g.channels.cache.find(x => x.type === ChannelType.GuildCategory && x.name === cat);
-      if (!c) { c = await g.channels.create({name: cat, type: ChannelType.GuildCategory, permissionOverwrites: over(ckind)}); log.push('categoria ' + cat); }
+      if (!c) { await gap(); c = await g.channels.create({name: cat, type: ChannelType.GuildCategory, permissionOverwrites: over(ckind)}); log.push('categoria ' + cat); }
       st.channels[cat] = c.id;
       for (const [name, topic, kind] of chans) {
         let ch = g.channels.cache.get(st.channels[name]) || g.channels.cache.find(x => [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(x.type) && x.name === name);
         const k = kind || ckind;
-        if (!ch) { ch = await g.channels.create({name, type: ChannelType.GuildText, topic, parent: c.id, permissionOverwrites: over(k)}); log.push('#' + name); }
-        else if (ch.parentId !== c.id || !st.channels[name]) { await ch.edit({parent: c.id, topic, permissionOverwrites: over(k)}); log.push('#' + name + ' organizado'); }
+        if (!ch) { await gap(); ch = await g.channels.create({name, type: ChannelType.GuildText, topic, parent: c.id, permissionOverwrites: over(k)}); log.push('#' + name); }
+        else if (ch.parentId !== c.id || !st.channels[name]) { await gap(); await ch.edit({parent: c.id, topic, permissionOverwrites: over(k)}); log.push('#' + name + ' organizado'); }
         st.channels[name] = ch.id;
       }
     }
@@ -122,8 +132,8 @@ export function community({dir, getClient, getGuild, base}) {
     // pinned messages
     const post = async (key, chan, payload) => {
       const old = st.messages[key] && await chan.messages.fetch(st.messages[key]).catch(() => null);
-      if (old) { await old.edit(payload); return; }
-      const m = await chan.send(payload); await m.pin().catch(() => {}); st.messages[key] = m.id; log.push('mensagem ' + key);
+      if (old) { await old.edit(payload); await gap(800); return; }
+      await gap(); const m = await chan.send(payload); await m.pin().catch(() => {}); st.messages[key] = m.id; log.push('mensagem ' + key);
     };
     await post('welcome', ch('boas-vindas'), welcomeMsg());
     await post('rules', ch('regras'), rulesMsg());
@@ -145,6 +155,7 @@ export function community({dir, getClient, getGuild, base}) {
     for (const [name, triggerType, triggerMetadata, custom] of rules) {
       if (has(name)) continue;
       try {
+        await gap();
         await g.autoModerationRules.create({name, eventType: AutoModerationRuleEventType.MessageSend, triggerType, triggerMetadata, enabled: true,
           exemptRoles: [R('Equipe'), R('Moderador')], actions: [{type: AutoModerationActionType.BlockMessage, metadata: custom ? {customMessage: custom} : {}}, alert]});
         log.push('AutoMod ' + name.replace('Drippy: ', ''));
@@ -152,6 +163,7 @@ export function community({dir, getClient, getGuild, base}) {
     }
     // guild settings (Community turns on the rules and updates screens)
     try {
+      await gap();
       await g.edit({verificationLevel: GuildVerificationLevel.Medium, explicitContentFilter: GuildExplicitContentFilter.AllMembers,
         defaultMessageNotifications: GuildDefaultMessageNotifications.OnlyMentions, systemChannel: st.channels['boas-vindas'],
         features: [...new Set([...g.features, 'COMMUNITY'])], rulesChannel: st.channels['regras'], publicUpdatesChannel: st.channels['logs-moderação'],
@@ -373,6 +385,21 @@ export function community({dir, getClient, getGuild, base}) {
     return {ok: true};
   }
 
+  // ---------- version in the updates channel name ----------
+  // Discord allows 2 renames per channel every 10 minutes: one rename per version, never retried in a loop.
+  let lastRename = 0;
+  async function versionChannel(v) {
+    if (!/^\d+\.\d+\.\d+$/.test(String(v))) throw Object.assign(new Error('Versão inválida.'), {status: 400});
+    const ch = getGuild()?.channels.cache.get(st.channels['atualizações']);
+    if (!ch) throw Object.assign(new Error('Canal de atualizações não existe: monte o servidor primeiro.'), {status: 409});
+    const name = `atualizações-v${v}`;
+    if (ch.name === name || ch.name === name.replace(/\./g, '-')) return {ok: true, name: ch.name, same: true};
+    if (Date.now() - lastRename < 330e3) return {wait: true};
+    lastRename = Date.now();
+    await ch.setName(name, 'Drippy: nova versão do Kukylink');
+    return {ok: true, name: ch.name};
+  }
+
   // ---------- plan roles ----------
   async function roles(b) {
     const g = getGuild(); if (!g || !st.roles.Pro) return {skipped: true};
@@ -399,5 +426,5 @@ export function community({dir, getClient, getGuild, base}) {
   }
 
   const info = () => ({channels: Object.keys(st.channels).length, invite: st.invite || null, announced: st.announced || null, openTickets: Object.values(st.tickets).filter(t => t.status !== 'closed').length, ready: !!st.channels['regras']});
-  return {onMessage, onInteraction, onMemberAdd, setup, announce, roles, tickets, reply, info};
+  return {onMessage, onInteraction, onMemberAdd, setup, announce, versionChannel, roles, tickets, reply, info};
 }

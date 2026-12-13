@@ -69,7 +69,7 @@ check('o site entrega a base de conhecimento para a Drippy', st.get('knowledgeCh
 s, r = brain('POST', '/chat', {'user': {'id': 'u1', 'name': 'Ana'}, 'text': 'oi'})
 check('a Drippy responde com a base de conhecimento', 'know:sim' in r['reply'], r['reply'])
 s, _, p = req(browser(), 'GET', '/comunidade')
-check('/comunidade pública', s == 200 and 'Conheça a <em>Drippy</em>' in p and '/static/drippy.webp' in p, s)
+check('/comunidade pública', s == 200 and 'Conheça a <em>Drippy</em>' in p and '/static/drippy/drippy-' in p, s)
 s, _, p = req(browser(), 'GET', '/novidades')
 check('/novidades mostra o CHANGELOG', s == 200 and 'A Drippy chegou no Discord' in p and 'id="v3.15.0"' in p, s)
 s, _, p = req(browser(), 'GET', '/')

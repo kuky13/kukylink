@@ -81,7 +81,7 @@ async function panelText() {
   if (b.today.top.length) row('Quem mais fala', b.today.top.slice(0, 4).map(u => `${u.name || u.id} ${C.d(u.n)}`).join(C.d(' · ')));
   if (b.errors[0]) row('Último erro', C.r(b.errors[0].msg.slice(0, 80)) + C.d(' · ' + ago(b.errors[0].t)));
   if (b.recent[0]) row('Última resposta', C.d(`${ago(b.recent[0].t)} · ${b.recent[0].user}: `) + b.recent[0].a.replace(/\s+/g, ' ').slice(0, 70));
-  L.push('', C.d('  conectar · modelo · canal · limites · personalidade · testar · logs · pausar · ligar · montar-servidor'), '');
+  L.push('', C.d('  conectar · modelo · canal · limites · personalidade · testar · logs · pausar · ligar · visual · montar-servidor'), '');
   return L.join('\n');
 }
 
@@ -168,11 +168,15 @@ const cmds = {
     out(r.log.length ? C.g('✓ Feito: ') + r.log.join(', ') : C.g('✓ O servidor já estava completo.'));
     if (r.invite) out('  Convite: ' + C.b(r.invite));
   },
+  async visual() {
+    const r = await dc('POST', '/look', {}, 30e3);
+    out(C.g('✓ Visual novo: ') + r.avatar.replace(/\.\w+$/, '').replace('--', ' no fundo ') + C.d(`  (próxima troca sozinha: ${new Date(r.next).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo'})})`));
+  },
   ajuda() {
     out(`\n  ${C.b('drippybot')} ${C.d('controla a Drippy (Discord + IA) pelo terminal')}\n`);
     for (const [c, d] of [['', 'painel ao vivo'], ['conectar', 'escolher a IA: codex, claude ou api'], ['modelo [nome]', 'listar ou escolher o modelo'], ['canal [nome]', 'canal onde ela responde tudo'],
       ['limites', 'mensagens por pessoa, por dia, tamanho'], ['personalidade', 'editar a bíblia dela'], ['testar "texto"', 'perguntar algo'], ['logs', 'últimas respostas e erros'],
-      ['pausar · ligar', 'parar ou voltar a responder'], ['montar-servidor', 'criar canais, cargos, regras e tickets no Discord']]) out(`  ${pad(C.o('drippybot ' + c), 34)}${C.d(d)}`);
+      ['pausar · ligar', 'parar ou voltar a responder'], ['visual', 'trocar agora a foto e o banner do bot'], ['montar-servidor', 'criar canais, cargos, regras e tickets no Discord']]) out(`  ${pad(C.o('drippybot ' + c), 34)}${C.d(d)}`);
     out(`\n  Também pelo site: ${SITE}/drippy\n`);
   }
 };

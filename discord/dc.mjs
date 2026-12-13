@@ -15,6 +15,9 @@ fs.mkdirSync(DIR, {recursive: true, mode: 0o700});
 if (!fs.existsSync(TOKEN_FILE)) fs.writeFileSync(TOKEN_FILE, randomBytes(32).toString('base64url'), {mode: 0o600});
 const TOKEN = Buffer.from(fs.readFileSync(TOKEN_FILE, 'utf8').trim());
 const ORANGE = 0xff6a00;
+// Drippy's look: avatar and banner change by themselves about every other day, at a random hour.
+const LOOK = path.join(path.dirname(new URL(import.meta.url).pathname), 'look'), LOOK_FILE = path.join(DIR, 'look.json');
+const readLook = () => { try { return JSON.parse(fs.readFileSync(LOOK_FILE, 'utf8')); } catch { return {}; } };
 
 let client = null, state = 'unconfigured', lastError = null, conf = null, limitedIntents = false, siteBase = '';
 const sentLog = [];
@@ -34,6 +37,7 @@ async function start() {
     if (c !== client) return;
     state = 'open';
     c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: '🧡 Drippy de plantão no Kukylink'}], status: 'online'});
+    setTimeout(() => lookTick().catch(() => {}), 30e3);
   });
   c.on(Events.MessageCreate, m => com.onMessage(m).catch(e => console.error('message', e.message)));
   c.on(Events.InteractionCreate, i => com.onInteraction(i));
@@ -47,6 +51,30 @@ async function start() {
     if (c === client) { state = 'error'; lastError = /TOKEN_INVALID|invalid token/i.test(String(e)) ? 'Token do bot inválido.' : String(e?.message || e); client = null; } }
 }
 async function stop() { const c = client; client = null; try { await c?.destroy(); } catch {} }
+
+async function changeLook() {
+  if (state !== 'open' || !client?.user) throw Object.assign(new Error('O bot do Discord não está online.'), {status: 503});
+  const ls = d => { try { return fs.readdirSync(path.join(LOOK, d)).filter(f => /\.(jpe?g|png|webp)$/.test(f)); } catch { return []; } };
+  const avatars = ls('avatar'), banners = ls('banner'), lk = readLook();
+  if (!avatars.length) throw new Error('Sem imagens em discord/look/avatar.');
+  const pool = avatars.filter(f => f !== lk.avatar), avatar = pool[Math.floor(Math.random() * pool.length)] || avatars[0];
+  const pose = avatar.split('--')[0], same = banners.filter(f => f.includes(pose));
+  const bpool = (same.length ? same : banners).filter(f => f !== lk.banner || banners.length < 2);
+  const banner = bpool[Math.floor(Math.random() * bpool.length)];
+  await client.user.setAvatar(fs.readFileSync(path.join(LOOK, 'avatar', avatar)));
+  if (banner) await new Promise(r => setTimeout(r, 3000)).then(() => client.user.setBanner(fs.readFileSync(path.join(LOOK, 'banner', banner)))).catch(e => console.error('banner', e.message));
+  // next change: between 20 and 44 hours from now (some days yes, some days no)
+  const next = Date.now() + (20 + Math.random() * 24) * 3600e3;
+  fs.writeFileSync(LOOK_FILE, JSON.stringify({avatar, banner, at: Date.now(), next}), {mode: 0o600});
+  return {avatar, banner, next};
+}
+async function lookTick() {
+  const lk = readLook();
+  if (lk.next && Date.now() < lk.next) return;
+  try { await changeLook(); }
+  catch (e) { console.error('look', e.message); fs.writeFileSync(LOOK_FILE, JSON.stringify({...lk, next: Date.now() + 3600e3}), {mode: 0o600}); }
+}
+setInterval(() => lookTick().catch(() => {}), 1800e3).unref();
 
 function guild() { return conf?.guild ? client?.guilds.cache.get(conf.guild) : null; }
 const com = community({dir: DIR, getClient: () => client, getGuild: guild, base: () => siteBase});
@@ -132,6 +160,9 @@ http.createServer(async (req, res) => {
     const ready = () => { if (state !== 'open' || !guild()) throw Object.assign(new Error('O bot do Discord não está online ou não está no servidor.'), {status: 503}); };
     if (req.method === 'POST' && req.url === '/setup') { ready(); const b = await body(req); siteBase = b.base || siteBase; return out(200, await com.setup()); }
     if (req.method === 'POST' && req.url === '/announce') { ready(); const b = await body(req); siteBase = b.base || siteBase; return out(200, await com.announce(b)); }
+    if (req.method === 'POST' && req.url === '/version') { ready(); return out(200, await com.versionChannel((await body(req)).version)); }
+    if (req.method === 'POST' && req.url === '/look') return out(200, await changeLook());
+    if (req.method === 'GET' && req.url === '/look') return out(200, readLook());
     if (req.method === 'POST' && req.url === '/roles') { ready(); return out(200, await com.roles(await body(req))); }
     if (req.method === 'GET' && req.url === '/tickets') return out(200, {tickets: com.tickets()});
     let m;

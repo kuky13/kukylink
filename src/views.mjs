@@ -218,7 +218,7 @@ export function landing(user) {
     <div><h3>Liga e atualiza sozinho</h3><p>Depois de instalado, o app liga junto com o computador e se atualiza sem você fazer nada. É grátis e o <a href="https://github.com/kuky13/kukylink">código é aberto</a>.</p></div>
   </div>
 </section>
-<section class="drippyband"><img src="/static/drippy.webp" alt="Drippy, a gatinha do Kukylink, no notebook com duas abelhinhas" width="344" height="192" loading="lazy">
+<section class="drippyband"><img src="${drippyArt()}" alt="Drippy, a gatinha do Kukylink, de óculos redondos e moletom verde-água" width="1200" height="675" loading="lazy">
 <div><p class="eyebrow">Comunidade</p><h2>Conheça a Drippy</h2><p>A assistente que cuida do nosso Discord: tira dúvidas na hora, atende o suporte e avisa cada novidade.</p>
 <a class="btn" href="/comunidade">Entrar na comunidade</a></div></section>
 ${cafeCard()}`});
@@ -625,5 +625,6 @@ export {guidePage} from './views-guide.mjs';
 export {devicesCard, cookieBar, cookiesPage, termsAcceptPage, dataPage} from './views-data.mjs';
 export {plansPage, orderPage, planCard, adminPlansPage} from './views-plans.mjs';
 export {drippyPage, communityPage, newsPage} from './views-drippy.mjs';
+import {drippyArt} from './views-drippy.mjs';
 import {planCard} from './views-plans.mjs';
 import {cookieBar} from './views-data.mjs';

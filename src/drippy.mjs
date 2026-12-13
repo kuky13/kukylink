@@ -92,6 +92,10 @@ export function startDrippy() {
   const tick = async () => {
     try { await pushKnowledge(); } catch {}
     try { await announceIfNeeded(); } catch {}
+    // version number in the name of #atualizações (every release, small ones too)
+    if (getSetting('channel_version') !== VERSION) {
+      try { const r = await dcCall('POST', '/version', {version: VERSION}); if (r?.ok) setSetting('channel_version', VERSION); } catch {}
+    }
   };
   setTimeout(tick, 20e3).unref();
   setInterval(tick, 600e3).unref();

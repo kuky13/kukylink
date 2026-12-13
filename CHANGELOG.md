@@ -4,6 +4,14 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.17.0 · importante · 13/12/2026
+### A Drippy de visual novo
+- A Drippy ganhou 10 expressões novas, do aceno à gargalhada, e cenários espaciais
+- A foto e o banner dela no Discord mudam sozinhos de tempos em tempos
+- O canal #atualizações agora mostra no nome a versão atual do Kukylink
+- A Drippy faz as mudanças no servidor com mais calma, para o Discord não confundir com spam
+Para quem usa: nada muda no app. É só passar no Discord e dar um oi para ela.
+
 ## 3.16.0 · importante · 13/12/2026
 ### A Drippy chegou no Discord
 - O Kukylink agora tem um servidor oficial no Discord, com a Drippy de plantão

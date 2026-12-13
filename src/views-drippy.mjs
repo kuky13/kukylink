@@ -6,6 +6,10 @@ const BACKEND = {codex: 'Codex (sua conta do ChatGPT nesta VPS)', claude: 'Claud
 const SUBJ = {conta: 'Conta e login', pagamento: 'Pagamento e planos', bug: 'Bug', conectar: 'Não conecta', outro: 'Outro'};
 const TST = {ai: ['Drippy respondendo', ''], human: ['com a equipe', 'warn'], closed: ['fechado', '']};
 
+// a different Drippy every day (pose + background); 09 stays only on Discord
+const ART = ['01', '02', '03', '04', '05', '06', '07', '08', '10'];
+export const drippyArt = () => `/static/drippy/drippy-${ART[Math.floor(Date.now() / 864e5) % ART.length]}.webp`;
+
 export function drippyPage({user, csrf, b, bErr, bible, dc, tickets, flash, announced, version, cl}) {
   const c = b?.conf || {}, L = c.limits || {}, S = b?.suggested || {};
   const lim = (k, label, help) => `<label>${label}<input name="${k}" value="${esc(L[k] ?? 0)}" inputmode="numeric"><small>${help} Sugerido: ${S[k] ?? '-'}. 0 = sem limite.</small></label>`;
@@ -13,7 +17,7 @@ export function drippyPage({user, csrf, b, bErr, bible, dc, tickets, flash, anno
   const models = b?.models || [];
   const open = tickets.filter(t => t.status !== 'closed');
   return layout({title: 'Drippy', user: {...user, csrf}, wide: true, body: `${adminTabs('drippy')}
-<div class="drippyhead"><img src="/static/drippy.webp" alt="" width="160" height="90"><div><h1 class="pagetitle">Drippy</h1>
+<div class="drippyhead"><img src="${drippyArt()}" alt="" width="160" height="90"><div><h1 class="pagetitle">Drippy</h1>
 <p class="muted">A gatinha do Discord: conversa com a IA que você escolher, atende tickets e posta as atualizações. Também dá para controlar tudo pelo terminal da VPS com <code>drippybot</code>.</p></div></div>
 ${flash ? `<p class="alert${flash.ok ? ' ok' : ''} pre">${esc(flash.msg)}</p>` : ''}
 ${bErr ? `<p class="alert">O cérebro da Drippy não respondeu: ${esc(bErr)}. Na VPS: <code>sudo systemctl status drippybot</code></p>` : ''}
@@ -60,7 +64,7 @@ const join = invite => invite ? `<a class="btn lg discord" href="${esc(invite)}"
 export function communityPage({user, invite}) {
   return layout({title: 'Comunidade', user, wide: true, body: `<section class="drippyhero"><div><p class="eyebrow">Comunidade oficial</p><h1>Conheça a <em>Drippy</em></h1>
 <p class="lead">A assistente que cuida do Discord do Kukylink. Ela tira dúvidas na hora, atende o suporte e avisa cada novidade.</p>${join(invite)}</div>
-<img src="/static/drippy.webp" alt="Drippy, uma gata laranja de óculos e moletom azul, trabalhando no notebook com duas abelhinhas" width="688" height="384"></section>
+<img src="${drippyArt()}" alt="Drippy, uma gata laranja de óculos redondos e moletom verde-água, acenando para a câmera" width="1200" height="675"></section>
 <div class="grid3">
 <section class="card"><h3>💬 Fale com ela</h3><p>Em <b>#fale-com-a-drippy</b> ela responde tudo sobre o Kukylink: como instalar, conectar sua IA, planos e dúvidas do dia a dia.</p></section>
 <section class="card"><h3>🎫 Suporte com tickets</h3><p>Em <b>#suporte</b>: tire dúvidas com a Drippy em particular, ou abra um ticket e fale com a equipe quando precisar de um humano.</p></section>
