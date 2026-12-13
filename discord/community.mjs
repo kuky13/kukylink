@@ -392,8 +392,9 @@ export function community({dir, getClient, getGuild, base}) {
     if (!/^\d+\.\d+\.\d+$/.test(String(v))) throw Object.assign(new Error('Versão inválida.'), {status: 400});
     const ch = getGuild()?.channels.cache.get(st.channels['atualizações']);
     if (!ch) throw Object.assign(new Error('Canal de atualizações não existe: monte o servidor primeiro.'), {status: 409});
-    const name = `atualizações-v${v}`;
-    if (ch.name === name || ch.name === name.replace(/\./g, '-')) return {ok: true, name: ch.name, same: true};
+    // Discord drops dots from channel names (3.17.0 would become v3170), so the version uses hyphens
+    const name = `atualizações-v${String(v).replace(/\./g, '-')}`;
+    if (ch.name === name) return {ok: true, name: ch.name, same: true};
     if (Date.now() - lastRename < 330e3) return {wait: true};
     lastRename = Date.now();
     await ch.setName(name, 'Drippy: nova versão do Kukylink');
