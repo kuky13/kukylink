@@ -37,6 +37,16 @@ export const HELP = {
 };
 export const copy = (value, label = 'copiar') => `<span class="copyrow"><code>${esc(value)}</code><button type="button" class="copy" data-copy="${esc(value)}">${label}</button></span>`;
 
+// Plan badge in the logged-in header (frente B): Free, Pro with the end date, Infinito, Admin. Links to the plan card.
+const TIER_NAME = {free: 'Free', admin: 'Admin', infinito: 'Infinito'};
+export function tierChip(t) {
+  if (!t) return '';
+  const cls = t.kind === 'admin' ? 'admin' : t.kind === 'infinito' ? 'inf' : t.pro ? 'pro' : 'free';
+  const until = cls === 'pro' && t.until ? new Date(t.until).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo'}) : '';
+  const name = TIER_NAME[t.kind] || 'Pro', label = `Seu plano: ${name}${until ? ' até ' + until : ''}`;
+  return `<a class="tierchip t-${cls}" href="/painel#plano" title="${esc(label)}" aria-label="${esc(label)}">${esc(name)}${until ? `<span class="tc-x">· até ${until}</span>` : ''}${cls === 'inf' ? ' ✦' : ''}</a>`;
+}
+
 // an installed extension (the closed-source Drippy) can add its own tags to every page, e.g. the site chat
 let headExtra = '';
 export const setHeadExtra = h => { headExtra = String(h || ''); };
@@ -45,9 +55,9 @@ export function layout({title, user, body, wide = false}) {
 <title>${esc(title)} · Kukylink</title><meta name="description" content="Kukylink conecta ChatGPT, Claude e outras IAs às pastas que você escolher no seu computador.">
 <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script>${headExtra}</head>
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
-<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/guia">Guia</a><a href="/discord">Discord</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
+<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/discord">Discord</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
     : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/discord">Discord</a><a href="/suporte">Ajuda</a>'}</nav>
-<div class="acts">${user ? `<form method="post" action="/sair" class="inline" data-confirm-title="Sair da sua conta?" data-confirm="Para entrar de novo, você vai precisar da sua senha ou de outra forma de entrar (Google, Discord ou um código no e-mail ou WhatsApp). Sem acesso a nenhuma delas, você pode ficar fora da conta." data-confirm-ok="Sair" data-confirm-link="/painel/seguranca#entrar" data-confirm-link-text="Conferir minhas formas de entrar">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
+<div class="acts">${user ? `${tierChip(user.tier)}<form method="post" action="/sair" class="inline" data-confirm-title="Sair da sua conta?" data-confirm="Para entrar de novo, você vai precisar da sua senha ou de outra forma de entrar (Google, Discord ou um código no e-mail ou WhatsApp). Sem acesso a nenhuma delas, você pode ficar fora da conta." data-confirm-ok="Sair" data-confirm-link="/painel/seguranca#entrar" data-confirm-link-text="Conferir minhas formas de entrar">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : '<a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>'}</div></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
 <footer class="shell foot${wide ? ' wide' : ''}"><div><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="22" height="22">kuky<em>link</em></a>
@@ -389,7 +399,7 @@ export function dashboard({user, csrf, devices, conns, tokens, activity, newToke
 ${flash ? `<p class="flash">${esc(flash)}</p>` : ''}
 ${!sec.mfa || !sec.recovery ? `<p class="nudge">🔒 <b>Proteja sua conta:</b> ${!sec.mfa ? 'ative a verificação em 2 etapas' : ''}${!sec.mfa && !sec.recovery ? ' e ' : ''}${!sec.recovery ? 'cadastre um e-mail de recuperação ou telefone' : ''}. <a href="/painel/seguranca">Fazer agora</a></p>` : ''}
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
-${plan ? planCard(plan) : ''}
+${plan ? planCard({...plan, uid: user.id}) : ''}
 <div class="cols">
 <section class="card"><div class="cardhead"><h2>Computadores ${HELP.computadores()}</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
 ${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b> Conecte o primeiro:</p>${installTabs()}</div>`}</section>

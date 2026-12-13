@@ -289,7 +289,7 @@ export function mountAccount(app) {
   });
   app.post('/painel/seguranca/avisos/teste', requireUser, checkCsrf, async (req, res) => {
     if (limited('noticetest:' + req.user.id, 3, 600e3)) return back(res, '/painel/seguranca#avisos', 'muitos-envios');
-    await S.notify(S.getUserSec(req.user.id), 'Kukylink: aviso de teste', 'Este é um aviso de teste. Os avisos de segurança da sua conta vão chegar assim, nos canais que você escolheu.');
+    await S.notify(S.getUserSec(req.user.id), 'Kukylink: aviso de teste', 'Testando, testando... chegou? Então está tudo certo! Os avisos da sua conta vão chegar nos canais que você escolheu. Os de segurança vêm mais sérios, sem a minha carinha, pra você reconhecer na hora.', {kind: 'drippy', button: {label: 'Ver minhas preferências', url: BASE + '/painel/seguranca#avisos'}});
     back(res, '/painel/seguranca#avisos', 'aviso-teste');
   });
   app.post('/painel/seguranca/sessoes/:id/encerrar', requireUser, checkCsrf, (req, res) => {

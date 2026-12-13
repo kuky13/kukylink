@@ -481,3 +481,17 @@ textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l
 .freedays .withq{display:inline}.freedays .qhelp{display:inline-block;vertical-align:middle;margin-left:2px}.freedays .qpop{font-weight:400;color:var(--t)}.freedays .qpop p{margin:8px 0 0}
 @media(min-width:701px){.qpop.r{left:auto;right:-14px}}
 .plan .freedays .fdmain{font-weight:700;color:var(--t);font-size:13.5px}
+/* frente B: plan badge in the header, renewal strip and order history in the plan card */
+.tierchip{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 11px;border-radius:999px;font:650 13px/1 var(--font);text-decoration:none;white-space:nowrap;border:1px solid var(--line);background:var(--s2);color:var(--m)}
+.tierchip:hover{color:var(--t);border-color:var(--m)}
+.tierchip.t-pro{color:var(--o2);border-color:#ff6a0066;background:#ff6a0014}.tierchip.t-pro:hover{color:var(--o);border-color:var(--o)}
+.tierchip.t-inf{color:#ffb020;border-color:#ffb02077;background:#ffb02014}.tierchip.t-inf:hover{color:#ffc552;border-color:#ffb020}
+.tierchip.t-admin{color:#b9a3e8;border-color:#7a64a855;background:#7a64a814}.tierchip.t-admin:hover{color:#d2c2f5;border-color:#9b84cc}
+@media(pointer:coarse){.tierchip{min-height:40px}}
+@media(max-width:480px){.tierchip .tc-x{display:none}.tierchip{padding:4px 9px}.acts{gap:2px}}
+.plancard .grow{min-width:0}
+.renewbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;min-height:44px;border-radius:12px;background:#ff6a001f;border:1px solid #ff6a0066;color:var(--t);text-decoration:none;font-size:14.5px}
+.renewbar b{color:var(--o2);white-space:nowrap}.renewbar:hover{border-color:var(--o);color:var(--t)}
+.orderhist{margin-top:10px}.orderhist summary{cursor:pointer;font-size:14px;color:var(--m);min-height:44px;display:flex;align-items:center}.orderhist summary:hover{color:var(--t)}
+.orderwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.orderwrap table{width:100%;font-size:14px;border-collapse:collapse}
+.orderwrap th,.orderwrap td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);white-space:nowrap}.orderwrap th{color:var(--m);font-weight:500}
