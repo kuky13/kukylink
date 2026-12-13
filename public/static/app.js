@@ -425,3 +425,16 @@ document.addEventListener('click', e => {
   for (const d of document.querySelectorAll('details.qhelp[open]')) if (!d.contains(e.target)) d.open = false;
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const d of document.querySelectorAll('details.qhelp[open]')) d.open = false; });
+// frente D: payment page reloads itself when the gateway webhook changes the charge status.
+(() => {
+  const box = document.querySelector('[data-wait-src]');
+  if (!box) return;
+  const tick = async () => {
+    try {
+      const r = await fetch(box.dataset.waitSrc, {cache: 'no-store'});
+      if (r.ok && (await r.json()).status !== box.dataset.waitFor) return location.reload();
+    } catch {}
+    setTimeout(tick, 4000);
+  };
+  setTimeout(tick, 4000);
+})();

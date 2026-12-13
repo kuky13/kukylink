@@ -24,6 +24,8 @@ import {TERMS_UPDATED} from './src/db.mjs';
 import * as P from './src/plans.mjs';
 import {mountCommunity, loadDrippy, syncRoles} from './src/community.mjs';
 import {dcCall, dcStatus} from './src/security.mjs';
+import * as B from './src/billing.mjs'; // FRENTE D
+import * as VB from './src/views-billing.mjs'; // FRENTE D
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -86,6 +88,7 @@ app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads',
   setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
 }));
 app.use('/node/result', express.json({limit: '8mb'}));
+app.use('/pagamentos/webhook', express.json({limit: '32kb'})); // FRENTE D: Asaas webhook, small body
 app.use(express.json({limit: '3mb'}));
 app.use(express.urlencoded({extended: false, limit: '64kb'}));
 app.use(loadSession);
@@ -298,6 +301,85 @@ app.post('/idade/apagar', checkCsrf, (req, res) => {
   deleteAccount(req.user.id); endSession(req, res);
   res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados.'));
 });
+
+// === FRENTE D === automatic billing (Asaas), Drippy reminders and the cafezinho. Off without the key: manual Pix stays as is.
+// Placed before the dashboard and plan routes so these handlers run first and fall through (next) when the gateway is off.
+app.post('/planos/:plan/assinar', requireUser, checkCsrf, (req, res, next) =>
+  B.enabled() && P.PLANS[req.params.plan] ? res.redirect(303, `/pagamentos/${req.params.plan}/dados`) : next());
+app.get('/planos/pedido/:id', requireUser, (req, res, next) => { const id = B.paymentForOrder(req.params.id, req.user.id); id ? res.redirect(303, '/pagamentos/p/' + id) : next(); });
+const fmtCpf = d => d ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '';
+app.get('/pagamentos/:plan/dados', requireUser, (req, res) => {
+  if (!B.enabled() || !P.PLANS[req.params.plan]) return res.redirect(303, '/planos');
+  const c = B.getCustomer(req.user.id);
+  res.send(VB.dataPage({user: req.user, csrf: req.csrf, plan: req.params.plan, name: c?.name || req.user.name, cpf: fmtCpf(c?.cpf)}));
+});
+app.post('/pagamentos/:plan/dados', requireUser, checkCsrf, async (req, res) => {
+  const plan = req.params.plan;
+  if (!B.enabled() || !P.PLANS[plan]) return res.redirect(303, '/planos');
+  const again = (error, field) => res.status(400).send(VB.dataPage({user: req.user, csrf: req.csrf, plan, name: String(req.body.nome || '').slice(0, 100), cpf: String(req.body.cpf || '').slice(0, 14), error, field}));
+  if (limited('checkout:' + req.user.id, 10, 3600e3)) return again('Muitas tentativas. Tente de novo daqui a uma hora.');
+  const r = await B.checkout(req.user, plan, req.body.nome, req.body.cpf);
+  if (r.error) return again(r.error, r.field);
+  audit(req.user.id, null, 'pedido_criado', plan, 'ok');
+  res.redirect(303, '/pagamentos/p/' + r.payId);
+});
+app.get('/pagamentos/p/:id', requireUser, async (req, res) => {
+  let b = B.myPayment(req.params.id, req.user.id);
+  if (!b) return res.status(404).send(V.errorPage('Pagamento não encontrado', 'Essa cobrança não existe ou não é da sua conta.'));
+  b = await B.ensureQr(b);
+  res.send(VB.payPage({user: req.user, csrf: req.csrf, b, sub: b.sub_id ? db.prepare('SELECT mode FROM subscriptions WHERE id=?').get(b.sub_id) : null}));
+});
+app.get('/pagamentos/estado/:id', requireUser, (req, res) => res.json({status: B.myPayment(req.params.id, req.user.id)?.status || null}));
+app.get('/pagamentos', requireUser, (req, res) => {
+  const f = flashes.get(req.csrf); flashes.delete(req.csrf);
+  const c = B.getCustomer(req.user.id);
+  res.send(VB.myBillingPage({user: req.user, csrf: req.csrf, sub: B.activeSub(req.user.id), pays: B.myPayments(req.user.id), customer: c && {name: c.name, cpf: B.maskCpf(c.cpf)}, msg: typeof f === 'string' ? f : null}));
+});
+app.post('/pagamentos/assinatura/cancelar', requireUser, checkCsrf, async (req, res) => {
+  const ok = await B.cancelMine(req.user.id);
+  if (ok) audit(req.user.id, null, 'assinatura_cancelada', '', 'ok');
+  flash(req, ok ? 'Assinatura cancelada. Você continua com o Pro até o fim do período pago.' : 'Não consegui cancelar agora. Tente de novo em instantes ou fale com o Suporte.');
+  res.redirect(303, '/pagamentos');
+});
+// Asaas webhook: shared token in the asaas-access-token header, small body, idempotent by event id.
+app.post('/pagamentos/webhook', (req, res) => {
+  if (limited('asaaswh:' + req.ip, 600, 60e3)) return res.status(429).json({error: 'muitos pedidos'});
+  if (!B.tokenOk(req.get('asaas-access-token'))) return res.status(401).json({error: 'token inválido'});
+  try {
+    const r = B.handleWebhook(req.body);
+    res.status(r.status === 'invalido' ? 400 : 200).json({ok: r.status !== 'invalido', status: r.status});
+  } catch (e) { console.error('asaas webhook', e.message); res.status(500).json({error: 'tente de novo'}); }
+});
+// Banners on the dashboard (charge to pay / cafezinho) and the cafezinho preference on the security page, added to the finished HTML.
+app.get(['/painel', '/painel/seguranca'], (req, res, next) => {
+  if (!req.user || req.user.age !== 'ok' || req.user.terms !== 'ok') return next();
+  const send = res.send.bind(res);
+  res.send = body => {
+    if (typeof body !== 'string') return send(body);
+    if (req.path === '/painel') {
+      const html = VB.bannerHtml(B.banner(req.user.id), req.csrf);
+      if (html) body = body.replace(/(<main class="shell[^"]*">(?:<div id="aprovacoes"[^>]*><\/div>)?)/, m => m + html);
+    } else {
+      const i = body.indexOf('id="avisos"'), j = i < 0 ? -1 : body.indexOf('</section>', i);
+      if (j > 0) body = body.slice(0, j + 10) + VB.cafePrefCard(req.csrf, B.noCafe(req.user.id)) + body.slice(j + 10);
+    }
+    return send(body);
+  };
+  next();
+});
+app.post('/painel/cafezinho/dispensar', requireUser, checkCsrf, (req, res) => { B.hideCafe(req.user.id); res.redirect(303, '/painel'); });
+app.post('/painel/cafezinho/preferencia', requireUser, checkCsrf, (req, res) => {
+  B.setNoCafe(req.user.id, req.body.nao === '1');
+  res.redirect(303, '/painel/seguranca#cafezinho');
+});
+B.setHooks({planDone: (uid, plan, until) => planDone(uid, plan, until)});
+setTimeout(B.hourly, 60e3).unref(); setInterval(B.hourly, 3600e3).unref();
+// Tests only (KUKYLINK_TEST_CLOCK=1, from this machine): run the hourly reminders now.
+if (B.testMode) app.post('/pagamentos/_teste/lembretes', async (req, res) => {
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) return res.sendStatus(404);
+  res.json(await B.remindersTick());
+});
+// === FIM FRENTE D ===
 
 // ---------- dashboard ----------
 function dashData(user) {

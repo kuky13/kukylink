@@ -481,3 +481,10 @@ textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l
 .freedays .withq{display:inline}.freedays .qhelp{display:inline-block;vertical-align:middle;margin-left:2px}.freedays .qpop{font-weight:400;color:var(--t)}.freedays .qpop p{margin:8px 0 0}
 @media(min-width:701px){.qpop.r{left:auto;right:-14px}}
 .plan .freedays .fdmain{font-weight:700;color:var(--t);font-size:13.5px}
+/* frente D: billing banners and the name/CPF form */
+.billband{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;margin:0 0 16px;font-size:14px}
+.billband span{flex:1 1 220px}
+.billband.pay{background:#2a1a0c;border:1px solid var(--o);color:#ffd9b8}
+.billband.cafe{background:transparent;border:1px dashed var(--line);color:var(--m)}
+.billband form{margin:0}.billband .btn.sm,.billband .link{min-height:44px}
+.billing-form .form input{font-size:16px}.waitnote{text-align:center}
