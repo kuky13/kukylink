@@ -1,28 +1,39 @@
-"""Automatic billing end to end (Asaas mock): gateway off keeps the manual Pix; gateway on asks name and CPF, creates the Pix
-Automático authorization, the webhook (token, idempotency, NFS-e link) turns the Pro on, overdue charges get the Drippy reminders
-(max 1 a day, 3 per charge, 9h to 21h), and the yearly cafezinho goes to Free, Pro and Infinito with each person's numbers.
-The server must run with KUKYLINK_TEST_CLOCK=1, KUKYLINK_ASAAS_URL=http://127.0.0.1:MOCK_PORT and
-KUKYLINK_ASAAS_KEY_FILE / KUKYLINK_ASAAS_WEBHOOK_FILE / KUKYLINK_ASAAS_MODE_FILE inside KEY_DIR (files not created yet).
+"""Automatic billing end to end (AbacatePay mock): gateway off keeps the manual Pix; `node admin.mjs abacatepay` creates the webhook
+and the products; the one-off Pix (QR on our page), the subscription checkout (hosted page), the webhook (secret + HMAC with the
+public key, idempotency, any order), failed / canceled / refunded / disputed charges, the fallback when subscriptions are not
+available, the Drippy reminders (max 1 a day, 3 per charge, 9h to 21h) and the yearly cafezinho for Free, Pro and Infinito.
+The server must run with KUKYLINK_TEST_CLOCK=1, ABACATEPAY_BASE=http://127.0.0.1:MOCK_PORT/v2 and KUKYLINK_ABACATEPAY_DIR=KEY_DIR
+(no key file yet).
 Usage: python3 -I test/e2e_billing.py BASE ADMIN_EMAIL ADMIN_PASSWORD DB_PATH KEY_DIR MOCK_PORT SMTP_PORT"""
-import email, email.policy, json, os, re, sqlite3, subprocess, sys, time, urllib.request
+import email, email.policy, json, os, re, sqlite3, stat, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 from e2e_lib import check, fails, browser, req as _req, csrf_of
 
 BASE, EMAIL, PW, DB, KD, MOCK, SMTP = sys.argv[1:8]
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 BOX = os.path.join(KD, 'mail.jsonl')
-procs = [subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'mock_asaas.py'), MOCK]),
+MB = f'http://127.0.0.1:{MOCK}'
+procs = [subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'mock_abacatepay.py'), MOCK]),
          subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'smtp_sink.py'), SMTP, BOX])]
 time.sleep(0.8)
 req = lambda op, m, p, d=None, h=None, form=True: _req(BASE, op, m, p, d, h, form)
-def db():
-    c = sqlite3.connect(DB, timeout=10); return c
 def q(sql, *a):
-    c = db(); r = c.execute(sql, a).fetchall(); c.commit(); c.close(); return r
-def state(): return json.loads(urllib.request.urlopen(f'http://127.0.0.1:{MOCK}/_state').read())
+    c = sqlite3.connect(DB, timeout=10); r = c.execute(sql, a).fetchall(); c.commit(); c.close(); return r
+def mock(path, body=None):
+    r = urllib.request.Request(MB + path, json.dumps(body).encode() if body is not None else None, {'Content-Type': 'application/json'})
+    return json.loads(urllib.request.urlopen(r, timeout=30).read())
+state = lambda: mock('/_state')
+def send(event, data, **kw):  # webhook signed like the real one; returns (status, json body) of the site
+    r = mock('/_send', {'event': event, 'data': data, **kw})[0]
+    try: return r['status'], json.loads(r['body'])
+    except ValueError: return r['status'], {}
 ADULT = {'nascimento': '1990-01-01', 'maior': '1', 'termos': '1'}
-TOKEN = 'wh_' + 'a1b2c3d4' * 6
 DAY = 86400000
+KEY = 'abc_dev_' + 'kukylinkteste' * 3
+ENV = {**os.environ, 'DRIPPY_DB': DB, 'KUKYLINK_ABACATEPAY_DIR': KD, 'ABACATEPAY_BASE': MB + '/v2', 'KUKYLINK_BASE_URL': BASE}
+def admin_cmd(*args, stdin=''):
+    p = subprocess.run(['node', 'admin.mjs', *args], cwd=ROOT, env=ENV, input=stdin, capture_output=True, text=True, timeout=60)
+    return p.returncode, p.stdout + p.stderr
 
 adm = browser(); req(adm, 'POST', '/entrar', {'email': EMAIL, 'senha': PW})
 def invite():
@@ -34,8 +45,10 @@ def signup(name):
     NSIGN[0] += 1  # each account from its own address, so the signup rate limit (10 per IP per hour) is not hit
     req(b, 'POST', '/criar-conta', {'convite': invite(), 'nome': name.title() + ' Silva', 'email': em, 'senha': 'senhaforte123', **ADULT}, {'X-Forwarded-For': f'10.77.{NSIGN[0]}.1'})
     return b, em, q('SELECT id FROM users WHERE email=?', em)[0][0]
-def hook(ev, token=TOKEN):
-    return req(browser(), 'POST', '/pagamentos/webhook', ev, {'asaas-access-token': token} if token else {}, form=False)
+def buy(b, plan):  # confirmation page, then the checkout; returns (status, Location)
+    s, _, p = req(b, 'GET', f'/pagamentos/{plan}/dados')
+    s, h, body = req(b, 'POST', f'/pagamentos/{plan}/dados', {'_csrf': csrf_of(p)})
+    return s, h.get('Location', ''), body
 def tick():
     s, _, b = req(browser(), 'POST', '/pagamentos/_teste/lembretes', {}, form=False); return json.loads(b) if s == 200 else {'erro': s}
 def set_clock(t): q("INSERT INTO settings(key,value) VALUES('test_clock',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", str(int(t)))
@@ -55,9 +68,20 @@ def outbox(to, like, want=None):
         if want is None or n >= want: return n
         time.sleep(0.25)
     return n
+def tr(t, status='PAID'):  # data of a transparent.* event
+    return {'transparent': {'id': t['id'], 'externalId': t['externalId'], 'amount': t['amount'], 'paidAmount': t['amount'], 'platformFee': 80,
+                            'status': status, 'frequency': 'ONE_TIME', 'receiptUrl': None, 'metadata': t.get('metadata', {})},
+            'customer': None, 'payerInformation': {'method': 'PIX'}}
+def sub_ev(ref, subs, pay=None, amount=1490, status='ACTIVE', **extra):  # data of a subscription.* event
+    d = {'subscription': {'id': subs, 'amount': amount, 'method': 'PIX', 'status': status, 'frequency': 'MONTHLY'},
+         'customer': {'id': 'cust_x', 'email': 'x@test.local'},
+         'checkout': {'id': 'bill_' + ref[:8], 'externalId': ref, 'frequency': 'SUBSCRIPTION', 'status': 'PAID', 'receiptUrl': None, 'metadata': {}}}
+    if pay: d['payment'] = {'id': pay, 'externalId': ref, 'amount': amount, 'paidAmount': amount, 'status': 'PAID', 'receiptUrl': None}
+    d.update(extra); return d
+def pix_of(ref): return [t for t in state()['transparents'].values() if t['externalId'] == ref]
+until = lambda uid: q('SELECT plan_until FROM users WHERE id=?', uid)[0][0]
 
 try:
-    # SMTP sink so the reminders can be read
     s, _, p = req(adm, 'GET', '/admin/canais')
     req(adm, 'POST', '/admin/canais', {'_csrf': csrf_of(p), 'smtp_host': '127.0.0.1', 'smtp_port': SMTP, 'smtp_user': 'teste', 'smtp_pass': 'segredo', 'smtp_from': 'Kukylink <no-reply@test.local>'})
 
@@ -65,105 +89,248 @@ try:
     ana, ana_em, ana_id = signup('ana')
     s, _, p = req(ana, 'GET', '/planos')
     check('semanal custa R$ 9,90', 'R$\xa09,90' in p and '65% OFF' in p, re.findall(r'\d+% OFF', p))
+    check('FAQ: nota fiscal pelo suporte', 'Preciso de nota fiscal?' in p and 'É só pedir pelo <a href="/suporte">suporte</a>' in p)
     s, h, _ = req(ana, 'POST', '/planos/mensal/assinar', {'_csrf': csrf_of(p)})
     check('desligado: assinar vai para o Pix manual', s == 303 and '/planos/pedido/' in h['Location'], h.get('Location'))
     s, _, p = req(ana, 'GET', h['Location'])
     check('desligado: QR estático com o valor', '540514.90' in p and 'Já paguei' in p)
-    s, _, _ = req(browser(), 'POST', '/pagamentos/webhook', {'id': 'x', 'event': 'PAYMENT_RECEIVED'}, form=False)
+    s, _, _ = req(browser(), 'POST', '/pagamentos/webhook', {'id': 'x', 'event': 'transparent.completed'}, form=False)
     check('desligado: webhook recusa', s == 401, s)
+    s, _, p = req(browser(), 'GET', '/')
+    check('rodapé sem empresa configurada', 'CNPJ' not in p)
 
-    # ---------- gateway on ----------
-    for f, v in [('asaas.key', '$aact_hmlg_teste'), ('asaas.webhook', TOKEN), ('asaas.mode', 'sandbox')]:
-        fd = os.open(os.path.join(KD, f), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600); os.write(fd, v.encode()); os.close(fd)
+    # ---------- admin.mjs abacatepay ----------
+    rc, out = admin_cmd('abacatepay', stdin=KEY + '\n')
+    st = state(); whs = list(st['webhooks'].values()); prods = {p['externalId']: p for p in st['products'].values()}
+    sec = open(os.path.join(KD, 'abacatepay.secret')).read().strip()
+    check('admin abacatepay: liga e não mostra chave nem segredo', rc == 0 and 'Modo Teste' in out and KEY not in out and sec not in out, out)
+    check('arquivos com permissão 600', all(stat.S_IMODE(os.stat(os.path.join(KD, f)).st_mode) == 0o600 for f in ('abacatepay.key', 'abacatepay.secret', 'abacatepay.products.json')))
+    check('webhook criado com o segredo na URL e os 10 eventos', len(whs) == 1 and whs[0]['endpoint'] == f'{BASE}/pagamentos/webhook?webhookSecret={sec}'
+          and whs[0]['secret'] == sec and len(sec) >= 32 and len(whs[0]['events']) == 10 and 'subscription.renewed' in whs[0]['events'], whs)
+    check('3 produtos com preço e ciclo', prods.get('kukylink-mensal', {}).get('price') == 1490 and prods['kukylink-mensal']['cycle'] == 'MONTHLY'
+          and prods.get('kukylink-semestral', {}).get('cycle') == 'SEMIANNUALLY' and prods.get('kukylink-anual', {}).get('price') == 11990 and prods['kukylink-anual']['cycle'] == 'ANNUALLY', prods)
+    rc, out = admin_cmd('abacatepay', stdin=KEY + '\n')
+    st = state(); whs2 = list(st['webhooks'].values()); sec = open(os.path.join(KD, 'abacatepay.secret')).read().strip()
+    check('rodar de novo troca o webhook e reaproveita os produtos', rc == 0 and len(whs2) == 1 and whs2[0]['id'] != whs[0]['id'] and len(st['products']) == 3
+          and sec in whs2[0]['endpoint'], (out, whs2))
+    rc, out = admin_cmd('abacatepay', 'status')
+    j = json.loads(out.splitlines()[0])
+    check('status: ambiente e webhook, sem segredos', j['ligado'] and j['ambiente'] == 'teste' and j['webhook'] == whs2[0]['id'] and KEY not in out and sec not in out, out)
+    rc, out = admin_cmd('abacatepay', stdin='chave_errada\n')
+    check('chave recusada pela AbacatePay não muda nada', rc != 0 and 'recusou' in out and open(os.path.join(KD, 'abacatepay.secret')).read().strip() == sec, out)
+
+    # ---------- footer ----------
+    rc, out = admin_cmd('empresa', '11.222.333/0001-00', 'contato@test.local', '11912345678')
+    check('empresa: CNPJ inválido recusado', rc != 0 and 'CNPJ inválido' in out, out)
+    rc, out = admin_cmd('empresa', '11.222.333/0001-81', 'contato@test.local', '(11) 91234-5678')
+    s, _, p = req(browser(), 'GET', '/planos')
+    check('rodapé com CNPJ, e-mail e WhatsApp', rc == 0 and 'CNPJ 11.222.333/0001-81' in p and 'mailto:contato@test.local' in p and 'https://wa.me/5511912345678' in p and '(11) 91234-5678' in p, out)
+
+    # ---------- Semanal: one-off Pix on our page ----------
     bia, bia_em, bia_id = signup('bia')
     s, _, p = req(bia, 'GET', '/planos')
-    s, h, _ = req(bia, 'POST', '/planos/mensal/assinar', {'_csrf': csrf_of(p)})
-    check('ligado: assinar pede os dados da nota', s == 303 and h['Location'] == '/pagamentos/mensal/dados', h.get('Location'))
-    s, _, p = req(bia, 'GET', '/pagamentos/mensal/dados')
-    check('formulário explica o CPF', 'nota fiscal precisa do seu nome completo e CPF' in p and 'name="cpf"' in p, s)
-    s, _, p2 = req(bia, 'POST', '/pagamentos/mensal/dados', {'_csrf': csrf_of(p), 'nome': 'Bia Silva', 'cpf': '529.982.247-24'})
-    check('CPF inválido recusado', s == 400 and 'CPF não é válido' in p2 and not state()['customers'], s)
-    s, _, p2 = req(bia, 'POST', '/pagamentos/mensal/dados', {'_csrf': csrf_of(p), 'nome': 'Bia Silva', 'cpf': '111.111.111-11'})
-    check('CPF repetido recusado', s == 400 and 'CPF não é válido' in p2)
-    s, h, _ = req(bia, 'POST', '/pagamentos/mensal/dados', {'_csrf': csrf_of(p), 'nome': 'Bia Silva', 'cpf': '529.982.247-25'})
-    check('CPF válido gera a cobrança', s == 303 and h['Location'].startswith('/pagamentos/p/'), (s, h.get('Location')))
-    pay_url = h['Location']; pid = pay_url.rsplit('/', 1)[1]
-    st = state(); auth = list(st['authorizations'].values())
-    check('Pix Automático mensal criado no Asaas', len(auth) == 1 and auth[0]['frequency'] == 'MONTHLY' and auth[0]['value'] == 14.9
-          and auth[0]['immediateQrCode']['originalValue'] == 14.9 and auth[0]['paymentCreationMode'] == 'SUBSCRIPTION', auth)
-    cust = list(st['customers'].values())[0]
-    check('cliente com CPF só dígitos e sem avisos do Asaas', cust['cpfCnpj'] == '52998224725' and cust['notificationDisabled'] is True and cust['name'] == 'Bia Silva')
-    row = q('SELECT cpf_sealed, name FROM billing_customers WHERE user_id=?', bia_id)[0]
-    check('CPF guardado selado', row[0].startswith('v1:') and '52998224725' not in row[0] and row[1] == 'Bia Silva')
-    s, _, p = req(bia, 'GET', pay_url)
-    check('página mostra o QR do Asaas e se atualiza sozinha', 'pix-h.asaas.com' in p and 'data-wait-src="/pagamentos/estado/' + pid in p and 'autorizar o Pix Automático' in p, s)
-    s, _, b = req(bia, 'GET', '/pagamentos/estado/' + pid)
-    check('estado: aguardando', json.loads(b)['status'] == 'pending')
-    s, _, _ = req(signup('intrusa')[0], 'GET', pay_url)
-    check('outra conta não vê a cobrança', s == 404, s)
+    s, h, _ = req(bia, 'POST', '/planos/semanal/assinar', {'_csrf': csrf_of(p)})
+    check('ligado: assinar vai para a confirmação', s == 303 and h['Location'] == '/pagamentos/semanal/dados', h.get('Location'))
+    s, _, p = req(bia, 'GET', '/pagamentos/semanal/dados')
+    check('confirmação: AbacatePay, só nome e e-mail, sem CPF', 'AbacatePay' in p and bia_em in p and 'sem CPF' in p and 'name="cpf"' not in p, s)
+    s, loc, _ = buy(bia, 'semanal')
+    check('gera o Pix e abre a nossa página', s == 303 and loc.startswith('/pagamentos/p/'), (s, loc))
+    pid = loc.rsplit('/', 1)[1]; bpix = pix_of(pid)
+    check('Pix avulso de R$ 9,90 com nosso externalId e sem customer', len(bpix) == 1 and bpix[0]['amount'] == 990 and bpix[0]['description'] == 'Kukylink Pro Semanal'
+          and bpix[0]['customer'] is None and bpix[0]['metadata'].get('plan') == 'semanal', bpix)
+    s, _, p = req(bia, 'GET', loc)
+    check('página: QR (data:), copia e cola e recarga sozinha', '<img src="data:image/png;base64,' in p and bpix[0]['brCode'] in p and f'data-wait-src="/pagamentos/estado/{pid}"' in p, s)
+    check('sem botão de simular para quem não é admin', 'Simular pagamento' not in p)
     s, _, p = req(bia, 'GET', '/painel')
-    check('painel mostra o Pix esperando', 'billband pay' in p and pay_url in p)
+    check('painel mostra o Pix esperando', 'billband pay' in p and loc in p)
+    s, _, _ = req(signup('intrusa')[0], 'GET', loc)
+    check('outra conta não vê a cobrança', s == 404, s)
 
-    sub_gw = auth[0]['subscriptionId']
-    s, _, _ = hook({'id': 'evt_1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_1', 'subscription': sub_gw, 'value': 14.9, 'status': 'RECEIVED'}}, token='errado' * 8)
-    check('webhook com token errado: 401', s == 401, s)
-    s, _, _ = hook({'id': 'evt_1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_1'}}, token=None)
-    check('webhook sem token: 401', s == 401, s)
-    s, _, _ = req(browser(), 'POST', '/pagamentos/webhook', {'id': 'big', 'event': 'X', 'pad': 'x' * 40000}, {'asaas-access-token': TOKEN}, form=False)
+    s, b = send('transparent.completed', tr(bpix[0]), secret='errado' * 8)
+    check('webhook com segredo errado: 401', s == 401, s)
+    s, b = send('transparent.completed', tr(bpix[0]), sig='AAAA' + 'x' * 40)
+    check('webhook com assinatura HMAC errada: 401', s == 401, s)
+    s, b = send('transparent.completed', tr(bpix[0]), noQuery=True, noHeader=True)
+    check('webhook sem segredo: 401', s == 401, s)
+    s, _, _ = req(browser(), 'POST', f'/pagamentos/webhook?webhookSecret={sec}', {'id': 'big', 'event': 'x', 'pad': 'x' * 70000}, form=False)
     check('corpo grande demais recusado', s == 413, s)
-    s, _, b = hook({'id': 'evt_1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_1', 'subscription': sub_gw, 'value': 14.9, 'status': 'RECEIVED'}})
+    check('nada foi aplicado antes das duas provas', q('SELECT plan_kind FROM users WHERE id=?', bia_id)[0][0] is None)
+    s, b = send('transparent.completed', tr(bpix[0]), id='log_bia1')
     u = q('SELECT plan_kind, plan_until FROM users WHERE id=?', bia_id)[0]
-    check('webhook pago ativa o Pro Mensal', s == 200 and json.loads(b)['status'] == 'pago' and u[0] == 'mensal' and abs(u[1] / 1000 - time.time() - 30 * 86400) < 120, (s, b, u))
-    check('pedido pago aparece como pago pelo Asaas', q("SELECT count(*) FROM orders WHERE user_id=? AND status='paid' AND by='asaas'", bia_id)[0][0] == 1)
-    check('assinatura ativa', q('SELECT status FROM subscriptions WHERE user_id=?', bia_id)[0][0] == 'active')
-    s, _, b = hook({'id': 'evt_1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_1', 'subscription': sub_gw}})
-    s2, _, b2 = hook({'id': 'evt_2', 'event': 'PAYMENT_CONFIRMED', 'payment': {'id': 'pay_1', 'subscription': sub_gw}})
-    u2 = q('SELECT plan_until FROM users WHERE id=?', bia_id)[0]
-    check('evento repetido não aplica 2 vezes', json.loads(b)['status'] == 'repetido' and json.loads(b2)['status'] == 'repetido' and u2[0] == u[1], (b, b2))
+    check('webhook pago (segredo + HMAC) ativa o Semanal', s == 200 and b.get('status') == 'pago' and u[0] == 'semanal' and abs(u[1] / 1000 - time.time() - 7 * 86400) < 120, (s, b, u))
+    check('pedido pago pela AbacatePay', q("SELECT count(*) FROM orders WHERE user_id=? AND status='paid' AND by='abacatepay' AND gateway='abacatepay'", bia_id)[0][0] == 1)
+    s, b = send('transparent.completed', tr(bpix[0]), id='log_bia1')
+    s2, b2 = send('transparent.completed', tr(bpix[0]), id='log_bia2')
+    check('evento repetido não reaplica', b.get('status') == 'repetido' and b2.get('status') == 'repetido' and until(bia_id) == u[1], (b, b2))
     check('Pro ativado avisa a pessoa', outbox(bia_em, '%Pro ativado%', 1) == 1)
-    hook({'id': 'evt_nf', 'event': 'INVOICE_AUTHORIZED', 'invoice': {'id': 'inv_1', 'payment': 'pay_1', 'status': 'AUTHORIZED', 'pdfUrl': 'https://nf.example.com/n1.pdf'}})
-    s, _, p = req(bia, 'GET', pay_url)
-    check('pago: página mostra a nota fiscal', 'Pix recebido' in p and 'https://nf.example.com/n1.pdf' in p)
+    s, _, p = req(bia, 'GET', loc)
+    check('pago: página agradece e fala da nota pelo suporte', 'Pix recebido' in p and 'Precisa de nota fiscal?' in p and '/suporte' in p)
     s, _, p = req(bia, 'GET', '/pagamentos')
-    check('Meus pagamentos: CPF mascarado e cancelar', '•••.982.•••-25' in p and '52998224725' not in p and 'Cancelar assinatura' in p and 'n1.pdf' in p)
+    check('Meus pagamentos: linha da nota fiscal, sem CPF', 'Precisa de nota fiscal?' in p and 'CPF' not in p and 'pago' in p)
 
-    until1 = q('SELECT plan_until FROM users WHERE id=?', bia_id)[0][0]
-    s, _, b = hook({'id': 'evt_r2', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_r2', 'subscription': sub_gw, 'value': 14.9, 'status': 'RECEIVED'}})
-    until2 = q('SELECT plan_until FROM users WHERE id=?', bia_id)[0][0]
-    check('renovação: 2º ciclo sem pedido aberto soma 30 dias', json.loads(b)['status'] == 'pago' and until2 - until1 == 30 * DAY
-          and q("SELECT count(*) FROM orders WHERE user_id=? AND status='paid' AND gateway='asaas'", bia_id)[0][0] == 2, (b, until2 - until1))
+    # ---------- simulate-payment: admin only (Test Mode) ----------
+    s, loc_a, _ = buy(ana, 'semanal'); apid = loc_a.rsplit('/', 1)[1]; apix = pix_of(apid)[0]
+    s, _, p = req(ana, 'GET', loc_a)
+    req(ana, 'POST', loc_a + '/simular', {'_csrf': csrf_of(p)})
+    check('simular: pessoa comum não consegue', state()['transparents'][apix['id']]['status'] == 'PENDING'
+          and not any(c['path'] == '/transparents/simulate-payment' for c in state()['calls']))
+    s, _, p = req(adm, 'GET', loc_a)
+    check('admin vê o botão no Modo Teste', s == 200 and 'Simular pagamento (teste)' in p, s)
+    s, h, _ = req(adm, 'POST', loc_a + '/simular', {'_csrf': csrf_of(p)})
+    for _ in range(20):
+        if q('SELECT plan_kind FROM users WHERE id=?', ana_id)[0][0] == 'semanal': break
+        time.sleep(0.25)
+    check('admin simula: a API marca pago e o webhook libera o plano', s == 303 and state()['transparents'][apix['id']]['status'] == 'PAID'
+          and q('SELECT plan_kind FROM users WHERE id=?', ana_id)[0][0] == 'semanal' and q('SELECT status FROM billing_payments WHERE id=?', apid)[0][0] == 'paid')
 
-    # ---------- failed Pix Automático: reminders ----------
+    # ---------- refund by webhook ----------
+    ua = until(ana_id)
+    s, b = send('transparent.refunded', tr(apix, 'REFUNDED'))
+    check('transparent.refunded: devolvido, plano retirado, admin avisado', b.get('status') == 'devolvido' and q('SELECT status FROM billing_payments WHERE id=?', apid)[0][0] == 'refunded'
+          and until(ana_id) <= ua - 6 * DAY and q("SELECT status FROM orders WHERE id=(SELECT order_id FROM billing_payments WHERE id=?)", apid)[0][0] == 'refunded'
+          and outbox(EMAIL, '%pagamento devolvido%', 1) >= 1, b)
+    s, b = send('transparent.disputed', tr(bpix[0], 'UNDER_DISPUTE'))
+    check('transparent.disputed: em contestação e admin avisado', b.get('status') == 'disputa' and outbox(EMAIL, '%contestado no banco%', 1) >= 1, b)
+
+    # ---------- admin refunds a one-off Pix order: the API gives the money back ----------
+    q("UPDATE billing_payments SET status='paid' WHERE id=?", pid)  # back from the dispute, to test the admin button
+    border = q('SELECT order_id FROM billing_payments WHERE id=?', pid)[0][0]
+    s, _, p = req(adm, 'GET', '/admin/planos')
+    req(adm, 'POST', f'/admin/planos/{border}/devolver', {'_csrf': csrf_of(p)})
+    s, _, p = req(adm, 'GET', '/admin/planos')
+    rf = [c for c in state()['calls'] if c['path'] == '/transparents/refund']
+    check('admin devolve: reembolso pela API com {id}', len(rf) == 1 and rf[0]['body'] == {'id': bpix[0]['id']} and 'devolvido pela AbacatePay' in p, rf)
+
+    # ---------- Mensal: subscription checkout on the gateway's page ----------
+    ca, ca_em, ca_id = signup('carla')
+    s, loc, _ = buy(ca, 'mensal')
+    st = state(); subs = list(st['subscriptions'].values())
+    cref = q('SELECT id FROM billing_payments WHERE user_id=?', ca_id)[0][0]
+    check('Mensal: vai para o checkout da AbacatePay', s == 303 and loc.startswith('https://app.abacatepay.com/pay/bill_'), (s, loc))
+    check('checkout com produto, cliente, PIX e nosso externalId', len(subs) == 1 and subs[0]['items'] == [{'id': prods['kukylink-mensal']['id'], 'quantity': 1}]
+          and subs[0]['methods'] == ['PIX'] and subs[0]['externalId'] == cref and subs[0]['completionUrl'] == BASE + '/pagamentos/obrigado'
+          and subs[0]['retryPolicy'] == {'maxRetry': 3, 'retryEvery': 2}, subs)
+    cust = [c for c in st['customers'].values() if c['email'] == ca_em]
+    check('cliente só com e-mail e nome', len(cust) == 1 and cust[0]['taxId'] is None and cust[0]['name'] == 'Carla Silva', cust)
+    s, _, p = req(ca, 'GET', '/pagamentos/obrigado')
+    check('página de obrigado com a nota pelo suporte', s == 200 and 'Precisa de nota fiscal?' in p)
+    s, b = send('subscription.completed', sub_ev(cref, 'subs_c1', 'pay_c1'))
+    uc = until(ca_id)
+    check('subscription.completed: Pro Mensal e assinatura ativa', b.get('status') == 'pago' and q('SELECT plan_kind FROM users WHERE id=?', ca_id)[0][0] == 'mensal'
+          and q('SELECT status, gw_sub FROM subscriptions WHERE user_id=?', ca_id)[0] == ('active', 'subs_c1') and abs(uc / 1000 - time.time() - 30 * 86400) < 120, b)
+    s, b = send('subscription.renewed', sub_ev(cref, 'subs_c1', 'pay_c1'))
+    check('renewed da mesma cobrança não concede em dobro', b.get('status') == 'repetido' and until(ca_id) == uc, b)
+    d = sub_ev(cref, 'subs_c1'); d['checkout']['status'] = 'PAID'
+    s, b = send('checkout.completed', d)
+    check('checkout.completed SUBSCRIPTION ignorado', b.get('status') == 'ignorado' and until(ca_id) == uc, b)
+    s, b = send('subscription.renewed', sub_ev(cref, 'subs_c1', 'pay_c2'))
+    check('renovação: nova cobrança soma 30 dias', b.get('status') == 'pago' and until(ca_id) - uc == 30 * DAY
+          and q("SELECT count(*) FROM orders WHERE user_id=? AND status='paid' AND gateway='abacatepay'", ca_id)[0][0] == 2, b)
+    s, _, p = req(ca, 'GET', '/pagamentos')
+    check('Meus pagamentos: assinatura e cancelar', 'Pix Automático' in p and 'Cancelar assinatura' in p)
+
+    # ---------- payment_failed with the plan running: grace + reminders ----------
     T0 = (int(time.time() * 1000) // DAY + 1) * DAY + 15 * 3600000  # tomorrow 12:00 in Brasília
     set_clock(T0)
-    hook({'id': 'evt_3', 'event': 'PAYMENT_CREATED', 'payment': {'id': 'pay_2', 'subscription': sub_gw, 'value': 14.9, 'status': 'PENDING'}})
-    q('UPDATE users SET plan_until=? WHERE id=?', T0 + 3600000, bia_id)  # the paid month ends now, as in a real cycle
-    s, _, b = hook({'id': 'evt_4', 'event': 'PAYMENT_OVERDUE', 'payment': {'id': 'pay_2', 'subscription': sub_gw, 'value': 14.9, 'status': 'OVERDUE'}})
-    check('OVERDUE marca a assinatura', q('SELECT status FROM subscriptions WHERE user_id=?', bia_id)[0][0] == 'overdue', b)
-    check('carência de 7 dias no Pro', q('SELECT plan_until FROM users WHERE id=?', bia_id)[0][0] == T0 + 7 * DAY)
+    q('UPDATE users SET plan_until=? WHERE id=?', T0 + 3600000, ca_id)  # the paid month ends now, as in a real cycle
+    s, b = send('subscription.payment_failed', sub_ev(cref, 'subs_c1', 'pay_c3', retryNumber=1, rejectCode='insufficient_funds'))
+    check('payment_failed marca a assinatura como atrasada', b.get('status') == 'vencido' and q('SELECT status FROM subscriptions WHERE user_id=?', ca_id)[0][0] == 'overdue', b)
+    check('carência de 7 dias no Pro', until(ca_id) == T0 + 7 * DAY)
+    s, b = send('subscription.payment_failed', sub_ev(cref, 'subs_c1', 'pay_c3', retryNumber=2))
+    check('nova tentativa da mesma cobrança não estica a carência', until(ca_id) == T0 + 7 * DAY, b)
     r = tick()
-    check('OVERDUE dispara o lembrete da Drippy', {'uid': bia_id, 'kind': 'overdue'} in r.get('sent', []) and outbox(bia_em, '%Pix não caiu%') == 1, r)
-    m = mails(bia_em)
+    check('lembrete da Drippy sai', {'uid': ca_id, 'kind': 'overdue'} in r.get('sent', []) and outbox(ca_em, '%Pix não caiu%') == 1, r)
+    m = mails(ca_em)
     check('texto do lembrete com o botão Pagar', m and 'meu Pix não caiu aqui' in m[-1] and '/pagamentos/p/' in m[-1], m[-1:])
-    s, _, p = req(bia, 'GET', '/painel')
+    s, _, p = req(ca, 'GET', '/painel')
     check('painel: faixa laranja para pagar', 'billband pay' in p and 'Meu Pix não caiu' in p)
+    s, _, p = req(ca, 'GET', re.search(r'href="(/pagamentos/p/[^"]+)"', p.split('billband pay')[1]).group(1))
+    check('página da cobrança atrasada explica o Pix Automático', 'Pix Automático desta cobrança não passou' in p)
     r = tick()
-    check('no máximo 1 lembrete por dia', not r.get('sent') and outbox(bia_em, '%Pix%') == 1, r)
+    check('no máximo 1 lembrete por dia', not r.get('sent') and outbox(ca_em, '%Pix%') == 1, r)
     set_clock(T0 + DAY); r = tick()
-    check('dia seguinte: ainda não repete (só no 3º dia)', not r.get('sent'), r)
+    check('dia seguinte: ainda não repete', not r.get('sent'), r)
     set_clock(T0 + 3 * DAY); r = tick()
-    check('3 dias depois: segundo lembrete', outbox(bia_em, '%lembrete do Pix%') == 1, r)
+    check('3 dias depois: segundo lembrete', outbox(ca_em, '%lembrete do Pix%') == 1, r)
     set_clock(T0 + 7 * DAY); r = tick()
-    check('fim da carência: avisa que voltou para o Free', outbox(bia_em, '%voltou para o Free%') == 1, r)
-    check('assinatura cancelada no Asaas', q('SELECT status FROM subscriptions WHERE user_id=?', bia_id)[0][0] == 'canceled'
-          and state()['authorizations'][auth[0]['id']]['status'] == 'CANCELLED' and state()['subscriptions'][sub_gw].get('deleted') is True)
+    check('fim da carência: voltou para o Free', outbox(ca_em, '%voltou para o Free%') == 1, r)
+    cc = [c for c in state()['calls'] if c['path'] == '/subscriptions/cancel']
+    check('assinatura cancelada na AbacatePay com {id: subs_}', q('SELECT status FROM subscriptions WHERE user_id=?', ca_id)[0][0] == 'canceled'
+          and {'id': 'subs_c1'} in [c['body'] for c in cc], cc)
     set_clock(T0 + 10 * DAY); r = tick()
-    check('no máximo 3 por cobrança', q("SELECT count(*) FROM reminders WHERE user_id=? AND kind='overdue'", bia_id)[0][0] == 3 and not r.get('sent'), r)
-
-    # ---------- hours ----------
+    check('no máximo 3 por cobrança', q("SELECT count(*) FROM reminders WHERE user_id=? AND kind='overdue'", ca_id)[0][0] == 3 and not r.get('sent'), r)
     set_clock(T0 + 11 * DAY - 9 * 3600000)  # 03:00 in Brasília
     r = tick()
     check('fora das 9h às 21h nada sai', r.get('skipped') == 'fora do horário', r)
+
+    # ---------- payment_failed on the first charge: just cancel ----------
+    dani, _, dani_id = signup('dani')
+    buy(dani, 'mensal'); dref = q('SELECT id FROM billing_payments WHERE user_id=?', dani_id)[0][0]
+    s, b = send('subscription.payment_failed', sub_ev(dref, 'subs_d1', 'pay_d1', retryNumber=3))
+    time.sleep(0.5)
+    check('primeira cobrança falhou: só cancela', b.get('status') == 'abandonado' and q('SELECT status FROM subscriptions WHERE user_id=?', dani_id)[0][0] == 'canceled'
+          and until(dani_id) is None and {'id': 'subs_d1'} in [c['body'] for c in state()['calls'] if c['path'] == '/subscriptions/cancel'], b)
+    tick()
+    s, _, p = req(dani, 'GET', '/painel')
+    check('sem lembrete nem faixa de cobrança', q('SELECT count(*) FROM reminders WHERE user_id=?', dani_id)[0][0] == 0 and 'billband pay' not in p)
+
+    # ---------- subscription.cancelled (and events in any order) ----------
+    eva, _, eva_id = signup('eva')
+    buy(eva, 'mensal'); eref = q('SELECT id FROM billing_payments WHERE user_id=?', eva_id)[0][0]
+    s, b = send('subscription.renewed', sub_ev(eref, 'subs_e1', 'pay_e1'))  # renewed before completed
+    s2, b2 = send('subscription.completed', sub_ev(eref, 'subs_e1', 'pay_e1'))
+    check('renewed antes do completed: concede uma vez só', b.get('status') == 'pago' and b2.get('status') == 'repetido'
+          and q("SELECT count(*) FROM orders WHERE user_id=? AND status='paid'", eva_id)[0][0] == 1, (b, b2))
+    s, b = send('subscription.cancelled', sub_ev(eref, 'subs_e1', status='CANCELLED', cancelledDueTo='Cancelada pelo cliente no portal'))
+    s2, _, p = req(eva, 'GET', '/pagamentos')
+    check('subscription.cancelled encerra a assinatura', b.get('status') == 'cancelado' and q('SELECT status FROM subscriptions WHERE user_id=?', eva_id)[0][0] == 'canceled'
+          and 'Nenhuma assinatura ativa' in p, b)
+    s, b = send('subscription.renewed', sub_ev('nao-existe', 'subs_zz', 'pay_zz'))
+    check('evento sem dono fica guardado', b.get('status') == 'guardado' and q('SELECT count(*) FROM billing_pending')[0][0] == 1, b)
+
+    # ---------- paid, but the plan can't be given (Infinito sold out meanwhile) ----------
+    gil, gil_em, gil_id = signup('gil')
+    s, gloc, _ = buy(gil, 'infinito'); gpix = pix_of(gloc.rsplit('/', 1)[1])[0]
+    check('Infinito: Pix avulso', gpix['amount'] == 29990 and gpix['description'] == 'Kukylink Infinito', gpix)
+    q("INSERT INTO settings(key,value) VALUES('infinito_sold','5') ON CONFLICT(key) DO UPDATE SET value='5'")
+    s, b = send('transparent.completed', tr(gpix))
+    check('Infinito esgotado: estado erro, sem plano', b.get('status') == 'erro' and q('SELECT lifetime FROM users WHERE id=?', gil_id)[0][0] == 0
+          and q('SELECT status FROM billing_payments WHERE gw_payment=?', gpix['id'])[0][0] == 'erro', b)
+    check('admins avisados para devolver', outbox(EMAIL, '%AbacatePay para devolver%', 1) >= 1)
+    s, _, p = req(gil, 'GET', gloc)
+    check('pessoa vê que o valor volta', 'vamos devolver' in p and 'devolver o valor inteiro' in p)
+    s, b = send('transparent.completed', tr(gpix))
+    check('erro não é reaplicado', b.get('status') == 'repetido')
+    q("UPDATE settings SET value='0' WHERE key='infinito_sold'")
+
+    # ---------- subscriptions not available for the store: one-off Pix for the cycle ----------
+    mock('/_config', {'noSubs': True})
+    hugo, _, hugo_id = signup('hugo')
+    n_subs = len(state()['subscriptions'])
+    s, hloc, _ = buy(hugo, 'anual')
+    hp = pix_of(hloc.rsplit('/', 1)[1]) if hloc.startswith('/pagamentos/p/') else []
+    s2, _, p = req(hugo, 'GET', hloc) if hp else (0, 0, '')
+    check('sem assinatura liberada: Pix avulso do Anual', s == 303 and len(hp) == 1 and hp[0]['amount'] == 11990 and len(state()['subscriptions']) == n_subs
+          and 'renovação automática ainda não está liberada' in p and not q('SELECT count(*) FROM subscriptions WHERE user_id=?', hugo_id)[0][0], (s, hloc))
+    mock('/_config', {'noSubs': False})
+
+    # ---------- gateway orders on the admin page ----------
+    ivo, _, ivo_id = signup('ivo')
+    s, iloc, _ = buy(ivo, 'semanal')
+    iorder = q("SELECT id, txid FROM orders WHERE user_id=? AND status='pending' AND gateway='abacatepay'", ivo_id)[0]
+    s, _, p = req(adm, 'GET', '/admin/planos')
+    check('pedido da AbacatePay não aparece para confirmar à mão', iorder[1] not in p.split('Últimos pagamentos')[0] and 'AbacatePay</span>' in p)
+    req(adm, 'POST', f'/admin/planos/{iorder[0]}/confirmar', {'_csrf': csrf_of(p)})
+    s, _, p2 = req(adm, 'GET', '/admin/planos')
+    check('confirmar à mão é recusado', q('SELECT status FROM orders WHERE id=?', iorder[0])[0][0] == 'pending' and 'AbacatePay: ele se confirma sozinho' in p2)
+
+    # ---------- expired Pix ----------
+    iid = iloc.rsplit('/', 1)[1]
+    q('UPDATE billing_payments SET expires_at=? WHERE id=?', int(time.time() * 1000) - 1000, iid)
+    s, _, p = req(ivo, 'GET', iloc)
+    check('Pix expirado: página oferece outro', 'Esse Pix expirou' in p and 'Gerar outro Pix' in p)
+    s, loc2, _ = buy(ivo, 'semanal')
+    check('novo Pix depois de expirar', s == 303 and loc2 != iloc and q('SELECT status FROM billing_payments WHERE id=?', iid)[0][0] == 'canceled' and len(pix_of(loc2.rsplit('/', 1)[1])) == 1, loc2)
 
     # ---------- cafezinho for every plan ----------
     T = T0 + 12 * DAY; set_clock(T)
@@ -173,7 +340,7 @@ try:
     check('preferência do cafezinho na página de avisos', 'id="cafezinho"' in p and 'Não quero receber o cafezinho' in p)
     req(no, 'POST', '/painel/cafezinho/preferencia', {'_csrf': csrf_of(p), 'nao': '1'})
     check('no_cafe gravado', q('SELECT no_cafe FROM users WHERE id=?', no_id)[0][0] == 1)
-    c = db()
+    c = sqlite3.connect(DB, timeout=10)
     for uid in (fr_id, pr_id, inf_id, no_id): c.execute('UPDATE users SET created_at=?, cafe_at=? WHERE id=?', (T - 214 * DAY, T - 1000, uid))
     c.execute('UPDATE users SET created_at=?, cafe_at=? WHERE id=?', (T - 10 * DAY, T - 1000, yo_id))
     c.execute('UPDATE users SET created_at=?, cafe_at=? WHERE is_admin=1', (T - 400 * DAY, T - 1000))
@@ -206,101 +373,11 @@ try:
     s, _, p = req(fr, 'GET', '/painel')
     check('dispensar some com a faixa', 'billband' not in p)
 
-    # ---------- Semanal: one-off Pix with a dynamic QR ----------
-    s, _, p = req(ana, 'GET', '/pagamentos/semanal/dados')
-    s, h, _ = req(ana, 'POST', '/pagamentos/semanal/dados', {'_csrf': csrf_of(p), 'nome': 'Ana Souza', 'cpf': '39053344705'})
-    pays = [x for x in state()['payments'].values() if x.get('billingType') == 'PIX' and x.get('value') == 9.9]
-    check('Semanal: cobrança Pix avulsa de R$ 9,90', s == 303 and len(pays) == 1 and pays[0]['externalReference'] == h['Location'].rsplit('/', 1)[1], (s, pays))
-    q('DELETE FROM orders WHERE id=(SELECT order_id FROM billing_payments WHERE gw_payment=?)', pays[0]['id'])  # as cleanupOrders does after 7 days
-    hook({'id': 'evt_s1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': pays[0]['id'], 'externalReference': pays[0]['externalReference'], 'value': 9.9}})
-    u = q('SELECT plan_kind, plan_until FROM users WHERE id=?', ana_id)[0]
-    check('Semanal pago depois da limpeza dos pedidos: 7 dias de Pro', u[0] == 'semanal' and abs(u[1] / 1000 - time.time() - 7 * 86400) < 120
-          and q("SELECT count(*) FROM orders WHERE user_id=? AND plan='semanal' AND status='paid' AND gateway='asaas'", ana_id)[0][0] == 1, u)
-
-    # ---------- item 2: paid, but the plan can't be given (Infinito sold out meanwhile) ----------
-    gil, gil_em, gil_id = signup('gil')
-    s, _, p = req(gil, 'GET', '/pagamentos/infinito/dados')
-    s, h, _ = req(gil, 'POST', '/pagamentos/infinito/dados', {'_csrf': csrf_of(p), 'nome': 'Gil Souza', 'cpf': '39053344705'})
-    gpay = [x for x in state()['payments'].values() if x.get('value') == 299.9][0]
-    q("INSERT INTO settings(key,value) VALUES('infinito_sold','5') ON CONFLICT(key) DO UPDATE SET value='5'")
-    s, _, b = hook({'id': 'evt_g1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': gpay['id'], 'externalReference': gpay['externalReference'], 'value': 299.9}})
-    check('Infinito esgotado: pagamento vira erro, sem plano', json.loads(b)['status'] == 'erro' and q('SELECT lifetime FROM users WHERE id=?', gil_id)[0][0] == 0
-          and q('SELECT status FROM billing_payments WHERE gw_payment=?', gpay['id'])[0][0] == 'erro', b)
-    check('admins avisados para estornar', outbox(EMAIL, '%Asaas para devolver%', 1) >= 1)
-    s, _, p = req(gil, 'GET', h['Location'])
-    check('pessoa vê que o valor volta', 'vamos devolver' in p and 'devolver o valor inteiro' in p)
-    s, _, b = hook({'id': 'evt_g2', 'event': 'PAYMENT_CONFIRMED', 'payment': {'id': gpay['id']}})
-    check('erro não é reaplicado', json.loads(b)['status'] == 'repetido')
-    q("UPDATE settings SET value='0' WHERE key='infinito_sold'")
-
-    # ---------- item 3: a pending attempt is canceled at the gateway before a new one ----------
-    dani, _, dani_id = signup('dani')
-    s, _, p = req(dani, 'GET', '/pagamentos/mensal/dados')
-    req(dani, 'POST', '/pagamentos/mensal/dados', {'_csrf': csrf_of(p), 'nome': 'Dani Souza', 'cpf': '39053344705'})
-    a1 = [a for a in state()['authorizations'].values() if a['status'] == 'CREATED'][-1]
-    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_fail', json.dumps({'method': 'DELETE', 'prefix': '/pix/automatic/authorizations', 'times': 1}).encode(), {'Content-Type': 'application/json'}))
-    n_auth = len(state()['authorizations'])
-    s, _, p2 = req(dani, 'POST', '/pagamentos/anual/dados', {'_csrf': csrf_of(p), 'nome': 'Dani Souza', 'cpf': '39053344705'})
-    check('não cancelou a anterior no Asaas: não cria outra', s == 400 and 'tentativa anterior' in p2 and len(state()['authorizations']) == n_auth, s)
-    s, h, _ = req(dani, 'POST', '/pagamentos/anual/dados', {'_csrf': csrf_of(p), 'nome': 'Dani Souza', 'cpf': '39053344705'})
-    st = state(); a2 = [a for a in st['authorizations'].values() if a.get('frequency') == 'ANNUALLY'][-1]
-    check('tentativa anterior cancelada no Asaas antes da nova', s == 303 and st['authorizations'][a1['id']]['status'] == 'CANCELLED'
-          and st['subscriptions'][a1['subscriptionId']].get('deleted') is True and a2['status'] == 'CREATED', s)
-
-    # ---------- item 4: first charge never paid: just cancel, no grace, no reminders ----------
-    s, _, b = hook({'id': 'evt_d1', 'event': 'PAYMENT_OVERDUE', 'payment': {'id': 'pay_d1', 'subscription': a2['subscriptionId'], 'value': 119.9}})
-    time.sleep(0.5)
-    check('primeira cobrança vencida só cancela', json.loads(b)['status'] == 'abandonado' and q("SELECT status FROM subscriptions WHERE gw_auth=?", a2['id'])[0][0] == 'canceled'
-          and q('SELECT plan_until FROM users WHERE id=?', dani_id)[0][0] is None and state()['authorizations'][a2['id']]['status'] == 'CANCELLED', b)
-    tick()
-    s, _, p = req(dani, 'GET', '/painel')
-    check('sem lembrete nem faixa de cobrança', q('SELECT count(*) FROM reminders WHERE user_id=?', dani_id)[0][0] == 0 and 'billband pay' not in p)
-
-    # ---------- item 5: paid before AUTHORIZATION_ACTIVATED ----------
-    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_config', json.dumps({'noSubId': True}).encode(), {'Content-Type': 'application/json'}))
-    eva, _, eva_id = signup('eva')
-    s, _, p = req(eva, 'GET', '/pagamentos/mensal/dados')
-    req(eva, 'POST', '/pagamentos/mensal/dados', {'_csrf': csrf_of(p), 'nome': 'Eva Souza', 'cpf': '39053344705'})
-    a3 = [a for a in state()['authorizations'].values() if a['status'] == 'CREATED' and 'subscriptionId' not in a][-1]
-    s, _, b = hook({'id': 'evt_e1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_e1', 'subscription': 'sub_late_e', 'value': 14.9}})
-    check('pago antes da ativação: guardado, não perdido', s == 200 and json.loads(b)['status'] == 'guardado' and q('SELECT plan_kind FROM users WHERE id=?', eva_id)[0][0] is None
-          and q('SELECT count(*) FROM billing_pending')[0][0] == 1, b)
-    s, _, b = hook({'id': 'evt_e2', 'event': 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED', 'authorization': {'id': a3['id'], 'subscriptionId': 'sub_late_e', 'status': 'ACTIVE'}})
-    check('ativação reprocessa o pagamento guardado', q('SELECT plan_kind FROM users WHERE id=?', eva_id)[0][0] == 'mensal' and q('SELECT count(*) FROM billing_pending')[0][0] == 0
-          and q("SELECT count(*) FROM billing_events WHERE event_id='evt_e1'")[0][0] == 1, b)
-    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_config', json.dumps({'noSubId': False}).encode(), {'Content-Type': 'application/json'}))
-
-    # ---------- item 7: a charge the site could not finish is undone at the gateway ----------
-    hugo, _, hugo_id = signup('hugo')
-    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_fail', json.dumps({'method': 'GET', 'prefix': '/payments/', 'times': 1}).encode(), {'Content-Type': 'application/json'}))
-    s, _, p = req(hugo, 'GET', '/pagamentos/semanal/dados')
-    s, _, p2 = req(hugo, 'POST', '/pagamentos/semanal/dados', {'_csrf': csrf_of(p), 'nome': 'Hugo Souza', 'cpf': '39053344705'})
-    orphan = [x for x in state()['payments'].values() if x.get('value') == 9.9 and x.get('deleted')]
-    check('falha no meio: cobrança apagada no Asaas', s == 400 and len(orphan) == 1 and q('SELECT count(*) FROM billing_payments WHERE user_id=?', hugo_id)[0][0] == 0, s)
-
-    # ---------- item 8: gateway orders on the admin page ----------
-    dorder = q("SELECT id, txid FROM orders WHERE user_id=? AND status='pending' AND gateway='asaas'", dani_id)[0]
-    s, _, p = req(adm, 'GET', '/admin/planos')
-    check('pedido do Asaas não aparece para confirmar à mão', dorder[1] not in p.split('Últimos pagamentos')[0] and 'Asaas</span>' in p)
-    req(adm, 'POST', f'/admin/planos/{dorder[0]}/confirmar', {'_csrf': csrf_of(p)})
-    s, _, p2 = req(adm, 'GET', '/admin/planos')
-    check('confirmar à mão é recusado', q('SELECT status FROM orders WHERE id=?', dorder[0])[0][0] == 'pending' and 'Asaas: ele se confirma sozinho' in p2)
-    eorder = q("SELECT id FROM orders WHERE user_id=? AND status='paid' AND gateway='asaas'", eva_id)[0][0]
-    req(adm, 'POST', f'/admin/planos/{eorder}/devolver', {'_csrf': csrf_of(p2)})
-    s, _, p3 = req(adm, 'GET', '/admin/planos')
-    check('devolver pedido do Asaas cancela a assinatura e avisa do estorno', 'painel do Asaas' in p3 and 'assinatura cancelada no Asaas' in p3
-          and state()['authorizations'][a3['id']]['status'] == 'CANCELLED' and q('SELECT status FROM subscriptions WHERE gw_auth=?', a3['id'])[0][0] == 'canceled')
-
-    # ---------- account without Pix Automático: one Pix per cycle ----------
-    procs[0].terminate(); procs[0].wait()
-    procs[0] = subprocess.Popen([sys.executable, '-I', os.path.join(HERE, 'mock_asaas.py'), MOCK, '--no-pix-auto']); time.sleep(0.8)
-    ca, _, ca_id = signup('carla')
-    s, _, p = req(ca, 'GET', '/pagamentos/anual/dados')
-    s, h, _ = req(ca, 'POST', '/pagamentos/anual/dados', {'_csrf': csrf_of(p), 'nome': 'Carla Lima', 'cpf': '390.533.447-05'})
-    subs = list(state()['subscriptions'].values())
-    s2, _, p = req(ca, 'GET', h.get('Location', '/'))
-    check('sem Pix Automático: assinatura anual com Pix por ciclo', s == 303 and len(subs) == 1 and subs[0]['cycle'] == 'YEARLY' and subs[0]['billingType'] == 'PIX' and 'pix-h.asaas.com' in p, (s, subs))
-    check('modo gravado como pix_cycle', q('SELECT mode FROM subscriptions WHERE user_id=?', ca_id)[0][0] == 'pix_cycle')
+    # ---------- off ----------
+    rc, out = admin_cmd('abacatepay', 'off')
+    s, _, p = req(ivo, 'GET', '/planos')
+    s, h, _ = req(ivo, 'POST', '/planos/mensal/assinar', {'_csrf': csrf_of(p)})
+    check('abacatepay off: volta o Pix manual', rc == 0 and s == 303 and '/planos/pedido/' in h.get('Location', ''), (out, h.get('Location')))
 finally:
     for pr_ in procs: pr_.terminate()
 

@@ -8,7 +8,7 @@ Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 ### Oficina, seu plano à vista e Pix que renova sozinho
 - Oficina: dicas de edição de vídeo, atalhos e arquivos para baixar, só para quem é Pro ou Infinito, no site e num canal exclusivo do Discord
 - Seu plano aparece no topo do site, com a data de vencimento e o histórico de pagamentos no painel
-- Pagamento automático pelo Pix: autorize uma vez no app do banco e o plano renova sozinho, com nota fiscal (quando ligado)
+- Pagamento pelo Pix com confirmação automática e renovação pelo Pix Automático (quando liberado)
 - A Drippy agora manda os avisos de plano e pagamento com a cara dela, por e-mail, WhatsApp e Discord
 - Site mais confortável no celular: botões maiores, menu numa linha só e textos sem quebras estranhas
 - O plano Semanal passa a custar R$ 9,90

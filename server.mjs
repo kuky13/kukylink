@@ -28,7 +28,7 @@ import {DRIPPY_IMG} from './src/security.mjs'; // frente B: Drippy pictures for 
 import * as B from './src/blog.mjs'; // FRENTE C
 import * as VB from './src/views-blog.mjs'; // FRENTE C
 import * as Bill from './src/billing.mjs'; // FRENTE D
-import * as AsaasGw from './src/gateway-asaas.mjs';
+import * as PayGw from './src/gateway-abacatepay.mjs';
 import * as VBill from './src/views-billing.mjs'; // FRENTE D
 
 const PORT = Number(process.env.PORT || 18771);
@@ -92,7 +92,7 @@ app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads',
   setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
 }));
 app.use('/node/result', express.json({limit: '8mb'}));
-app.use('/pagamentos/webhook', express.json({limit: '32kb'})); // FRENTE D: Asaas webhook, small body
+app.use('/pagamentos/webhook', express.raw({type: 'application/json', limit: '64kb'})); // FRENTE D: gateway webhook, raw body for the HMAC
 app.use(express.json({limit: '3mb'}));
 app.use(express.urlencoded({extended: false, limit: '64kb'}));
 app.use(loadSession);
@@ -306,38 +306,43 @@ app.post('/idade/apagar', checkCsrf, (req, res) => {
   res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados.'));
 });
 
-// === FRENTE D === automatic billing (Asaas), Drippy reminders and the cafezinho. Off without the key: manual Pix stays as is.
+// === FRENTE D === automatic billing (AbacatePay), Drippy reminders and the cafezinho. Off without the key: manual Pix stays as is.
 // Placed before the dashboard and plan routes so these handlers run first and fall through (next) when the gateway is off.
 app.post('/planos/:plan/assinar', requireUser, checkCsrf, (req, res, next) =>
   Bill.enabled() && Object.hasOwn(P.PLANS, req.params.plan) ? res.redirect(303, `/pagamentos/${req.params.plan}/dados`) : next());
 app.get('/planos/pedido/:id', requireUser, (req, res, next) => { const id = Bill.paymentForOrder(req.params.id, req.user.id); id ? res.redirect(303, '/pagamentos/p/' + id) : next(); });
-const fmtCpf = d => d ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '';
 app.get('/pagamentos/:plan/dados', requireUser, (req, res) => {
   if (!Bill.enabled() || !Object.hasOwn(P.PLANS, req.params.plan)) return res.redirect(303, '/planos');
-  const c = Bill.getCustomer(req.user.id);
-  res.send(VBill.dataPage({user: req.user, csrf: req.csrf, plan: req.params.plan, name: c?.name || req.user.name, cpf: fmtCpf(c?.cpf)}));
+  res.send(VBill.confirmPage({user: req.user, csrf: req.csrf, plan: req.params.plan}));
 });
 app.post('/pagamentos/:plan/dados', requireUser, checkCsrf, async (req, res) => {
   const plan = req.params.plan;
   if (!Bill.enabled() || !Object.hasOwn(P.PLANS, plan)) return res.redirect(303, '/planos');
-  const again = (error, field) => res.status(400).send(VBill.dataPage({user: req.user, csrf: req.csrf, plan, name: String(req.body.nome || '').slice(0, 100), cpf: String(req.body.cpf || '').slice(0, 14), error, field}));
+  const again = error => res.status(400).send(VBill.confirmPage({user: req.user, csrf: req.csrf, plan, error}));
   if (limited('checkout:' + req.user.id, 10, 3600e3)) return again('Muitas tentativas. Tente de novo daqui a uma hora.');
-  const r = await Bill.checkout(req.user, plan, req.body.nome, req.body.cpf);
-  if (r.error) return again(r.error, r.field);
+  const r = await Bill.checkout(req.user, plan);
+  if (r.error) return again(r.error);
   audit(req.user.id, null, 'pedido_criado', plan, 'ok');
-  res.redirect(303, '/pagamentos/p/' + r.payId);
+  res.redirect(303, r.redirect || '/pagamentos/p/' + r.payId);
 });
-app.get('/pagamentos/p/:id', requireUser, async (req, res) => {
-  let b = Bill.myPayment(req.params.id, req.user.id);
+app.get('/pagamentos/obrigado', requireUser, (req, res) => res.send(VBill.thanksPage({user: req.user, csrf: req.csrf})));
+app.get('/pagamentos/p/:id', requireUser, (req, res) => {
+  // In Test Mode an admin can open anyone's Pix page, to press "Simular pagamento".
+  const b = Bill.myPayment(req.params.id, req.user.id) || (req.user.admin && PayGw.mode() === 'teste' ? Bill.getPayment(req.params.id) : null);
   if (!b) return res.status(404).send(V.errorPage('Pagamento não encontrado', 'Essa cobrança não existe ou não é da sua conta.'));
-  b = await Bill.ensureQr(b);
-  res.send(VBill.payPage({user: req.user, csrf: req.csrf, b, sub: b.sub_id ? db.prepare('SELECT mode FROM subscriptions WHERE id=?').get(b.sub_id) : null}));
+  const canSimulate = req.user.admin && PayGw.mode() === 'teste' && !!b.gw_payment && !b.sub_id && b.status === 'pending';
+  res.send(VBill.payPage({user: req.user, csrf: req.csrf, b, sub: b.sub_id ? db.prepare('SELECT mode FROM subscriptions WHERE id=?').get(b.sub_id) : null, canSimulate}));
+});
+// Test Mode only, admins only: asks the gateway to mark this Pix as paid (the confirmation still comes by the webhook).
+app.post('/pagamentos/p/:id/simular', requireUser, requireAdmin, checkCsrf, async (req, res) => {
+  const ok = await Bill.simulate(req.params.id);
+  audit(req.user.id, null, 'pagamento_simulado', req.params.id.slice(0, 40), ok ? 'ok' : 'falhou');
+  res.redirect(303, '/pagamentos/p/' + encodeURIComponent(req.params.id));
 });
 app.get('/pagamentos/estado/:id', requireUser, (req, res) => res.json({status: Bill.myPayment(req.params.id, req.user.id)?.status || null}));
 app.get('/pagamentos', requireUser, (req, res) => {
   const f = flashes.get(req.csrf); flashes.delete(req.csrf);
-  const c = Bill.getCustomer(req.user.id);
-  res.send(VBill.myBillingPage({user: req.user, csrf: req.csrf, sub: Bill.activeSub(req.user.id), pays: Bill.myPayments(req.user.id), customer: c && {name: c.name, cpf: Bill.maskCpf(c.cpf)}, msg: typeof f === 'string' ? f : null}));
+  res.send(VBill.myBillingPage({user: req.user, csrf: req.csrf, sub: Bill.activeSub(req.user.id), pays: Bill.myPayments(req.user.id), msg: typeof f === 'string' ? f : null}));
 });
 app.post('/pagamentos/assinatura/cancelar', requireUser, checkCsrf, async (req, res) => {
   const ok = await Bill.cancelMine(req.user.id);
@@ -345,14 +350,18 @@ app.post('/pagamentos/assinatura/cancelar', requireUser, checkCsrf, async (req, 
   flash(req, ok ? 'Assinatura cancelada. Você continua com o Pro até o fim do período pago.' : 'Não consegui cancelar agora. Tente de novo em instantes ou fale com o Suporte.');
   res.redirect(303, '/pagamentos');
 });
-// Asaas webhook: shared token in the asaas-access-token header, small body, idempotent by event id.
+// Gateway webhook: our secret (query and/or header) plus the HMAC of the raw body; parsed only after both check out.
+// 401 is not retried by the gateway; 5xx is. Idempotent by event id.
 app.post('/pagamentos/webhook', (req, res) => {
-  if (limited('asaaswh:' + req.ip, 600, 60e3)) return res.status(429).json({error: 'muitos pedidos'});
-  if (!Bill.tokenOk(req.get('asaas-access-token'))) return res.status(401).json({error: 'token inválido'});
+  if (limited('pagwh:' + req.ip, 600, 60e3)) return res.status(429).json({error: 'muitos pedidos'});
+  const v = PayGw.verifyWebhook(req.body, req.headers, req.query);
+  if (!v.ok) return res.status(401).json({error: 'não autorizado'});
+  let env;
+  try { env = JSON.parse(req.body.toString('utf8')); } catch { return res.status(400).json({error: 'json inválido'}); }
   try {
-    const r = Bill.handleWebhook(req.body);
+    const r = Bill.handleWebhook(env);
     res.status(r.status === 'invalido' ? 400 : 200).json({ok: r.status !== 'invalido', status: r.status});
-  } catch (e) { console.error('asaas webhook', e.message); res.status(500).json({error: 'tente de novo'}); }
+  } catch (e) { console.error('pagamento: webhook', e.message); res.status(500).json({error: 'tente de novo'}); }
 });
 // Banners on the dashboard (charge to pay / cafezinho) and the cafezinho preference on the security page, added to the finished HTML.
 app.get(['/painel', '/painel/seguranca'], (req, res, next) => {
@@ -377,10 +386,14 @@ app.post('/painel/cafezinho/preferencia', requireUser, checkCsrf, (req, res) => 
   res.redirect(303, '/painel/seguranca#cafezinho');
 });
 Bill.setHooks({planDone: (uid, plan, until) => planDone(uid, plan, until),
-  // Paid at the gateway but the plan could not be given (e.g. Infinito sold out): the admins refund it in the Asaas panel.
+  // Paid at the gateway but the plan could not be given (e.g. Infinito sold out): the admins refund it.
   paidError: (b, why) => { const u = getUserSec(b.user_id);
-    for (const a of admins()) notify(getUserSec(a.id), `Kukylink: Pix do Asaas para devolver (${P.brl(b.cents)})`,
-      `${u?.email || 'Uma conta'} pagou o plano ${P.PLANS[b.plan]?.name || b.plan} (${P.brl(b.cents)}) pelo Asaas, mas o plano não foi liberado: ${why}\nCobrança no Asaas: ${b.gw_payment || '-'}\nFaça o estorno no painel do Asaas (Cobranças, Estornar).`).catch(() => {}); }});
+    for (const a of admins()) notify(getUserSec(a.id), `Kukylink: Pix da AbacatePay para devolver (${P.brl(b.cents)})`,
+      `${u?.email || 'Uma conta'} pagou o plano ${P.PLANS[b.plan]?.name || b.plan} (${P.brl(b.cents)}) pela AbacatePay, mas o plano não foi liberado: ${why}\nCobrança na AbacatePay: ${b.gw_payment || '-'}\n${b.sub_id ? 'Faça o reembolso no painel da AbacatePay.' : 'Devolva em Admin, Planos (o Pix volta sozinho pela API) ou no painel da AbacatePay.'}`).catch(() => {}); },
+  // Refunded, disputed or lost at the gateway: tell the admins (the plan was already taken back when the money is gone).
+  adminNotice: b => { const u = getUserSec(b.user_id), what = {refunded: 'devolvido', disputa: 'contestado no banco', perdido: 'contestação perdida'}[b.status] || b.status;
+    for (const a of admins()) notify(getUserSec(a.id), `Kukylink: pagamento ${what} (${P.brl(b.cents)})`,
+      `${u?.email || 'Uma conta'}: plano ${P.PLANS[b.plan]?.name || b.plan} (${P.brl(b.cents)}), cobrança ${b.gw_payment || '-'} na AbacatePay, ficou ${what}.${b.status === 'disputa' ? ' O plano continua até a contestação terminar; confira no painel da AbacatePay.' : ' O plano que esse pagamento deu foi retirado.'}`).catch(() => {}); }});
 setTimeout(Bill.hourly, 60e3).unref(); setInterval(Bill.hourly, 3600e3).unref();
 // Tests only (KUKYLINK_TEST_CLOCK=1, from this machine): run the hourly reminders now.
 if (Bill.testMode) app.post('/pagamentos/_teste/lembretes', async (req, res) => {
@@ -668,7 +681,7 @@ app.get('/admin/planos', requireUser, requireAdmin, (req, res) => {
 });
 const planDone = (uid, plan, until) => (syncRoles(uid), notify(getUserSec(uid), plan === 'infinito' ? 'Kukylink: sua licença Infinito está ativa' : 'Kukylink: plano Pro ativado',
   plan === 'infinito' ? `Boas-vindas à realeza! Sua licença Infinito está ativa: tudo do Pro enquanto o Kukylink existir, sem mensalidade e sem renovar nada.\n\nObrigada de coração por apoiar a gente. Agora pode usar à vontade que eu cuido do resto.`
-    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal, pode usar sem medo!\n\n${AsaasGw.enabled() ? 'Quando estiver perto de acabar, eu te aviso.' : 'Nada renova sozinho: quando estiver perto de acabar, é só renovar pelo painel.'} Obrigada por apoiar o Kukylink!`,
+    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal, pode usar sem medo!\n\n${PayGw.enabled() ? 'Quando estiver perto de acabar, eu te aviso.' : 'Nada renova sozinho: quando estiver perto de acabar, é só renovar pelo painel.'} Obrigada por apoiar o Kukylink!`,
   {kind: 'drippy', button: {label: 'Ver meu plano', url: BASE + '/painel#plano'}, image: DRIPPY_IMG.coracao}).catch(() => {}));
 app.post('/admin/planos/:id/confirmar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const r = P.confirmOrder(req.params.id, req.user.id);
@@ -684,9 +697,13 @@ app.post('/admin/planos/:id/devolver', requireUser, requireAdmin, checkCsrf, asy
   if (r.error) flash(req, r.error);
   else {
     audit(req.user.id, null, 'admin_pagamento_devolvido', r.order.txid, 'ok'); syncRoles(r.order.user_id);
-    if (r.order.gateway) { // FRENTE D: gateway orders stop the subscription; the money goes back through the Asaas panel
-      const c = await Bill.cancelForOrder(r.order.id);
-      flash(req, `Pedido ${r.order.txid} devolvido no Kukylink${c === 'cancelada' || c === 'já cancelada' ? ' e assinatura cancelada no Asaas' : c === 'falhou' ? '. Não consegui cancelar a assinatura no Asaas agora: cancele lá também (tento de novo todo dia)' : ''}. Faça o estorno de ${P.brl(r.order.amount)} no painel do Asaas (Cobranças, Estornar), não por Pix.`);
+    if (r.order.gateway) { // FRENTE D: a one-off Pix is refunded through the API; a subscription is stopped and refunded in the panel
+      const c = await Bill.refundForOrder(r.order.id);
+      const sub = c.sub === 'cancelada' || c.sub === 'já cancelada' ? ' e assinatura cancelada na AbacatePay' : c.sub === 'falhou' ? '. Não consegui cancelar a assinatura na AbacatePay agora: cancele lá também (tento de novo todo dia)' : '';
+      const money = c.refund === 'feito' ? `O Pix de ${P.brl(r.order.amount)} foi devolvido pela AbacatePay (a taxa não volta).`
+        : c.refund === 'falhou' ? `Não consegui devolver o Pix pela AbacatePay (${c.why || 'erro'}): faça o reembolso de ${P.brl(r.order.amount)} no painel dela.`
+          : `Faça o reembolso de ${P.brl(r.order.amount)} no painel da AbacatePay, não por Pix.`;
+      flash(req, `Pedido ${r.order.txid} devolvido no Kukylink${sub}. ${money}`);
     } else flash(req, `Pedido ${r.order.txid} devolvido. Faça o Pix de volta de ${P.brl(r.order.amount)} pelo banco.`);
   }
   res.redirect(303, '/admin/planos');

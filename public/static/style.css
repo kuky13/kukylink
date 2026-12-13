@@ -598,7 +598,7 @@ label.check input{flex:none;width:20px;height:20px;accent-color:var(--o)}
 @media(max-width:560px){.ofinvite{flex-direction:column}.ogrid{grid-template-columns:1fr}}
 /* phone menu: keep it on one line; Ajuda, Discord and Segurança are also in the footer and the dashboard */
 @media(max-width:520px){.pillnav a[href="/suporte"],.pillnav a[href="/discord"],.pillnav a[href="/painel/seguranca"]{display:none}}
-/* frente D: billing banners and the name/CPF form */
+/* frente D: billing banners and the payment confirmation */
 .billband{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;margin:0 0 16px;font-size:14px}
 .billband span{flex:1 1 220px}
 .billband.pay{background:#2a1a0c;border:1px solid var(--o);color:#ffd9b8}

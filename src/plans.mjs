@@ -14,8 +14,10 @@ CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, pl
   status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, claimed_at INTEGER, paid_at INTEGER, by TEXT);
 CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id, created_at);
 `);
-// orders.gateway: 'asaas' when the payment goes through the gateway (confirmed by its webhook, never by hand).
+// orders.gateway: 'abacatepay' when the payment goes through the gateway (confirmed by its webhook, never by hand).
 if (!new Set(db.prepare('PRAGMA table_info(orders)').all().map(c => c.name)).has('gateway')) db.exec('ALTER TABLE orders ADD COLUMN gateway TEXT');
+
+export const GATEWAY = 'abacatepay'; // the only payment gateway (src/gateway-abacatepay.mjs NAME)
 
 // Prices in centavos. days null = lifetime.
 export const PLANS = {
@@ -96,10 +98,10 @@ export function createOrder(uid, plan) {
   db.prepare('INSERT INTO orders(id,user_id,plan,amount,txid,status,created_at) VALUES(?,?,?,?,?,?,?)').run(o.id, uid, plan, o.amount, o.txid, o.status, o.created_at);
   return {order: o};
 }
-// Gateway (src/billing.mjs): a fresh order per Asaas charge (renewal cycles, or a Pix paid after cleanupOrders removed the first one).
+// Gateway (src/billing.mjs): a fresh order per gateway charge (renewal cycles, or a Pix paid after cleanupOrders removed the first one).
 export function newGatewayOrder(uid, plan) {
   if (!Object.hasOwn(PLANS, plan)) return null;
-  const o = {id: randomUUID(), user_id: uid, plan, amount: PLANS[plan].price, txid: txid(), status: 'pending', created_at: now(), gateway: 'asaas'};
+  const o = {id: randomUUID(), user_id: uid, plan, amount: PLANS[plan].price, txid: txid(), status: 'pending', created_at: now(), gateway: GATEWAY};
   db.prepare('INSERT INTO orders(id,user_id,plan,amount,txid,status,created_at,gateway) VALUES(?,?,?,?,?,?,?,?)').run(o.id, uid, plan, o.amount, o.txid, o.status, o.created_at, o.gateway);
   return o;
 }
@@ -129,7 +131,7 @@ function applyPlan(uid, plan) {
 export function confirmOrder(id, adminId) {
   const o = db.prepare("SELECT * FROM orders WHERE id=? AND status IN ('pending','claimed')").get(id);
   if (!o) return {error: 'Pedido não encontrado ou já resolvido.'};
-  if (o.gateway && adminId !== 'asaas') return {error: 'Esse pedido é do Asaas: ele se confirma sozinho quando o Pix cai. Não confirme à mão.'};
+  if (o.gateway && adminId !== GATEWAY) return {error: 'Esse pedido é da AbacatePay: ele se confirma sozinho quando o Pix cai. Não confirme à mão.'};
   if (o.plan === 'infinito' && infinitoSold() >= INFINITO_TOTAL) return {error: 'As licenças do Infinito acabaram. Devolva o Pix desse pedido.'};
   db.exec('BEGIN');
   try {
