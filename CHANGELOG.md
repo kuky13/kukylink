@@ -4,6 +4,16 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.20.0 · importante · 13/12/2026
+### Oficina, seu plano à vista e Pix que renova sozinho
+- Oficina: dicas de edição de vídeo, atalhos e arquivos para baixar, só para quem é Pro ou Infinito, no site e num canal exclusivo do Discord
+- Seu plano aparece no topo do site, com a data de vencimento e o histórico de pagamentos no painel
+- Pagamento automático pelo Pix: autorize uma vez no app do banco e o plano renova sozinho, com nota fiscal (quando ligado)
+- A Drippy agora manda os avisos de plano e pagamento com a cara dela, por e-mail, WhatsApp e Discord
+- Site mais confortável no celular: botões maiores, menu numa linha só e textos sem quebras estranhas
+- O plano Semanal passa a custar R$ 9,90
+Para quem usa: veja seu plano no topo do site e, se for Pro, abra a Oficina.
+
 ## 3.19.0 · importante · 13/12/2026
 ### Pergunte à Drippy, no site e no Discord
 - Chat novo no site: toque na Drippy no canto da tela e tire suas dúvidas na hora
