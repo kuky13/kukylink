@@ -185,7 +185,12 @@ const safeSubject = s => s.replace(/^\d{6}/, '••••••');
 const he = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const C = {bg: '#121015', card: '#1b1820', inner: '#24202a', line: '#36303d', text: '#f5ead8', muted: '#a79fae', accent: '#ff6a00'};
 const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
-export function renderEmail({title, text, code, button, preheader}) {
+// kind 'security' (default): sober security notice. kind 'drippy': same palette, but with Drippy's picture, a greeting,
+// her signature and a preferences footer instead of the security line (plan news, payment notices, test notices).
+export const DRIPPY_IMG = {sorriso: BASE + '/static/mail/drippy-sorriso.jpg', coracao: BASE + '/static/mail/drippy-coracao.jpg'};
+const firstName = n => String(n || '').trim().split(/\s+/)[0].slice(0, 40);
+export function renderEmail({title, text, code, button, preheader, kind = 'security', image, name}) {
+  const drippy = kind === 'drippy';
   const paras = text.split(/\n{2,}/).map(p => `<p style="margin:0 0 16px;font:15px/1.6 ${FONT};color:${C.text}">${he(p).replace(/\n/g, '<br>')}</p>`).join('');
   const codeBox = code ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td align="center" style="background:${C.inner};border:1px solid ${C.line};border-radius:12px;padding:22px 12px">
 <div style="font:600 12px/1 ${FONT};letter-spacing:2px;text-transform:uppercase;color:${C.muted};margin-bottom:12px">Seu código</div>
@@ -202,27 +207,32 @@ export function renderEmail({title, text, code, button, preheader}) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
 <tr><td style="padding:0 4px 20px"><span style="font:800 22px/1 ${FONT};color:${C.text};letter-spacing:-.5px">kuky</span><span style="font:800 22px/1 ${FONT};color:${C.accent};letter-spacing:-.5px">link</span></td></tr>
 <tr><td style="background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:32px 28px">
-<div style="height:4px;width:48px;background:${C.accent};border-radius:2px;margin-bottom:22px"></div>
+${drippy ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td style="padding-right:14px"><img src="${he(image || DRIPPY_IMG.sorriso)}" width="72" height="72" alt="Drippy" style="display:block;width:72px;height:72px;border-radius:50%;border:3px solid ${C.accent}"></td>
+<td><div style="font:700 16px/1.3 ${FONT};color:${C.text}">Drippy</div><div style="font:13px/1.4 ${FONT};color:${C.muted}">do Kukylink</div></td></tr></table>`
+    : `<div style="height:4px;width:48px;background:${C.accent};border-radius:2px;margin-bottom:22px"></div>`}
 <h1 style="margin:0 0 18px;font:700 22px/1.3 ${FONT};color:${C.text}">${he(title)}</h1>
+${drippy ? `<p style="margin:0 0 16px;font:15px/1.6 ${FONT};color:${C.text}">Oi${firstName(name) ? ', ' + he(firstName(name)) : ''}! 🧡</p>` : ''}
 ${code ? paras.split('</p>')[0] + '</p>' + codeBox + paras.split('</p>').slice(1).join('</p>') : paras}${btn}
+${drippy ? `<p style="margin:8px 0 0;font:italic 15px/1.6 ${FONT};color:${C.text}">Beijos,<br><b style="font-style:normal">Drippy 🐝</b></p>` : ''}
 </td></tr>
 <tr><td style="padding:16px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#221a14;border:1px solid #5a3417;border-radius:14px;padding:18px 20px">
 <div style="font:700 15px/1.4 ${FONT};color:${C.text};margin-bottom:6px">Que tal agradecer a equipe com um cafezinho?</div>
 <div style="font:13px/1.6 ${FONT};color:${C.muted}">O Kukylink é grátis. Um Pix de qualquer valor (até 1 real pro pãozinho 🥖) ajuda a manter tudo no ar.<br>
 Chave Pix: <b style="color:${C.text}">${he(PIX.key)}</b> · ${he(PIX.name)}</div>
 <a href="${BASE}/cafe" style="display:inline-block;margin-top:10px;font:600 13px/1 ${FONT};color:${C.accent};text-decoration:none">Ver QR code do Pix →</a></td></tr></table></td></tr>
-<tr><td style="padding:20px 8px 0;font:12px/1.6 ${FONT};color:${C.muted}">Este é um e-mail automático de segurança do Kukylink v${VERSION}, não responda.<br>
+<tr><td style="padding:20px 8px 0;font:12px/1.6 ${FONT};color:${C.muted}">${drippy ? `Você recebe isso porque tem conta no Kukylink. Preferências: <a href="${BASE}/painel/seguranca#avisos" style="color:${C.muted}">${BASE.replace(/^https?:\/\//, '')}/painel/seguranca</a><br>Kukylink v${VERSION} · mensagem automática, não responda.` : `Este é um e-mail automático de segurança do Kukylink v${VERSION}, não responda.`}<br>
 Dúvidas? <a href="${BASE}/suporte" style="color:${C.accent}">Fale com o suporte</a> · <a href="${BASE}/privacidade" style="color:${C.muted}">Privacidade</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
 
 // Message bodies are never stored; the outbox only keeps who/what/when for the admin.
-export async function sendMail(to, subject, text, {title, code, button} = {}) {
+export async function sendMail(to, subject, text, {title, code, button, kind = 'security', image, name} = {}) {
+  const drippy = kind === 'drippy';
   if (!emailReady()) { logOut('email', to, safeSubject(subject), 'não configurado'); throw new Error('O envio de e-mail ainda não está configurado neste servidor.'); }
   const from = getSetting('smtp_from') || `Kukylink <${getSetting('smtp_user')}>`;
-  const plain = (code ? `Seu código: ${code}\n\n` : '') + text + (button ? `\n\n${button.label}: ${button.url}` : '') + `\n\nCurtiu o Kukylink? Pague um cafezinho pra equipe: Pix ${PIX.key} (${PIX.name}) · ${BASE}/cafe\n\nKukylink v${VERSION} · ${BASE}\nEste é um e-mail automático de segurança.`;
+  const plain = (code ? `Seu código: ${code}\n\n` : '') + (drippy ? `Oi${firstName(name) ? ', ' + firstName(name) : ''}! 🧡\n\n` : '') + text + (drippy ? '\n\nBeijos,\nDrippy 🐝' : '') + (button ? `\n\n${button.label}: ${button.url}` : '') + `\n\nCurtiu o Kukylink? Pague um cafezinho pra equipe: Pix ${PIX.key} (${PIX.name}) · ${BASE}/cafe\n\nKukylink v${VERSION} · ${BASE}\n${drippy ? `Você recebe isso porque tem conta no Kukylink. Preferências: ${BASE}/painel/seguranca#avisos` : 'Este é um e-mail automático de segurança.'}`;
   try {
-    await mailer().sendMail({from, to, subject, text: plain, html: renderEmail({title: title || subject, text, code, button, preheader: code ? `${code} é o seu código do Kukylink` : undefined})});
+    await mailer().sendMail({from, to, subject, text: plain, html: renderEmail({title: title || subject, text, code, button, kind, image, name, preheader: code ? `${code} é o seu código do Kukylink` : undefined})});
     logOut('email', to, safeSubject(subject), 'enviado');
   } catch (e) { logOut('email', to, safeSubject(subject), 'erro', e.message); throw new Error('Não foi possível enviar o e-mail agora. Tente de novo em instantes.'); }
 }
@@ -308,21 +318,36 @@ export function noticeChannels(u) {
   ];
 }
 
-// Security notice on the channels the user picked (default: every channel they have). Never throws.
-export async function notify(u, subject, text) {
+// Notice on the channels the user picked (default: every channel they have). Never throws.
+// notify(u, subject, text, opts?)
+//   u        user row (at least {id}); reloaded with getUserSec.
+//   subject  'Kukylink: ...' (the prefix is dropped for the title).
+//   text     plain text, paragraphs split by a blank line. For kind 'drippy' do not add a greeting or signature: they are added.
+//   opts.kind    'security' (default, sober, button to /painel/seguranca) or 'drippy' (Drippy's voice and picture, no security line).
+//   opts.button  {label, url}: the call to action (drippy only; default "Abrir o painel" -> /painel). url should be absolute (BASE + path).
+//   opts.image   absolute URL of the header picture (drippy only; default DRIPPY_IMG.sorriso, also DRIPPY_IMG.coracao).
+// Old calls with three arguments keep the security look.
+export async function notify(u, subject, text, opts = {}) {
   u = getUserSec(u.id) || u;
-  const title = subject.replace(/^Kukylink: /, ''), url = BASE + '/painel/seguranca';
+  const drippy = opts.kind === 'drippy';
+  const bare = subject.replace(/^Kukylink: /, ''), url = BASE + '/painel/seguranca';
+  const title = drippy ? bare.charAt(0).toUpperCase() + bare.slice(1) : bare;
+  const button = drippy ? (opts.button?.url && opts.button?.label ? {label: String(opts.button.label), url: String(opts.button.url)} : {label: 'Abrir o painel', url: BASE + '/painel'}) : {label: 'Ver a segurança da conta', url};
+  const image = drippy && /^https?:\/\//.test(String(opts.image || '')) ? String(opts.image) : DRIPPY_IMG.sorriso;
+  const hi = `Oi${firstName(u.name) ? ', ' + firstName(u.name) : ''}! 🧡`;
   const chans = noticeChannels(u).filter(c => c.on && c.ready);
   // Nobody is left without notices: with every channel off, e-mail still gets them.
   if (!chans.length) chans.push({id: 'email', target: u.email});
   const jobs = chans.map(async c => {
     if (c.id === 'email') {
       const to = [u.email, u.recovery_email_verified ? u.recovery_email : null].filter(Boolean);
-      for (const t of new Set(to)) await sendMail(t, title, text, {title, button: {label: 'Ver a segurança da conta', url}}).catch(() => {});
+      for (const t of new Set(to)) await sendMail(t, title, text, drippy ? {title, button, kind: 'drippy', image, name: u.name} : {title, button}).catch(() => {});
     }
     if (c.id === 'whatsapp' && waReady())
-      await sendWhatsApp(c.target, `🔔 *Kukylink · Aviso de segurança*\n\n*${title}*\n\n${text}\n\n🔐 Ver a segurança da conta: ${url}\n\n_Kukylink v${VERSION} · mensagem automática_`, null, title).catch(() => {});
-    if (c.id === 'discord' && dcReady()) await sendDiscord(c.target, {kind: 'notice', title, text, url}).catch(() => {});
+      await sendWhatsApp(c.target, drippy ? `🐝 *${title}*\n\n${hi}\n\n${text}\n\nBeijos, Drippy 🐝\n\n👉 ${button.label}: ${button.url}`
+        : `🔔 *Kukylink · Aviso de segurança*\n\n*${title}*\n\n${text}\n\n🔐 Ver a segurança da conta: ${url}\n\n_Kukylink v${VERSION} · mensagem automática_`, null, title).catch(() => {});
+    if (c.id === 'discord' && dcReady()) await sendDiscord(c.target, drippy ? {kind: 'drippy', title, text: `${hi}\n\n${text}\n\nBeijos, Drippy 🐝`, url: button.url, label: button.label, image}
+      : {kind: 'notice', title, text, url}).catch(() => {});
   });
   await Promise.all(jobs);
 }

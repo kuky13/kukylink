@@ -1,4 +1,5 @@
 import {db, hash, secret, now, TERMS_UPDATED} from './db.mjs';
+import {tier} from './plans.mjs'; // plans.mjs imports BASE from here: safe, neither module uses the other at load time
 
 export const BASE = (process.env.DRIPPY_BASE_URL || 'https://mcp.kuky.solutions').replace(/\/$/, '');
 const SECURE = BASE.startsWith('https://');
@@ -37,6 +38,7 @@ export function loadSession(req, _res, next) {
     if (row) {
       req.user = {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, csrf: row.csrf, sid: row.sid,
         age: row.minor ? 'minor' : row.adult_at ? 'ok' : 'pending', terms: row.terms_at >= TERMS_UPDATED ? 'ok' : 'pending'};
+      req.user.tier = tier(row.id); // {pro, kind, until, lifetime, expired}: the plan badge in the header
       req.csrf = row.csrf; req.sessionStart = row.created_at;
       // "Last active" and IP for the connected devices list, written at most every 5 minutes.
       if (now() - (row.last_seen || 0) > 300e3 || (req.ip && req.ip !== row.ip)) db.prepare('UPDATE sessions SET last_seen=?, ip=COALESCE(?,ip) WHERE rowid=?').run(now(), req.ip || null, row.sid);

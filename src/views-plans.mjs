@@ -1,6 +1,6 @@
 // Plans: pricing page, the Pix order page, the "Seu plano" card in the dashboard and the admin page for payments.
 import {layout, esc, csrfField, date, copy, adminTabs} from './views.mjs';
-import {PLANS, LIMITS, INFINITO_TOTAL, brl, savings, nextReset} from './plans.mjs';
+import {PLANS, LIMITS, INFINITO_TOTAL, brl, savings, nextReset, myOrders} from './plans.mjs';
 
 const n = v => Number(v).toLocaleString('pt-BR');
 const day = t => new Date(t).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'});
@@ -86,15 +86,27 @@ ${open ? `<form method="post" action="/planos/pedido/${o.id}/cancelar" data-conf
 <p class="muted small">Não existe cobrança automática. Desistiu? Até 7 dias depois do pagamento devolvemos tudo: peça no <a href="/suporte">Suporte</a>.</p></section>`});
 }
 
-// Card at the top of the dashboard.
-export function planCard({t, used, devices}) {
-  const F = LIMITS.free;
-  if (t.pro) return `<section class="card plancard pro"><div><span class="badge yes">${esc(KIND[t.kind] || 'Pro')}</span> <b>Chamadas sem limite</b>
-<p class="muted small">${t.lifetime ? 'Acesso vitalício.' : `Válido até ${day(t.until)}. Nada renova sozinho.`} ${devices} de ${LIMITS.pro.devices} aparelhos.</p></div>${t.lifetime ? '' : '<a class="btn sm ghost" href="/planos">Renovar</a>'}</section>`;
+// Card at the top of the dashboard (anchor #plano, where the header badge points): the plan, a renewal strip
+// when 3 days or less are left, and the order history.
+const ORDER_TAG = {pending: '', claimed: 'warn', paid: 'ok', canceled: 'err', refunded: 'err'};
+function orderHistory(uid) {
+  const list = uid ? myOrders(uid) : [];
+  if (!list.length) return '';
+  return `<details class="orderhist"><summary>Meus pedidos (${list.length})</summary><div class="orderwrap"><table><tr><th>Data</th><th>Plano</th><th>Valor</th><th>Situação</th></tr>
+${list.map(o => `<tr><td>${esc(day(o.created_at))}</td><td>${o.status === 'pending' || o.status === 'claimed' ? `<a href="/planos/pedido/${esc(o.id)}">${esc(PLANS[o.plan]?.name || o.plan)}</a>` : esc(PLANS[o.plan]?.name || o.plan)}</td><td>${brl(o.amount)}</td><td><span class="badge ${ORDER_TAG[o.status] || ''}">${esc(STATUS[o.status] || o.status)}</span></td></tr>`).join('')}</table></div></details>`;
+}
+export function planCard({t, used, devices, uid}) {
+  const F = LIMITS.free, hist = orderHistory(uid);
+  if (t.pro) {
+    const left = t.until ? Math.ceil((t.until - Date.now()) / 864e5) : null;
+    const soon = left !== null && left <= 3 ? `<a class="renewbar" href="/planos"><span>Seu Pro vence ${left <= 0 ? 'hoje' : left === 1 ? 'amanhã' : `em ${left} dias`}</span><b>Renovar</b></a>` : '';
+    return `<section class="card plancard pro" id="plano"><div class="grow">${soon}<span class="badge yes">${esc(KIND[t.kind] || 'Pro')}</span> <b>Chamadas sem limite</b>
+<p class="muted small">${t.lifetime ? 'Acesso vitalício.' : `Válido até ${day(t.until)}. Nada renova sozinho.`} ${devices} de ${LIMITS.pro.devices} aparelhos.</p>${hist}</div>${t.lifetime ? '' : '<a class="btn sm ghost" href="/planos">Renovar</a>'}</section>`;
+  }
   const pct = Math.min(used / F.calls * 100, 100), warn = pct >= 80;
-  return `<section class="card plancard"><div class="grow"><div class="row between"><span><span class="badge">Free</span> <b>${n(used)}</b> de ${n(F.calls)} chamadas este mês</span><span class="muted small">renova ${day(nextReset())}</span></div>
+  return `<section class="card plancard" id="plano"><div class="grow"><div class="row between"><span><span class="badge">Free</span> <b>${n(used)}</b> de ${n(F.calls)} chamadas este mês</span><span class="muted small">renova ${day(nextReset())}</span></div>
 <div class="meter${warn ? ' warn' : ''}" role="meter" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="Chamadas usadas"><i style="width:${pct.toFixed(1)}%"></i></div>
-<p class="muted small">${devices} de ${F.devices} aparelhos${t.expired ? ` · seu Pro terminou em ${day(t.expired)}` : ''}${warn ? ' · <b>Você já passou de 80%.</b>' : ''}</p></div>
+<p class="muted small">${devices} de ${F.devices} aparelhos${t.expired ? ` · seu Pro terminou em ${day(t.expired)}` : ''}${warn ? ' · <b>Você já passou de 80%.</b>' : ''}</p>${hist}</div>
 <a class="btn sm" href="/planos">Ver planos</a></section>`;
 }
 

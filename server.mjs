@@ -24,6 +24,7 @@ import {TERMS_UPDATED} from './src/db.mjs';
 import * as P from './src/plans.mjs';
 import {mountCommunity, loadDrippy, syncRoles} from './src/community.mjs';
 import {dcCall, dcStatus} from './src/security.mjs';
+import {DRIPPY_IMG} from './src/security.mjs'; // frente B: Drippy pictures for friendly notices
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -562,7 +563,8 @@ app.post('/planos/pedido/:id/paguei', requireUser, checkCsrf, (req, res) => {
   if (o && P.claimOrder(o.id, req.user.id)) {
     audit(req.user.id, null, 'pedido_pago_aviso', o.plan, 'ok');
     for (const a of admins()) notify(getUserSec(a.id), `Kukylink: Pix de ${P.brl(o.amount)} para conferir`,
-      `${req.user.email} avisou que pagou o plano ${P.PLANS[o.plan].name} (${P.brl(o.amount)}).\nPedido: ${o.txid}\nConfira o extrato e confirme em ${BASE}/admin/planos`).catch(() => {});
+      `Chegou pedido novo! ${req.user.email} disse que pagou o plano ${P.PLANS[o.plan].name} (${P.brl(o.amount)}).\nPedido: ${o.txid}\n\nDá uma olhadinha no extrato e, se o dinheiro já caiu, confirma lá no admin pra liberar o plano.`,
+      {kind: 'drippy', button: {label: 'Conferir pagamentos', url: BASE + '/admin/planos'}}).catch(() => {});
     flash(req, 'Aviso recebido! Assim que o Pix aparecer, liberamos o seu plano e avisamos você.');
   }
   res.redirect(303, '/planos/pedido/' + req.params.id);
@@ -576,8 +578,9 @@ app.get('/admin/planos', requireUser, requireAdmin, (req, res) => {
   res.send(V.adminPlansPage({user: req.user, csrf: req.csrf, pending: P.pendingOrders(), recent: P.recentOrders(), rev: P.revenue(), sold: P.infinitoSold(), left: P.infinitoLeft(), msg: typeof f === 'string' ? f : null}));
 });
 const planDone = (uid, plan, until) => (syncRoles(uid), notify(getUserSec(uid), plan === 'infinito' ? 'Kukylink: sua licença Infinito está ativa' : 'Kukylink: plano Pro ativado',
-  plan === 'infinito' ? `Bem-vindo ao Infinito! Sua conta tem tudo do Pro enquanto o Kukylink existir, sem mensalidade.\nPainel: ${BASE}/painel`
-    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal.\nNada renova sozinho: para continuar depois, é só renovar em ${BASE}/planos`).catch(() => {}));
+  plan === 'infinito' ? `Boas-vindas à realeza! Sua licença Infinito está ativa: tudo do Pro enquanto o Kukylink existir, sem mensalidade e sem renovar nada.\n\nObrigada de coração por apoiar a gente. Agora pode usar à vontade que eu cuido do resto.`
+    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal, pode usar sem medo!\n\nNada renova sozinho: quando estiver perto de acabar, é só renovar pelo painel. Obrigada por apoiar o Kukylink!`,
+  {kind: 'drippy', button: {label: 'Ver meu plano', url: BASE + '/painel#plano'}, image: DRIPPY_IMG.coracao}).catch(() => {}));
 app.post('/admin/planos/:id/confirmar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const r = P.confirmOrder(req.params.id, req.user.id);
   if (r.error) flash(req, r.error);

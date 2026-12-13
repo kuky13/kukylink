@@ -82,6 +82,14 @@ async function send(b) {
         .setDescription(`## \`${b.code}\`\n**Como copiar:** no celular, toque e segure a mensagem de cima e escolha **Copiar texto**. No computador, dê dois cliques no código.`)
         .addFields({name: '⏱️ Vale até', value: `<t:${exp}:t> (<t:${exp}:R>)`, inline: true}, {name: '🛡️ Segurança', value: 'Ninguém do Kukylink pede este código.', inline: true});
       await user.send({content: String(b.code), embeds: [e], components: base ? [new ActionRowBuilder().addComponents(link('Abrir o Kukylink', base + '/painel', '🔗'))] : []});
+    } else if (b.kind === 'drippy') {
+      // Friendly notices in Drippy's voice (plan news, payments): orange, her picture, no security fields.
+      const pic = base ? (/^https?:\/\/[^\s]+\.(jpe?g|png|webp)$/.test(String(b.image || '')) && String(b.image).startsWith(base + '/') ? String(b.image) : base + '/static/mail/drippy-sorriso.jpg') : null;
+      const d = new EmbedBuilder().setColor(ORANGE).setTitle(`🐝 ${title || 'Recadinho da Drippy'}`).setDescription(text).setFooter({text: 'Drippy, do Kukylink'}).setTimestamp();
+      if (pic) d.setAuthor({name: 'Drippy', iconURL: pic, url: base}).setThumbnail(pic);
+      const url = /^https?:\/\/[^\s]+$/.test(String(b.url || '')) ? String(b.url) : null;
+      const label = String(b.label || 'Abrir o Kukylink').slice(0, 80);
+      await user.send({embeds: [d], components: url ? [new ActionRowBuilder().addComponents(link(label, url, '🧡'))] : []});
     } else {
       // Notices: red for risky changes, orange for the rest; "when" in the reader's own time zone.
       const risky = /senha|desligad|removid|tudo|admin|recupera|desativ/i.test(title + ' ' + text);
