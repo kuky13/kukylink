@@ -300,16 +300,26 @@ try:
     r = tick()
     check('fora das 9h às 21h nada sai', r.get('skipped') == 'fora do horário', r)
 
-    # ---------- the first charge fails: just cancel ----------
+    # ---------- the first charge is declined: Mercado Pago retries, nothing is canceled or chased ----------
     dani, _, dani_id = signup('dani')
     buy(dani, 'mensal'); dref = q('SELECT id FROM billing_payments WHERE user_id=?', dani_id)[0][0]; dpre = pre_of(dref)
     s, b = send('subscription_authorized_payment', charge(dpre['id'], 'rejected')['authorized_payment'])
     time.sleep(0.5)
-    check('primeira cobrança falhou: só cancela', b.get('status') == 'abandonado' and q('SELECT status FROM subscriptions WHERE user_id=?', dani_id)[0][0] == 'canceled'
-          and until(dani_id) is None and state()['preapprovals'][dpre['id']]['status'] == 'cancelled', b)
+    check('primeira cobrança recusada: continua pendente, sem cancelar nem plano', b.get('status') == 'aguardando' and q('SELECT status FROM subscriptions WHERE user_id=?', dani_id)[0][0] == 'pending'
+          and until(dani_id) is None and state()['preapprovals'][dpre['id']]['status'] == 'pending', b)
     tick()
     s, _, p = req(dani, 'GET', '/painel')
     check('sem lembrete nem faixa de cobrança', q('SELECT count(*) FROM reminders WHERE user_id=?', dani_id)[0][0] == 0 and 'billband pay' not in p)
+    s, b = send('subscription_authorized_payment', charge(dpre['id'], 'approved', retry=2)['authorized_payment'])
+    check('a retentativa aprovada ativa a assinatura', b.get('status') == 'pago' and q('SELECT status FROM subscriptions WHERE user_id=?', dani_id)[0][0] == 'active'
+          and q('SELECT plan_kind FROM users WHERE id=?', dani_id)[0][0] == 'mensal', b)
+    dora, _, dora_id = signup('dora')
+    buy(dora, 'mensal'); doref = q('SELECT id FROM billing_payments WHERE user_id=?', dora_id)[0][0]; dopre = pre_of(doref)
+    send('subscription_authorized_payment', charge(dopre['id'], 'rejected')['authorized_payment'])
+    setp('preapproval', dopre['id'], status='cancelled')
+    s, b = send('subscription_preapproval', dopre['id'])
+    check('Mercado Pago cancela depois das recusas: assinatura encerrada, sem plano', b.get('status') == 'cancelado' and q('SELECT status FROM subscriptions WHERE user_id=?', dora_id)[0][0] == 'canceled'
+          and until(dora_id) is None, b)
 
     # ---------- canceled by the person at Mercado Pago, and our own cancel ----------
     eva, _, eva_id = signup('eva')

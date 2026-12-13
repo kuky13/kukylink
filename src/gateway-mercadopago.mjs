@@ -178,6 +178,8 @@ export function normalize(env) {
   } else if (t === 'subscription_authorized_payment') {
     out.gwSub = r.sub || null; out.amount = cents(r.amount);
     if (r.status === 'processed' && r.payStatus === 'approved') Object.assign(out, {kind: 'paid', gwPayment: r.pay || null});
+    // 'recycling' = declined and retried by Mercado Pago (up to 4 times in 10 days; after 3 declined installments it cancels the subscription,
+    // which arrives as subscription_preapproval cancelled). Each decline is reported as failed; billing keeps one grace period for them all.
     else if (r.payStatus === 'rejected' || r.payStatus === 'cancelled' || r.status === 'recycling') Object.assign(out, {kind: 'failed', gwPayment: 'ap:' + r.id, retry: r.retry});
   } else if (t === 'subscription_preapproval') {
     out.gwSub = r.id || null;

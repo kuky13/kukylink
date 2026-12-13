@@ -56,7 +56,7 @@ ${b.status === 'canceled' ? '<p>Esta cobrança foi cancelada. Para assinar de no
 // back_url of the hosted checkout: the webhook confirms the payment; this page only says so.
 export function thanksPage({user, csrf}) {
   return layout({title: 'Obrigada!', user: {...user, csrf}, body: `<section class="card narrow cafe-page"><h1>Obrigada! 🧡</h1>
-<p>Assim que o Mercado Pago confirmar o pagamento, seu plano é liberado sozinho e você recebe um aviso. Costuma levar poucos segundos, e a confirmação do cartão pode levar um pouco mais.</p>
+<p>Assim que o Mercado Pago confirmar o pagamento, seu plano é liberado sozinho e você recebe um aviso. No Pix costuma levar poucos segundos; na assinatura no cartão, a primeira cobrança pode levar até cerca de 1 hora.</p>
 <p><a class="btn" href="/pagamentos">Meus pagamentos</a> <a class="btn ghost" href="/painel">Ir para o painel</a></p>${NF}</section>`});
 }
 

@@ -241,11 +241,8 @@ function markOverdue(ev) {
   if (!row.sub_id) return 'vencido'; // an abandoned one-off Pix: nobody gets chased for it
   const s = db.prepare('SELECT * FROM subscriptions WHERE id=?').get(row.sub_id);
   if (!s || s.status === 'canceled' || s.overdue_ref === row.id) return 'vencido';
-  if (s.status === 'pending') { // the first charge was never paid: drop the attempt, no grace and no reminders
-    db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), s.id);
-    gwCancel(s).catch(e => log('cancelar (abandonada)', e)); // the daily job retries
-    return 'abandonado';
-  }
+  if (s.status === 'pending') return 'aguardando'; // the first charge was declined: the gateway retries it for days, so nothing is canceled and no
+  // one is chased (there is no plan to keep); a later payment activates the subscription, the gateway canceling it ends it (markCanceled)
   if (s.status === 'overdue') return 'vencido'; // the gateway retries the charge: same overdue period, grace and reminders keep running
   db.prepare("UPDATE subscriptions SET status='overdue', overdue_at=?, overdue_ref=?, updated_at=? WHERE id=?").run(clock(), row.id, now(), s.id);
   // 7 days of grace while the bank retries or the person pays by hand, only for someone whose paid time is still running.
