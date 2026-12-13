@@ -51,7 +51,7 @@ export function layout({title, user, body, wide = false}) {
 <p>Sua IA nos arquivos do seu computador e do seu celular. Grátis e de código aberto, feito pela <a href="https://kuky.solutions">Kuky Solutions</a>.</p>
 <p class="ver" title="versão do site e do app dos computadores">Versão ${VERSION}</p></div>
 <div><h4>Produto</h4><ul><li><a href="/baixar">Baixar app</a></li><li><a href="/painel">Painel</a></li><li><a href="/planos">Planos</a></li><li><a href="/status">Status</a></li><li><a href="https://github.com/kuky13/kukylink">Código aberto</a></li></ul></div>
-<div><h4>Ajuda</h4><ul><li><a href="/guia">Guia para iniciantes</a></li><li><a href="/suporte">Suporte</a></li><li><a href="/seguranca">Segurança</a></li><li><a href="/cafe">Pague um café</a></li></ul></div>
+<div><h4>Ajuda</h4><ul><li><a href="/guia">Guia para iniciantes</a></li><li><a href="/suporte">Suporte</a></li><li><a href="/seguranca">Segurança</a></li><li><a href="/comunidade">Discord e Drippy</a></li><li><a href="/novidades">Novidades</a></li><li><a href="/cafe">Pague um café</a></li></ul></div>
 <div><h4>Legal</h4><ul><li><a href="/privacidade">Privacidade</a></li><li><a href="/termos">Termos</a></li><li><a href="/cookies">Cookies</a></li><li><a href="/painel/dados">Seus dados</a></li></ul></div></footer>${cookieBar(user)}</body></html>`;
 }
 
@@ -218,6 +218,9 @@ export function landing(user) {
     <div><h3>Liga e atualiza sozinho</h3><p>Depois de instalado, o app liga junto com o computador e se atualiza sem você fazer nada. É grátis e o <a href="https://github.com/kuky13/kukylink">código é aberto</a>.</p></div>
   </div>
 </section>
+<section class="drippyband"><img src="/static/drippy.webp" alt="Drippy, a gatinha do Kukylink, no notebook com duas abelhinhas" width="344" height="192" loading="lazy">
+<div><p class="eyebrow">Comunidade</p><h2>Conheça a Drippy</h2><p>A assistente que cuida do nosso Discord: tira dúvidas na hora, atende o suporte e avisa cada novidade.</p>
+<a class="btn" href="/comunidade">Entrar na comunidade</a></div></section>
 ${cafeCard()}`});
 }
 
@@ -479,11 +482,13 @@ export function privacyPage(user) {
 <h2>Localização aproximada</h2><p>A cidade mostrada nos aparelhos conectados e nos avisos vem do endereço IP, consultada numa base de dados que fica no nosso próprio servidor (GeoLite2, da MaxMind). O IP não é enviado a nenhuma outra empresa para isso. A cidade é aproximada e pode ser a da sua operadora. Não usamos GPS nem a localização do aparelho.</p>
 <h2>Cópias de segurança</h2><p>Uma vez por dia fazemos uma cópia do banco de dados para recuperar o serviço em caso de falha. Cada cópia é criptografada com uma chave só dela e fica guardada por 30 dias. Depois disso, a chave é destruída e o arquivo é sobrescrito e apagado, sem como recuperar. Ao apagar sua conta, ela some na hora do sistema e das cópias em até 30 dias; as cópias nunca são usadas para trazer de volta uma conta apagada.</p>
 <h2>Planos e pagamentos</h2><p>Quando você assina um plano, guardamos o pedido: qual plano, valor, data, situação e um código de identificação (que aparece no Pix). O pagamento é por Pix direto para a nossa conta: não vemos nem guardamos dados do seu cartão ou do seu banco além do que o próprio extrato mostra (nome de quem pagou e valor), usado só para conferir o pedido. Também contamos quantas chamadas de ferramentas sua conta fez no mês, para o limite do plano Free. Pedidos pagos ficam guardados por 5 anos por exigência fiscal, mesmo se você apagar a conta, mas sem seu nome ou e-mail.</p>
+<h2>Discord e Drippy</h2><p>No servidor do Kukylink no Discord, a Drippy guarda só contadores (quantas mensagens cada pessoa mandou no dia, para os limites), as últimas 50 perguntas e respostas (para a equipe acompanhar a qualidade) e os tickets de suporte (assunto, descrição, e-mail que você informar e um resumo ao fechar). O canal do ticket é apagado 24 horas depois de fechado. As mensagens dos canais ficam no próprio Discord, conforme a política deles.</p>
 <h2>Para que usamos</h2><p>Só para fazer o serviço funcionar: entrar na conta, entregar pedidos ao computador certo, mostrar sua atividade no painel, proteger contra abuso e responder ao suporte. Não vendemos dados e não usamos seus dados para anúncios nem para treinar modelos de IA.</p>
 <h2>Com quem compartilhamos</h2><ul><li><b>O aplicativo de IA que você conectou</b> (por exemplo, OpenAI/ChatGPT ou Anthropic/Claude) recebe o resultado de cada ferramenta que ele chamar, inclusive conteúdo de arquivos que ele pediu para ler. O uso desses dados por eles segue a política de privacidade de cada um.</li>
+<li><b>A IA da Drippy</b>, no Discord do Kukylink: o que você escreve para a Drippy (no canal dela, ao mencioná-la, numa dúvida ou num ticket) e as últimas mensagens da conversa são enviados ao provedor de IA escolhido pela equipe (hoje, a OpenAI pelo Codex) só para gerar a resposta.</li>
 <li><b>Provedor de hospedagem</b> do servidor (Hostinger), que armazena o banco de dados.</li>
 <li>Autoridades, só quando a lei exigir.</li></ul>
-<h2>Por quanto tempo</h2><ul><li>Cópias de segurança: 30 dias, depois destruídas de vez.</li><li>Aparelhos conectados (IP e cidade): enquanto a sessão existir (até 30 dias, ou até você remover o aparelho ou sair).</li><li>Registro de atividade: 30 dias (você pode apagar antes, no painel).</li><li>Endereços IP no medidor de uso: 30 dias (depois fica só o total por conta, até 400 dias).</li><li>Mensagens de suporte: até 1 ano.</li><li>Pedidos pagos: 5 anos (exigência fiscal). Pedidos não pagos: 7 dias. Contagem de chamadas: o mês atual e o anterior.</li><li>Códigos enviados por e-mail/WhatsApp: expiram em 10 minutos e são apagados em 1 dia; o registro de envios (sem o código) fica 30 dias.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
+<h2>Por quanto tempo</h2><ul><li>Cópias de segurança: 30 dias, depois destruídas de vez.</li><li>Aparelhos conectados (IP e cidade): enquanto a sessão existir (até 30 dias, ou até você remover o aparelho ou sair).</li><li>Registro de atividade: 30 dias (você pode apagar antes, no painel).</li><li>Endereços IP no medidor de uso: 30 dias (depois fica só o total por conta, até 400 dias).</li><li>Mensagens de suporte: até 1 ano.</li><li>Drippy: contadores do dia, as últimas 50 respostas e o resumo dos tickets fechados (até 1 ano). Canal do ticket: 24 horas depois de fechado.</li><li>Pedidos pagos: 5 anos (exigência fiscal). Pedidos não pagos: 7 dias. Contagem de chamadas: o mês atual e o anterior.</li><li>Códigos enviados por e-mail/WhatsApp: expiram em 10 minutos e são apagados em 1 dia; o registro de envios (sem o código) fica 30 dias.</li><li>Sessões e tokens: até expirarem (sessão 30 dias, token de acesso 1 hora, renovação 60 dias) ou serem revogados.</li><li>Conta e computadores: até você apagar a conta.</li></ul>
 <h2>Seus controles</h2><ul><li>Ver tudo o que guardamos, baixar uma cópia (JSON) e apagar tudo em <a href="/painel/dados">Seus dados</a>.</li><li>Ver e remover aparelhos conectados em <a href="/painel/seguranca#sessoes">Segurança</a>.</li><li>Aceitar, recusar ou apagar os cookies em <a href="/cookies">Cookies</a>.</li><li>Ver toda a atividade e remover computadores no <a href="/painel">painel</a>.</li><li>Revogar o acesso de qualquer IA conectada no painel.</li><li>Desligar a edição ou desinstalar o agente com um comando.</li><li>Apagar seu histórico de atividade a qualquer momento no painel.</li><li>Apagar sua conta no <a href="/painel#apagar-conta">painel</a> (<b>Apagar minha conta</b>): conta, computadores, chaves, histórico e dados de uso são apagados na hora.</li><li>Pedir acesso, correção ou exclusão pelo <a href="/suporte">suporte</a>, conforme a LGPD.</li></ul>
 <h2>Segurança</h2><p>Conexões só por HTTPS, senhas com scrypt, tokens guardados como hash, acesso limitado à pasta escolhida e bloqueio de arquivos de credenciais. Detalhes em <a href="/seguranca">Segurança</a>.</p>
 <h2>Contato</h2><p>Pelo <a href="/suporte">formulário de suporte</a>.</p>
@@ -548,7 +553,7 @@ const ICON = {critical: '⛔', serious: '▲', warning: '⚠'};
 const LEVEL = {critical: 'Crítico', serious: 'Sério', warning: 'Atenção'};
 
 export function adminTabs(active) {
-  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a><a href="/admin/planos" class="${active === 'planos' ? 'on' : ''}">Planos e pagamentos</a></nav>`;
+  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a><a href="/admin/planos" class="${active === 'planos' ? 'on' : ''}">Planos e pagamentos</a><a href="/drippy" class="${active === 'drippy' ? 'on' : ''}">Drippy</a></nav>`;
 }
 
 export function trafficPage({user, csrf, r, online, saved}) {
@@ -619,5 +624,6 @@ ${limitedMode ? `<p class="big"><b data-live="vps_month">${fmtBytes(L.vps_month)
 export {guidePage} from './views-guide.mjs';
 export {devicesCard, cookieBar, cookiesPage, termsAcceptPage, dataPage} from './views-data.mjs';
 export {plansPage, orderPage, planCard, adminPlansPage} from './views-plans.mjs';
+export {drippyPage, communityPage, newsPage} from './views-drippy.mjs';
 import {planCard} from './views-plans.mjs';
 import {cookieBar} from './views-data.mjs';

@@ -5,7 +5,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomBytes, timingSafeEqual} from 'node:crypto';
-import {Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ActivityType} from 'discord.js';
+import {Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ActivityType, Events} from 'discord.js';
+import {community} from './community.mjs';
 
 const DIR = process.env.DC_DIR || '/var/lib/kukylink-dc';
 const PORT = Number(process.env.DC_PORT || 18791);
@@ -15,7 +16,7 @@ if (!fs.existsSync(TOKEN_FILE)) fs.writeFileSync(TOKEN_FILE, randomBytes(32).toS
 const TOKEN = Buffer.from(fs.readFileSync(TOKEN_FILE, 'utf8').trim());
 const ORANGE = 0xff6a00;
 
-let client = null, state = 'unconfigured', lastError = null, conf = null;
+let client = null, state = 'unconfigured', lastError = null, conf = null, limitedIntents = false, siteBase = '';
 const sentLog = [];
 const readConf = () => { try { return JSON.parse(fs.readFileSync(CONF_FILE, 'utf8')); } catch { return null; } };
 
@@ -24,22 +25,31 @@ async function start() {
   conf = readConf();
   if (!conf?.token) { state = 'unconfigured'; return; }
   state = 'connecting'; lastError = null;
-  const c = new Client({intents: [GatewayIntentBits.Guilds]});
+  // Message Content and Server Members are privileged: they must be switched on in the Developer Portal. Without them
+  // the bot still runs (codes, notices, buttons, tickets) and Drippy answers when mentioned.
+  const base = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages];
+  const c = new Client({intents: limitedIntents ? base : [...base, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers]});
   client = c;
   c.once('clientReady', () => {
     if (c !== client) return;
     state = 'open';
-    c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: '🔐 Protegendo seu Kukylink'}], status: 'online'});
+    c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: '🐝 Drippy de plantão no Kukylink'}], status: 'online'});
   });
+  c.on(Events.MessageCreate, m => com.onMessage(m).catch(e => console.error('message', e.message)));
+  c.on(Events.InteractionCreate, i => com.onInteraction(i));
+  c.on(Events.GuildMemberAdd, m => com.onMemberAdd(m).catch(() => {}));
   c.on('error', e => { lastError = String(e?.message || e); });
   c.on('shardDisconnect', () => { if (c === client) state = 'connecting'; });
   c.on('shardResume', () => { if (c === client) state = 'open'; });
   try { await c.login(conf.token); }
-  catch (e) { if (c === client) { state = 'error'; lastError = /TOKEN_INVALID|invalid token/i.test(String(e)) ? 'Token do bot inválido.' : String(e?.message || e); client = null; } }
+  catch (e) {
+    if (!limitedIntents && /disallowed intents|4014/i.test(String(e?.message || e) + (e?.code || ''))) { limitedIntents = true; client = null; try { await c.destroy(); } catch {} return start(); }
+    if (c === client) { state = 'error'; lastError = /TOKEN_INVALID|invalid token/i.test(String(e)) ? 'Token do bot inválido.' : String(e?.message || e); client = null; } }
 }
 async function stop() { const c = client; client = null; try { await c?.destroy(); } catch {} }
 
 function guild() { return conf?.guild ? client?.guilds.cache.get(conf.guild) : null; }
+const com = community({dir: DIR, getClient: () => client, getGuild: guild, base: () => siteBase});
 
 async function send(b) {
   if (state !== 'open' || !client) throw Object.assign(new Error('O bot do Discord não está online.'), {status: 503});
@@ -105,10 +115,11 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/status') {
       const g = guild();
       return out(200, {state, error: lastError, tag: client?.user?.tag || null, id: client?.user?.id || null, guild: conf?.guild || null, guildName: g?.name || null,
-        inGuild: conf?.guild ? !!g : null});
+        inGuild: conf?.guild ? !!g : null, limitedIntents, community: com.info()});
     }
     if (req.method === 'POST' && req.url === '/config') {
       const b = await body(req), token = String(b.token || '').trim(), g = String(b.guild || '').trim();
+      if (/^https?:\/\/[^\s]+$/.test(String(b.base || ''))) siteBase = String(b.base).replace(/\/$/, '');
       if (!/^[\w.-]{50,100}$/.test(token)) return out(400, {error: 'Token do bot inválido.'});
       if (g && !/^\d{15,22}$/.test(g)) return out(400, {error: 'ID do servidor inválido.'});
       const old = readConf();
@@ -118,6 +129,13 @@ http.createServer(async (req, res) => {
       return out(200, {ok: true});
     }
     if (req.method === 'POST' && req.url === '/send') { await send(await body(req)); return out(200, {ok: true}); }
+    const ready = () => { if (state !== 'open' || !guild()) throw Object.assign(new Error('O bot do Discord não está online ou não está no servidor.'), {status: 503}); };
+    if (req.method === 'POST' && req.url === '/setup') { ready(); const b = await body(req); siteBase = b.base || siteBase; return out(200, await com.setup()); }
+    if (req.method === 'POST' && req.url === '/announce') { ready(); const b = await body(req); siteBase = b.base || siteBase; return out(200, await com.announce(b)); }
+    if (req.method === 'POST' && req.url === '/roles') { ready(); return out(200, await com.roles(await body(req))); }
+    if (req.method === 'GET' && req.url === '/tickets') return out(200, {tickets: com.tickets()});
+    let m;
+    if (req.method === 'POST' && (m = /^\/tickets\/(\d{15,22})$/.exec(req.url))) { ready(); return out(200, await com.reply(m[1], await body(req))); }
     if (req.method === 'POST' && req.url === '/join') { await join(await body(req)); return out(200, {ok: true}); }
     out(404, {error: 'not found'});
   } catch (e) { out(e.status || 500, {error: e.message || String(e)}); }

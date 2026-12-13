@@ -22,6 +22,7 @@ import {place} from './src/geo.mjs';
 import {startBackups, listBackups, KEEP_DAYS} from './src/backup.mjs';
 import {TERMS_UPDATED} from './src/db.mjs';
 import * as P from './src/plans.mjs';
+import {mountDrippy, startDrippy, syncRoles} from './src/drippy.mjs';
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -96,6 +97,7 @@ app.get(['/privacidade', '/privacy'], (req, res) => res.send(V.privacyPage(req.u
 app.get(['/termos', '/terms'], (req, res) => res.send(V.termsPage(req.user)));
 app.get(['/guia', '/docs'], (req, res) => res.send(V.guidePage(req.user)));
 startBackups();
+startDrippy();
 // ---------- "pague um cafezinho" (Pix donation) ----------
 const PIX_QR = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(PIX_CODE, {type: 'svg', margin: 1})).toString('base64');
 for (const p of ['/cafe', '/pix', '/doar']) app.get(p, (req, res) => res.send(V.cafePage(req.user, {qr: PIX_QR, code: PIX_CODE, pix: PIX})));
@@ -522,6 +524,7 @@ app.all(['/mcp', '/mcp/avancado'], mcpAuth, (_q, r) => r.status(405).set('Allow'
 mountOAuth(app);
 mountSocial(app, {signup: SIGNUP});
 mountAccount(app);
+mountDrippy(app);
 
 // ---------- plans ----------
 const admins = () => db.prepare('SELECT id FROM users WHERE is_admin=1 AND disabled=0').all();
@@ -562,9 +565,9 @@ app.get('/admin/planos', requireUser, requireAdmin, (req, res) => {
   const f = flashes.get(req.csrf); flashes.delete(req.csrf);
   res.send(V.adminPlansPage({user: req.user, csrf: req.csrf, pending: P.pendingOrders(), recent: P.recentOrders(), rev: P.revenue(), sold: P.infinitoSold(), left: P.infinitoLeft(), msg: typeof f === 'string' ? f : null}));
 });
-const planDone = (uid, plan, until) => notify(getUserSec(uid), plan === 'infinito' ? 'Kukylink: sua licença Infinito está ativa' : 'Kukylink: plano Pro ativado',
+const planDone = (uid, plan, until) => (syncRoles(uid), notify(getUserSec(uid), plan === 'infinito' ? 'Kukylink: sua licença Infinito está ativa' : 'Kukylink: plano Pro ativado',
   plan === 'infinito' ? `Bem-vindo ao Infinito! Sua conta tem tudo do Pro enquanto o Kukylink existir, sem mensalidade.\nPainel: ${BASE}/painel`
-    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal.\nNada renova sozinho: para continuar depois, é só renovar em ${BASE}/planos`).catch(() => {});
+    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal.\nNada renova sozinho: para continuar depois, é só renovar em ${BASE}/planos`).catch(() => {}));
 app.post('/admin/planos/:id/confirmar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const r = P.confirmOrder(req.params.id, req.user.id);
   if (r.error) flash(req, r.error);
@@ -577,7 +580,7 @@ app.post('/admin/planos/:id/recusar', requireUser, requireAdmin, checkCsrf, (req
 app.post('/admin/planos/:id/devolver', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const r = P.refundOrder(req.params.id, req.user.id);
   if (r.error) flash(req, r.error);
-  else { audit(req.user.id, null, 'admin_pagamento_devolvido', r.order.txid, 'ok'); flash(req, `Pedido ${r.order.txid} devolvido. Faça o Pix de volta de ${P.brl(r.order.amount)} pelo banco.`); }
+  else { audit(req.user.id, null, 'admin_pagamento_devolvido', r.order.txid, 'ok'); syncRoles(r.order.user_id); flash(req, `Pedido ${r.order.txid} devolvido. Faça o Pix de volta de ${P.brl(r.order.amount)} pelo banco.`); }
   res.redirect(303, '/admin/planos');
 });
 app.post('/admin/planos/dar', requireUser, requireAdmin, checkCsrf, (req, res) => {
@@ -591,7 +594,7 @@ app.post('/admin/planos/dar', requireUser, requireAdmin, checkCsrf, (req, res) =
 app.post('/admin/planos/encerrar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const u = userByEmail(req.body.email);
   if (!u) flash(req, 'Conta não encontrada.');
-  else { P.endPlan(u.id); audit(req.user.id, null, 'admin_plano_encerrado', u.email, 'ok'); flash(req, `${u.email} voltou para o Free.`); }
+  else { P.endPlan(u.id); syncRoles(u.id); audit(req.user.id, null, 'admin_plano_encerrado', u.email, 'ok'); flash(req, `${u.email} voltou para o Free.`); }
   res.redirect(303, '/admin/planos');
 });
 

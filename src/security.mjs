@@ -261,10 +261,10 @@ const DC_URL = (process.env.KUKYLINK_DC_URL || 'http://127.0.0.1:18791').replace
 const DC_TOKEN_FILE = process.env.KUKYLINK_DC_TOKEN_FILE || '/var/lib/kukylink-dc/token';
 const dcToken = () => { try { return fs.readFileSync(DC_TOKEN_FILE, 'utf8').trim(); } catch { return null; } };
 let dcCache = {state: 'offline'};
-export async function dcCall(method, p, body) {
+export async function dcCall(method, p, body, timeout) {
   const t = dcToken();
   if (!t) throw new Error('O bot do Discord não está instalado neste servidor.');
-  const r = await fetch(DC_URL + p, {method, signal: AbortSignal.timeout(method === 'GET' ? 3000 : 20000),
+  const r = await fetch(DC_URL + p, {method, signal: AbortSignal.timeout(timeout || (method === 'GET' ? 3000 : 20000)),
     headers: {Authorization: 'Bearer ' + t, 'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Discord HTTP ' + r.status);
@@ -273,7 +273,7 @@ export async function dcCall(method, p, body) {
 // Hands the bot token (kept sealed in the settings) to the bot service.
 export async function dcConfigure() {
   const token = sealedSetting('discord_bot_token');
-  if (token) await dcCall('POST', '/config', {token, guild: getSetting('discord_guild_id') || ''});
+  if (token) await dcCall('POST', '/config', {token, guild: getSetting('discord_guild_id') || '', base: BASE});
 }
 export async function dcStatus() {
   try {

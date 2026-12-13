@@ -1,0 +1,30 @@
+# Novidades do Kukylink
+
+Cada versão tem um título, as novidades em linguagem simples e uma linha "Para quem usa".
+Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
+Correções pequenas entram juntas no próximo card, em "Também corrigimos".
+
+## 3.16.0 · importante · 13/12/2026
+### A Drippy chegou no Discord
+- O Kukylink agora tem um servidor oficial no Discord, com a Drippy de plantão
+- Converse com a Drippy em #fale-com-a-drippy: ela tira dúvidas sobre o Kukylink na hora
+- Suporte novo: tire dúvidas com a Drippy em particular ou abra um ticket com a equipe
+- Cards como este a cada atualização importante, com o que mudou
+- Quem tem Pro ou Infinito e liga o Discord na conta ganha o cargo no servidor
+Para quem usa: entre pelo link em mcp.kuky.solutions/comunidade e toque em "Li e aceito as regras".
+
+## 3.15.0 · importante · 13/12/2026
+### Planos: Free, Pro e Infinito
+- Plano Free com 5.000 chamadas de ferramentas por mês e aviso no chat ao chegar em 80%
+- Pro sem limite de chamadas para uso normal: semanal, mensal (56% OFF), semestral (66% OFF) e anual (70% OFF)
+- Infinito: pagamento único, só 5 licenças para sempre
+- Pagamento por Pix com o valor certinho, sem cobrança automática
+Para quem usa: veja seu uso do mês no painel e os planos em mcp.kuky.solutions/planos.
+
+## 3.14.0 · 12/12/2026
+### Privacidade de verdade
+- Aparelhos conectados com a cidade aproximada e botão para remover
+- Aviso de cookies que funciona: dá para recusar e apagar tudo
+- Página "Seus dados" para ver, baixar e apagar tudo
+- Cópias de segurança criptografadas que somem de vez depois de 30 dias
+Para quem usa: confira seus aparelhos em Segurança e seus dados no rodapé.

@@ -421,3 +421,15 @@ table.kv{table-layout:auto;width:100%}table.kv td{white-space:normal!important;o
 .acts2{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:980px){.plangrid{grid-template-columns:1fr 1fr}.pro{grid-column:1/-1;grid-template-columns:1fr}.plan.infinito{grid-column:1/-1}}
 @media(max-width:620px){.plangrid,.procards{grid-template-columns:1fr}.plancard{flex-direction:column;align-items:stretch}}
+/* drippy */
+.drippyband{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:26px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:18px;margin:10px 0 18px}
+.drippyband img,.drippyhero img{width:100%;height:auto;border-radius:16px;display:block}.drippyband h2{font-size:26px;letter-spacing:-.6px}.drippyband p{color:#d9cfdd}
+.drippyhero{display:grid;grid-template-columns:1fr 1.15fr;gap:32px;align-items:center;margin:20px 0 26px}.drippyhero h1{font-size:clamp(34px,5vw,52px);letter-spacing:-1.8px;line-height:1.05}.drippyhero h1 em{font-style:normal;color:var(--o)}
+.btn.discord{background:#5865f2;color:#fff}.btn.discord:hover{background:#4752c4;color:#fff}
+.drippyhead{display:flex;gap:18px;align-items:center;margin-bottom:14px}.drippyhead img{border-radius:12px;object-fit:cover;flex:none}.drippyhead p{margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex!important;align-items:center;gap:8px;font-weight:500!important}.check input{width:18px;height:18px}
+.alert.pre,.pre{white-space:pre-wrap}
+textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--line);border-radius:12px;padding:12px 13px;font:14px/1.5 var(--font);resize:vertical}textarea:focus{border-color:var(--o);outline:none;box-shadow:0 0 0 4px #ff6a001f}
+.news{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.news h2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:2px}.news .muted{margin:0 0 6px}
+@media(max-width:820px){.drippyband,.drippyhero{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.drippyhead img{width:110px;height:62px}}

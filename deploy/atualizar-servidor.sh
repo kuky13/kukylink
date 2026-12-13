@@ -48,6 +48,14 @@ if ! cmp -s "$APP/deploy/kukylink-discord.service" /etc/systemd/system/kukylink-
   systemctl daemon-reload; systemctl enable -q kukylink-discord; dc_changed=1
 fi
 [ $dc_changed = 1 ] && systemctl restart kukylink-discord || true
+# Drippy's brain (AI) and the drippybot command: installed on the first update that brings them
+dr_changed=0; diff -rq "$PREV/drippy" "$APP/drippy" >/dev/null 2>&1 || dr_changed=1
+if ! cmp -s "$APP/deploy/drippybot.service" /etc/systemd/system/drippybot.service; then
+  install -m 644 "$APP/deploy/drippybot.service" /etc/systemd/system/; install -d -o "$RUNAS" -g "$RUNAS" -m 700 /var/lib/drippybot
+  systemctl daemon-reload; systemctl enable -q drippybot; dr_changed=1
+fi
+ln -sf "$APP/drippy/cli.mjs" /usr/local/bin/drippybot
+[ $dr_changed = 1 ] && systemctl restart drippybot || true
 if ! health 18771; then
   echo "kukylink: servidor não subiu; voltando a versão anterior"
   rsync -a --delete "$PREV/" "$APP/"; systemctl restart drippy-mcp
