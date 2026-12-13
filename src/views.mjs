@@ -59,11 +59,17 @@ export const errorPage = (title, msg) => layout({title, body: `<section class="c
 
 // "Pay the team a coffee": Pix donation ask, shown where it fits.
 // Animated coffee cup (steam rises with CSS; stops for people who prefer less motion)
+// Coffee cup mascot. Static it already smiles; app.js gives it the Bolha moves (eyes follow the pointer, blinks,
+// winks, happy face, squash and stretch) for people who don't ask for reduced motion.
+const BROW = (x, side) => `<path class="brow" data-side="${side}" d="M${x - 2.4} 37l2.4-2.4 2.4 2.4"/>`;
 export const COFFEE = (size = 64) => `<svg class="coffee" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
-<path class="steam s1" d="M24 22c-3-4 3-6 0-11" /><path class="steam s2" d="M32 22c-3-4 3-6 0-11" /><path class="steam s3" d="M40 22c-3-4 3-6 0-11" />
-<path d="M14 28h34v12a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14z" fill="#ff8a33"/><path d="M48 31h3a6 6 0 0 1 0 12h-4" fill="none" stroke="#ff8a33" stroke-width="4"/>
-<path d="M14 28h34v4H14z" fill="#5a3a22"/><g fill="none" stroke="#140f0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.6 37l2.4-2.4 2.4 2.4M34.6 37l2.4-2.4 2.4 2.4"/><path d="M28.4 45.6q2.6 2.4 5.2 0"/></g><circle cx="25" cy="41.2" r="2.2" fill="#140f0a"/><circle cx="37" cy="41.2" r="2.2" fill="#140f0a"/>
-<ellipse cx="31" cy="57" rx="22" ry="3" fill="#ffffff14"/></svg>`;
+<ellipse class="shadow" cx="31" cy="57.5" rx="20" ry="2.6" fill="#ffffff14"/>
+<g class="steam"><path class="s1" d="M24 23c-3-4 3-6 0-11"/><path class="s2" d="M31.5 23c-3-4 3-6 0-11"/><path class="s3" d="M39 23c-3-4 3-6 0-11"/></g>
+<g class="cup"><path d="M48 31h3a6 6 0 0 1 0 12h-4" fill="none" stroke="#ff8a33" stroke-width="4"/><path d="M14 28h34v12a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14z" fill="#ff8a33"/><path d="M14 28h34v4H14z" fill="#5a3a22"/>
+<g class="face" fill="none" stroke="#140f0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${BROW(25, -1)}${BROW(37, 1)}
+<ellipse class="eye" data-side="-1" cx="25" cy="41.2" rx="2.2" ry="2.2" fill="#140f0a" stroke="none"/><ellipse class="eye" data-side="1" cx="37" cy="41.2" rx="2.2" ry="2.2" fill="#140f0a" stroke="none"/>
+<path class="happy" data-side="-1" d="M22.4 42.2q2.6-3.4 5.2 0" opacity="0"/><path class="happy" data-side="1" d="M34.4 42.2q2.6-3.4 5.2 0" opacity="0"/>
+<path class="mouth" d="M28.4 45.6q2.6 2.4 5.2 0"/><path class="omouth" d="M28 45.4q3 5.4 6 0z" fill="#2f1026" stroke-width="1.4" opacity="0"/></g></g></svg>`;
 export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-row">${COFFEE(compact ? 52 : 64)}<div class="cafe-txt"><h3>${compact ? 'Me paga um cafezinho? ☕' : 'Oi, é a Drippy. Me empresta 1 real? 🥺'}</h3>
 <p>${compact ? 'O Kukylink é grátis. Qualquer valor ajuda a manter o servidor ligado (e a minha memória RAM feliz).' : 'O Kukylink é grátis, mas o pão de amanhã não é. Com 1 real eu compro um pãozinho; juntando vários, faço o tão sonhado <b>upgrade da minha memória RAM</b> e paro de esquecer onde deixei os óculos. Qualquer valor vale, até 50 centavos.'}</p>
 <a class="btn sm" href="/cafe">Pagar um cafezinho via Pix</a></div></div></section>`;

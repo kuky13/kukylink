@@ -295,3 +295,70 @@ function askLoginCookie(go) {
     ok: 'Aceitar e entrar', link: '/cookies', linkText: 'Ver os cookies que usamos'}, () => { cookieChoice('ok'); go(); });
 }
 const isLoginForm = f => /^\/(entrar|criar-conta)(\/|$)/.test(new URL(f.action, location.href).pathname);
+
+// Coffee cup mascot with the Bolha moves: eyes follow the pointer (or wander when idle), natural blink,
+// a happy face when you come close, winks and a springy squash when tapped. Off with reduced motion.
+(() => {
+  const cups = [...document.querySelectorAll('svg.coffee')];
+  if (!cups.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const clamp = v => Math.max(-1, Math.min(1, v));
+  const ptr = {x: innerWidth / 2, y: innerHeight / 3, t: -1e9};
+  addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = performance.now(); }, {passive: true});
+  const wink = age => age < 0 || age > .34 ? 0 : age < .1 ? .5 - .5 * Math.cos(Math.PI * age / .1) : age < .22 ? 1 : .5 + .5 * Math.cos(Math.PI * (age - .22) / .12);
+  const st = cups.map((svg, i) => {
+    const q = s => [...svg.querySelectorAll(s)];
+    const c = {svg, gx: 0, gy: 0, happy: 0, goal: 0, open: 0, s: 0, v: 0, winkAt: -9, phase: i * 1.7 + Math.random() * 3, vis: false,
+      cup: svg.querySelector('.cup'), shadow: svg.querySelector('.shadow'), steam: svg.querySelector('.steam'),
+      eyes: q('.eye'), happyEyes: q('.happy'), brows: q('.brow'), mouth: svg.querySelector('.mouth'), omouth: svg.querySelector('.omouth')};
+    const zone = svg.closest('.card') || svg;
+    zone.addEventListener('pointerenter', () => { c.goal = 1; c.v += 1.2; });
+    zone.addEventListener('pointerleave', () => { c.goal = 0; });
+    svg.addEventListener('pointerdown', () => {
+      c.v -= 2.6; c.goal = 1; c.open = 1; c.winkAt = performance.now() / 1000;
+      c.steam.classList.remove('puff'); void c.steam.getBoundingClientRect(); c.steam.classList.add('puff');
+      clearTimeout(c.puffT); c.puffT = setTimeout(() => c.steam.classList.remove('puff'), 1500);
+    });
+    return c;
+  });
+  let raf = 0, last = 0;
+  const io = new IntersectionObserver(es => { for (const e of es) st.find(c => c.svg === e.target).vis = e.isIntersecting; go(); });
+  st.forEach(c => io.observe(c.svg));
+  document.addEventListener('visibilitychange', go);
+  function go() { if (!raf && !document.hidden && st.some(c => c.vis)) { last = 0; raf = requestAnimationFrame(frame); } }
+  function frame(ts) {
+    raf = 0;
+    const t = ts / 1000, dt = last ? Math.min(.05, (ts - last) / 1000) : .016; last = ts;
+    const follow = 1 - Math.pow(.82, dt * 60), soft = 1 - Math.pow(.9, dt * 60);
+    for (const c of st) {
+      if (!c.vis) continue;
+      const r = c.svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * .62;
+      let dx = (ptr.x - cx) / Math.max(160, innerWidth * .3), dy = (ptr.y - cy) / Math.max(160, innerHeight * .3);
+      if (ts - ptr.t > 4000) { dx = Math.sin(t * .55 + c.phase) * .55; dy = Math.sin(t * .37 + c.phase * 2) * .3; } // idle: looks around
+      c.gx += (clamp(dx) - c.gx) * follow; c.gy += (clamp(dy) - c.gy) * follow;
+      c.happy += (c.goal - c.happy) * soft;
+      c.open *= Math.pow(.18, dt);
+      c.v += (-170 * c.s - 11 * c.v) * dt * .016 * 60; c.s += c.v * dt; // spring: squash and stretch that settles smoothly
+      const tb = (t + c.phase) % 5.36, blink = tb > 5.08 ? Math.sin((tb - 5.08) / .28 * Math.PI) ** 2 : 0;
+      const age = t - c.winkAt, wl = wink(age - .03), wr = wink(age - .43);
+      const breath = Math.sin(t * 2.1 + c.phase) * .012, s = Math.max(-.16, Math.min(.16, c.s * .6));
+      c.cup.setAttribute('transform', `translate(31 54) scale(${1 + s} ${1 - s + breath}) translate(-31 -54)`);
+      c.shadow.setAttribute('transform', `translate(31 57.5) scale(${1 + s * 1.4} 1) translate(-31 -57.5)`);
+      for (const e of c.eyes) {
+        const side = +e.dataset.side, closed = Math.max(blink, side < 0 ? wl : wr);
+        e.setAttribute('cx', (side < 0 ? 25 : 37) + c.gx * 2.3); e.setAttribute('cy', 41.2 + c.gy * 1.7);
+        e.setAttribute('ry', 2.2 * (1 - closed) + .3 * closed); e.setAttribute('opacity', 1 - c.happy);
+      }
+      for (const e of c.happyEyes) { e.setAttribute('opacity', c.happy); e.setAttribute('transform', `translate(${c.gx * 2.3} ${c.gy * 1.7})`); }
+      for (const e of c.brows) {
+        const side = +e.dataset.side, x = side < 0 ? 25 : 37;
+        e.setAttribute('transform', `translate(${c.gx * 1.5} ${c.gy * 1.1 - c.happy * 1.1}) rotate(${side * c.happy * 9 + c.gx * 6} ${x} 35.8)`);
+      }
+      const w = 2.6 + c.happy * .9, y = 45.6, sl = c.gx * .5, mid = y + 2.4 + c.happy * 1.4;
+      c.mouth.setAttribute('d', `M${31 - w} ${y + sl}Q31 ${mid} ${31 + w} ${y - sl}`);
+      c.mouth.setAttribute('opacity', 1 - c.open);
+      c.omouth.setAttribute('d', `M${31 - w} ${y + sl}Q31 ${y + 1 + 6 * c.open} ${31 + w} ${y - sl}Z`);
+      c.omouth.setAttribute('opacity', c.open > .05 ? 1 : 0);
+    }
+    go();
+  }
+})();
