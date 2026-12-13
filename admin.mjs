@@ -8,10 +8,11 @@
 //   backups                        lists the daily encrypted backups (kept 30 days)
 //   backup-now                     makes today's backup now
 //   restore-backup YYYY-MM-DD OUT  decrypts that day's backup into OUT (a plain SQLite file; stop the server before swapping it in)
-//   abacatepay                     asks (without echo) for the AbacatePay API key, checks it, creates the webhook (with a new secret)
-//                                  and the 3 subscription products, and saves key, secret and products in files with mode 600
-//   abacatepay status              says whether the key exists, the environment and the webhook id (never the key or the secret)
-//   abacatepay off | on            turns the gateway off (manual Pix comes back) or on again, keeping the files
+//   mercadopago                    asks (without echo) for the Mercado Pago Access Token and the webhook's secret signature, asks
+//                                  whether this is 'teste' or 'producao', checks the token (GET /users/me), saves the three in files
+//                                  with mode 600 and prints what to set in the Mercado Pago panel (the mode is never guessed from the token)
+//   mercadopago status             says whether token, secret and mode exist and whether the gateway is on (never prints token or secret)
+//   mercadopago off | on           turns the gateway off (manual Pix comes back) or on again, keeping the files
 //   empresa CNPJ EMAIL WHATSAPP    company details shown in the site footer (empresa limpar removes them)
 import {DatabaseSync} from 'node:sqlite';
 import {db, secret, now, randomUUID, hashPassword, hash} from './src/db.mjs';
@@ -62,68 +63,50 @@ if (cmd === 'create-admin' && a && b) {
   const B = await import('./src/backup.mjs'); console.log(B.backupNow() || 'a cópia de hoje já existe'); B.prune();
 } else if (cmd === 'restore-backup' && a && b) {
   const B = await import('./src/backup.mjs'); B.decryptTo(a, b); console.log('cópia de', a, 'restaurada em', b);
-} else if (cmd === 'abacatepay') {
-  const G = await import('./src/gateway-abacatepay.mjs');
+} else if (cmd === 'mercadopago') {
+  const G = await import('./src/gateway-mercadopago.mjs');
   const fs = await import('node:fs');
   const put = (f, v) => { fs.writeFileSync(f + '.tmp', v + '\n', {mode: 0o600}); fs.chmodSync(f + '.tmp', 0o600); fs.renameSync(f + '.tmp', f); };
   const read = f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
   if (a === 'status') {
-    const pr = G.products();
-    console.log(JSON.stringify({chave: fs.existsSync(G.KEY_FILE), segredo_webhook: fs.existsSync(G.SECRET_FILE), ambiente: fs.existsSync(G.KEY_FILE) ? G.mode() : null,
-      ligado: G.enabled(), webhook: pr.webhook || null, produtos: Object.keys(pr.products || {})}));
+    console.log(JSON.stringify({token: fs.existsSync(G.TOKEN_FILE), segredo_webhook: fs.existsSync(G.SECRET_FILE), modo: fs.existsSync(G.MODE_FILE) ? G.mode() : null, ligado: G.enabled()}));
   } else if (a === 'off') {
-    put(G.OFF_FILE, 'desligado'); console.log('AbacatePay desligada: o site volta para o Pix manual. Os webhooks continuam sendo aceitos. Para religar: node admin.mjs abacatepay on');
+    put(G.OFF_FILE, 'desligado'); console.log('Mercado Pago desligado: o site volta para o Pix manual. Os avisos continuam sendo aceitos. Para religar: node admin.mjs mercadopago on');
   } else if (a === 'on') {
-    fs.rmSync(G.OFF_FILE, {force: true}); console.log(G.enabled() ? 'AbacatePay ligada.' : 'Sem chave: rode node admin.mjs abacatepay');
+    fs.rmSync(G.OFF_FILE, {force: true}); console.log(G.enabled() ? 'Mercado Pago ligado.' : 'Sem token: rode node admin.mjs mercadopago');
   } else {
-    let key;
+    let tok, sec, modo;
     if (process.stdin.isTTY) {
       const readline = await import('node:readline');
-      key = await new Promise(res => { // hidden input: nothing typed is echoed
+      const ask = (label, hidden) => new Promise(res => {
         const rl = readline.createInterface({input: process.stdin, output: process.stdout, terminal: true});
         let muted = false;
-        rl._writeToOutput = s => { if (!muted) rl.output.write(s); };
-        rl.question('Chave da API da AbacatePay (não aparece ao digitar): ', v => { rl.close(); process.stdout.write('\n'); res(v.trim()); });
-        muted = true;
+        rl._writeToOutput = x => { if (!muted) rl.output.write(x); };
+        rl.question(label, v => { rl.close(); if (hidden) process.stdout.write('\n'); res(v.trim()); });
+        muted = !!hidden;
       });
-    } else key = (fs.readFileSync(0, 'utf8').split('\n')[0] || '').trim(); // piped (tests)
-    if (!key || /\s/.test(key)) { console.error('chave vazia ou inválida'); process.exit(1); }
-    if (!/^abc_(dev|prod)_/.test(key)) console.error('aviso: a chave da AbacatePay costuma começar com abc_dev_ (Modo Teste) ou abc_prod_ (produção)');
-    const env = G.modeOf(key);
-    let hooks;
-    try { hooks = await G.api('GET', '/webhooks/list', null, key); }
-    catch (e) { console.error(e.status === 401 ? 'A AbacatePay recusou essa chave.' : 'Não consegui falar com a AbacatePay: ' + e.message); process.exit(1); }
-    const { randomBytes } = await import('node:crypto');
-    const secret = randomBytes(32).toString('base64url');
-    const path = '/pagamentos/webhook';
-    // While the webhooks are swapped, the old secret keeps working (the site accepts any line of the secret file).
-    put(G.SECRET_FILE, [secret, ...read(G.SECRET_FILE).split('\n').filter(Boolean)].slice(0, 3).join('\n'));
-    const wh = await G.api('POST', '/webhooks/create', {name: 'Kukylink', endpoint: `${BASE}${path}?webhookSecret=${secret}`, secret, events: G.EVENTS}, key);
-    for (const w of hooks || []) if (w.id !== wh.id && String(w.endpoint || '').startsWith(BASE + path)) {
-      await G.api('POST', '/webhooks/delete', {id: w.id}, key).catch(e => console.error('aviso: não consegui apagar o webhook antigo', w.id, e.message));
-    }
-    put(G.SECRET_FILE, secret);
-    // The 3 subscription products (externalId kukylink-<plan>); an existing one is reused.
-    const P = await import('./src/plans.mjs');
-    const products = {};
-    let list = null;
-    for (const plan of ['mensal', 'semestral', 'anual']) {
-      const p = P.PLANS[plan], ext = 'kukylink-' + plan;
-      try {
-        products[plan] = (await G.api('POST', '/products/create', {externalId: ext, name: 'Kukylink Pro ' + p.name, price: p.price, currency: 'BRL', cycle: G.cycle(plan)}, key)).id;
-      } catch (e) {
-        if (!/already exists/i.test(e.message)) throw e;
-        list ??= await G.api('GET', '/products/list', null, key);
-        const found = (list || []).find(x => x.externalId === ext);
-        if (!found) throw e;
-        if (found.price !== p.price || found.cycle !== G.cycle(plan)) console.error(`aviso: o produto ${ext} na AbacatePay tem preço ${found.price} e ciclo ${found.cycle}; o plano aqui é ${p.price} ${G.cycle(plan)}`);
-        products[plan] = found.id;
-      }
-    }
-    put(G.PRODUCTS_FILE, JSON.stringify({products, webhook: wh.id}));
-    put(G.KEY_FILE, key);
+      tok = await ask('Access Token do Mercado Pago (não aparece ao digitar): ', true);
+      sec = await ask('Assinatura secreta do webhook (não aparece ao digitar): ', true);
+      modo = await ask("As credenciais são de 'teste' ou 'producao'? ", false);
+    } else [tok, sec, modo] = fs.readFileSync(0, 'utf8').split('\n').map(x => x.trim()); // piped (tests)
+    modo = String(modo || '').toLowerCase().replace('produção', 'producao');
+    if (!tok || /\s/.test(tok)) { console.error('token vazio ou inválido'); process.exit(1); }
+    if (!sec || /\s/.test(sec)) { console.error('assinatura secreta vazia ou inválida'); process.exit(1); }
+    if (!['teste', 'producao'].includes(modo)) { console.error("modo deve ser 'teste' ou 'producao'"); process.exit(1); }
+    let me;
+    try { me = await G.api('GET', '/users/me', undefined, {tok}); }
+    catch (e) { console.error(e.status === 401 ? 'O Mercado Pago recusou esse token.' : 'Não consegui falar com o Mercado Pago: ' + e.message); process.exit(1); }
+    // While the webhook's secret is swapped in the panel, the old one keeps working (the site accepts any line of the file).
+    put(G.SECRET_FILE, [sec, ...read(G.SECRET_FILE).split('\n').filter(l => l && l !== sec)].slice(0, 3).join('\n'));
+    put(G.MODE_FILE, modo);
+    put(G.TOKEN_FILE, tok);
     fs.rmSync(G.OFF_FILE, {force: true});
-    console.log(`Pronto: AbacatePay (${env === 'teste' ? 'Modo Teste' : 'produção'}) ligada. Webhook ${wh.id}, produtos ${Object.values(products).join(', ')}. Arquivos com permissão 600 em ${G.DIR}`);
+    console.log(`Pronto: Mercado Pago (${modo === 'teste' ? 'modo teste' : 'produção'}) ligado${me?.nickname ? ' para a conta ' + me.nickname : ''}. Arquivos com permissão 600 em ${G.DIR}`);
+    console.log(`\nNo painel do Mercado Pago (Suas integrações, sua aplicação, Webhooks):
+  1. URL de notificação: ${BASE}/pagamentos/webhook
+  2. Tópicos: payment, subscription_preapproval, subscription_authorized_payment
+  3. Copie a "assinatura secreta" mostrada ali (é a que você acabou de informar aqui; se gerar outra, rode este comando de novo).
+  4. Para assinaturas, a conta precisa estar com a verificação de dados pessoais aprovada.`);
   }
 } else if (cmd === 'empresa' && a) {
   const T = await import('./src/traffic.mjs');
@@ -149,6 +132,6 @@ if (cmd === 'create-admin' && a && b) {
     devices: db.prepare('SELECT d.name, u.email, d.legacy FROM devices d JOIN users u ON u.id=d.user_id').all()
   }, null, 2));
 } else {
-  console.error('uso: create-admin EMAIL NOME | set-password EMAIL | invite [USOS] [NOTA] | migrate-v1 CAMINHO | list | abacatepay [status|off|on] | empresa CNPJ EMAIL WHATSAPP');
+  console.error('uso: create-admin EMAIL NOME | set-password EMAIL | invite [USOS] [NOTA] | migrate-v1 CAMINHO | list | mercadopago [status|off|on] | empresa CNPJ EMAIL WHATSAPP');
   process.exitCode = 1;
 }

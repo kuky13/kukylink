@@ -4,11 +4,17 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.20.1 · 13/12/2026
+### Pagamentos pelo Mercado Pago
+- A cobrança agora usa o Mercado Pago: assinatura no cartão, que renova sozinha, e Pix com lembrete da Drippy antes de vencer
+- Quem prefere Pix paga cada período por Pix e a Drippy avisa antes de vencer
+Para quem usa: nada muda se você paga por Pix; a assinatura no cartão aparece no Mensal, Semestral e Anual quando liberada.
+
 ## 3.20.0 · importante · 13/12/2026
-### Oficina, seu plano à vista e Pix que renova sozinho
+### Oficina, seu plano à vista e pagamento automático
 - Oficina: dicas de edição de vídeo, atalhos e arquivos para baixar, só para quem é Pro ou Infinito, no site e num canal exclusivo do Discord
 - Seu plano aparece no topo do site, com a data de vencimento e o histórico de pagamentos no painel
-- Pagamento pelo Pix com confirmação automática e renovação pelo Pix Automático (quando liberado)
+- Pagamento pelo Pix com confirmação automática e renovação automática (quando liberada)
 - A Drippy agora manda os avisos de plano e pagamento com a cara dela, por e-mail, WhatsApp e Discord
 - Site mais confortável no celular: botões maiores, menu numa linha só e textos sem quebras estranhas
 - O plano Semanal passa a custar R$ 9,90

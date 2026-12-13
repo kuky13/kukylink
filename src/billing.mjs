@@ -1,6 +1,6 @@
-// Automatic billing through the payment gateway (src/gateway-abacatepay.mjs): one-off Pix with a dynamic QR, subscriptions with
-// Pix Automático, the payment webhook (already normalized by the adapter), daily reconciliation, and the Drippy reminders
-// (renewal, failed Pix, yearly "cafezinho"). With the gateway off nothing here changes the manual Pix flow; only the reminders run.
+// Automatic billing through the payment gateway (src/gateway-mercadopago.mjs): one-off Pix with a dynamic QR, subscriptions on the
+// card, the payment webhook (already fetched and normalized by the adapter), daily reconciliation, and the Drippy reminders
+// (renewal, failed charge, yearly "cafezinho"). With the gateway off nothing here changes the manual Pix flow; only the reminders run.
 import {createHash, randomInt} from 'node:crypto';
 import {db, now, randomUUID} from './db.mjs';
 import {getSetting, setSetting} from './traffic.mjs';
@@ -8,7 +8,7 @@ import {BASE} from './session.mjs';
 import * as S from './security.mjs';
 const {notify, getUserSec} = S;
 import * as P from './plans.mjs';
-import * as G from './gateway-abacatepay.mjs';
+import * as G from './gateway-mercadopago.mjs';
 
 // ---------- schema ----------
 db.exec(`
@@ -34,9 +34,13 @@ DROP TABLE IF EXISTS billing_customers;
   if (!sub.has('gw_canceled')) db.exec('ALTER TABLE subscriptions ADD COLUMN gw_canceled INTEGER NOT NULL DEFAULT 0');
   if (sub.has('gw_auth')) db.exec('ALTER TABLE subscriptions DROP COLUMN gw_auth');
   if (pay.has('nfse_url')) db.exec('ALTER TABLE billing_payments DROP COLUMN nfse_url');
-  // checkout_url: hosted page of a subscription's first charge; expires_at: when the Pix QR stops working; dev: Test Mode charge.
+  // checkout_url: hosted page where a subscription is authorized; expires_at: when the Pix QR stops working; dev: test mode charge.
   for (const [c, t] of [['checkout_url', 'TEXT'], ['expires_at', 'INTEGER'], ['dev', 'INTEGER NOT NULL DEFAULT 0']])
     if (!pay.has(c)) db.exec(`ALTER TABLE billing_payments ADD COLUMN ${c} ${t}`);
+  // Only one gateway ever existed in production: rows of an earlier one are adopted by the current one.
+  db.prepare('UPDATE subscriptions SET gateway=? WHERE gateway<>?').run(G.NAME, G.NAME);
+  db.prepare('UPDATE orders SET gateway=? WHERE gateway IS NOT NULL AND gateway<>?').run(G.NAME, G.NAME);
+  db.prepare("UPDATE subscriptions SET mode='auto' WHERE mode='pix_auto'").run();
   const have = cols('users');
   // cafe_at: when the yearly "cafezinho" message goes out (drawn at random); no_cafe: the person opted out; cafe_hide_at: banner dismissed.
   for (const [c, t] of [['cafe_at', 'INTEGER'], ['no_cafe', 'INTEGER NOT NULL DEFAULT 0'], ['cafe_hide_at', 'INTEGER']])
@@ -76,9 +80,10 @@ export const paymentForOrder = (oid, uid) => db.prepare('SELECT id FROM billing_
 const desc = plan => plan === 'infinito' ? 'Kukylink Infinito' : `Kukylink Pro ${P.PLANS[plan].name}`;
 const expired = b => b.expires_at && b.expires_at <= now();
 
-// Returns {payId} (one-off Pix shown on our page), {payId, redirect} (subscription checkout on the gateway's page) or {error}.
+// Returns {payId} (one-off Pix shown on our page), {payId, redirect} (subscription checkout on the gateway's page), {needDoc} (the
+// gateway wants the payer's CPF for the Pix: the site asks once; extra.doc goes only to the gateway, never into a table or a log) or {error}.
 // The row is saved before calling the gateway, so a payment for that externalId always finds its owner.
-export async function checkout(user, plan) {
+export async function checkout(user, plan, extra = {}) {
   if (!G.enabled()) return {error: 'O pagamento automático está desligado agora.'};
   if (!Object.hasOwn(P.PLANS, plan)) return {error: 'Plano não encontrado.'};
   const r = P.createOrder(user.id, plan);
@@ -96,31 +101,31 @@ export async function checkout(user, plan) {
     try { await gwCancel(sub); } catch (e) { log('cancelar tentativa anterior', e); return {error: 'Não consegui cancelar a tentativa anterior de pagamento. Tente de novo em alguns minutos.'}; }
     db.prepare("UPDATE billing_payments SET status='canceled' WHERE sub_id=? AND status='pending'").run(sub.id);
   }
-  const id = randomUUID(), p = P.PLANS[plan], md = {plan, userId: user.id};
+  const id = randomUUID(), p = P.PLANS[plan];
   db.prepare('INSERT INTO billing_payments(id,user_id,plan,order_id,cents,created_at) VALUES(?,?,?,?,?,?)').run(id, user.id, plan, order.id, p.price, now());
   db.prepare('UPDATE orders SET gateway=? WHERE id=?').run(G.NAME, order.id);
   try {
     if (G.recurring(plan)) {
       try {
-        const customer = await G.ensureCustomer({name: user.name, email: user.email, userId: user.id});
-        const c = await G.createSubscriptionCheckout({plan, customer, ref: id, metadata: md, siteUrl: BASE});
+        const c = await G.createSubscriptionCheckout({plan, ref: id, email: user.email, reason: desc(plan), price: p.price, siteUrl: BASE, notifyUrl: BASE + '/pagamentos/webhook'});
         const sid = randomUUID();
-        db.prepare("INSERT INTO subscriptions(id,user_id,plan,gateway,gw_customer,mode,status,created_at,updated_at) VALUES(?,?,?,?,?,'pix_auto','pending',?,?)")
-          .run(sid, user.id, plan, G.NAME, customer, now(), now());
+        db.prepare("INSERT INTO subscriptions(id,user_id,plan,gateway,gw_customer,mode,status,created_at,updated_at) VALUES(?,?,?,?,NULL,'auto','pending',?,?)")
+          .run(sid, user.id, plan, G.NAME, now(), now());
         db.prepare('UPDATE billing_payments SET sub_id=?, checkout_url=?, dev=? WHERE id=?').run(sid, c.url, G.mode() === 'teste' ? 1 : 0, id);
         return {payId: id, redirect: c.url};
       } catch (e) {
         if (!G.unavailable(e)) throw e;
-        log('assinatura não liberada na loja, vai um Pix avulso do período', e);
+        log('assinatura recusada (conta sem verificação ou ciclo não aceito), vai um Pix avulso do período', e);
       }
     }
-    const c = await G.createPixCharge({cents: p.price, description: desc(plan), ref: id, metadata: md});
+    const c = await G.createPixCharge({cents: p.price, description: desc(plan), ref: id, email: user.email, doc: extra.doc, notifyUrl: BASE + '/pagamentos/webhook'});
     db.prepare('UPDATE billing_payments SET gw_payment=?, qr_payload=?, qr_image=?, expires_at=?, dev=? WHERE id=?')
       .run(c.id, c.payload || null, c.image || null, c.expiresAt, c.dev ? 1 : 0, id);
     return {payId: id};
   } catch (e) {
-    log('checkout', e);
     db.prepare('DELETE FROM billing_payments WHERE id=?').run(id);
+    if (G.needsDocument(e)) return extra.doc ? {needDoc: true, error: 'O Mercado Pago não aceitou esse CPF. Confira os números e tente de novo.'} : {needDoc: true};
+    log('checkout', e);
     return {error: 'Não consegui gerar o pagamento agora. Tente de novo em alguns minutos.'};
   }
 }
@@ -138,7 +143,7 @@ export async function refundForOrder(orderId) {
   const out = {refund: 'manual', sub: 'sem assinatura'};
   if (!b) return out;
   if (!b.sub_id && b.gw_payment && b.status === 'paid') {
-    try { await G.refundPix(b.gw_payment); out.refund = 'feito'; db.prepare("UPDATE billing_payments SET status='refunded' WHERE id=?").run(b.id); }
+    try { await G.refundPix(b.gw_payment, b.cents); out.refund = 'feito'; db.prepare("UPDATE billing_payments SET status='refunded' WHERE id=?").run(b.id); }
     catch (e) { log('reembolso', e); out.refund = 'falhou'; out.why = e.message; }
   }
   const s = b.sub_id && db.prepare('SELECT * FROM subscriptions WHERE id=?').get(b.sub_id);
@@ -157,10 +162,10 @@ export async function cancelMine(uid) {
   return true;
 }
 
-// Test Mode only: the admin marks a one-off Pix as paid at the gateway, which then sends the normal webhook.
+// Tests only (the mock): the admin marks a one-off Pix as paid at the gateway, which then sends the normal webhook.
 export async function simulate(id) {
   const b = payRow(id);
-  if (!b || !b.gw_payment || b.sub_id || b.status !== 'pending' || G.mode() !== 'teste') return false;
+  if (!b || !b.gw_payment || b.sub_id || b.status !== 'pending' || !G.simulable()) return false;
   try { await G.simulatePix(b.gw_payment); return true; } catch (e) { log('simular', e); return false; }
 }
 
@@ -202,7 +207,16 @@ function markPaid(ev) {
   const row = findPayment(ev, true);
   if (!row) return 'desconhecido';
   if (['paid', 'erro', 'refunded', 'disputa', 'perdido'].includes(row.status)) return 'repetido';
+  // Defense in depth: what was really paid (read back from the gateway) must match the plan's price; otherwise nothing is given.
+  const wrong = ev.amount != null && ev.amount !== P.PLANS[row.plan]?.price ? 'valor pago diferente do preço do plano' : null;
   let order = row.order_id && db.prepare("SELECT id FROM orders WHERE id=? AND status IN ('pending','claimed')").get(row.order_id);
+  if (wrong) {
+    db.prepare("UPDATE billing_payments SET status='erro', paid_at=?, qr_payload=NULL, qr_image=NULL WHERE id=?").run(now(), row.id);
+    if (order) db.prepare("UPDATE orders SET status='canceled', by=? WHERE id=? AND status IN ('pending','claimed')").run(G.NAME, order.id);
+    log('pago mas sem plano', wrong);
+    try { hooks.paidError(row, wrong); } catch {}
+    return 'erro';
+  }
   if (!order) order = P.newGatewayOrder(row.user_id, row.plan); // a new cycle, or the first order was already cleaned up
   const r = P.confirmOrder(order.id, G.NAME);
   if (r.error) { // e.g. Infinito sold out meanwhile: nothing is given, the admin refunds it
@@ -232,6 +246,7 @@ function markOverdue(ev) {
     gwCancel(s).catch(e => log('cancelar (abandonada)', e)); // the daily job retries
     return 'abandonado';
   }
+  if (s.status === 'overdue') return 'vencido'; // the gateway retries the charge: same overdue period, grace and reminders keep running
   db.prepare("UPDATE subscriptions SET status='overdue', overdue_at=?, overdue_ref=?, updated_at=? WHERE id=?").run(clock(), row.id, now(), s.id);
   // 7 days of grace while the bank retries or the person pays by hand, only for someone whose paid time is still running.
   db.prepare('UPDATE users SET plan_until=? WHERE id=? AND lifetime=0 AND plan_until>? AND plan_until<?').run(clock() + GRACE, s.user_id, clock(), clock() + GRACE);
@@ -316,8 +331,8 @@ export async function reconcile() {
   for (const r of open) {
     try {
       const c = await G.checkPix(r.gw_payment);
-      if (c?.status === 'PAID') { if (markPaid({kind: 'paid', ref: r.id, gwPayment: r.gw_payment}) === 'pago') fixed++; }
-      else if (['EXPIRED', 'CANCELLED'].includes(c?.status)) db.prepare("UPDATE billing_payments SET status='canceled', qr_payload=NULL, qr_image=NULL WHERE id=? AND status='pending'").run(r.id);
+      if (c?.status === 'paid') { if (markPaid({kind: 'paid', ref: r.id, gwPayment: r.gw_payment, amount: c.amount}) === 'pago') fixed++; }
+      else if (c?.status === 'canceled') db.prepare("UPDATE billing_payments SET status='canceled', qr_payload=NULL, qr_image=NULL WHERE id=? AND status='pending'").run(r.id);
     } catch (e) { log('conferência diária', e); }
   }
   return fixed;
@@ -387,22 +402,22 @@ export async function remindersTick() {
   const go = async (uid, ...a) => { if (done.has(uid) || sentToday(uid, t)) return false; done.add(uid); if (!await send(t, uid, ...a)) return false; out.sent.push({uid, kind: a[0]}); return true; };
   const base = 'SELECT id FROM users WHERE id=? AND is_admin=0 AND disabled=0';
 
-  // 1. Pix Automático failed (subscription charge overdue): day 0, day 3, and at the end of the 7-day grace.
+  // 1. A subscription charge failed (overdue): day 0, day 3, and at the end of the 7-day grace.
   for (const s of db.prepare("SELECT * FROM subscriptions WHERE status='overdue' AND overdue_ref IS NOT NULL").all()) {
     if (!db.prepare(base).get(s.user_id)) continue;
     const sent = countRef(s.user_id, 'overdue', s.overdue_ref), age = t - s.overdue_at;
     const url = `${BASE}/pagamentos/p/${s.overdue_ref}`;
-    if (sent === 0) await go(s.user_id, 'overdue', s.overdue_ref, 'Kukylink: meu Pix não caiu 🥺',
-      'Passando aqui pra lembrar que meu Pix não caiu aqui 🥺 Se tiver um tempinho pra dar uma olhada aí no seu financeiro, eu agradeço demais!', {label: 'Pagar', url});
-    else if (sent === 1 && age >= 3 * DAY) await go(s.user_id, 'overdue', s.overdue_ref, 'Kukylink: lembrete do Pix',
-      'Ainda não vi seu Pix por aqui 🥺 Se já pagou, pode ignorar. Se não, dá pra pagar pelo botão, rapidinho.', {label: 'Pagar', url});
+    if (sent === 0) await go(s.user_id, 'overdue', s.overdue_ref, 'Kukylink: a cobrança não passou 🥺',
+      'Passando aqui pra avisar que a cobrança da sua assinatura não passou 🥺 Se tiver um tempinho pra dar uma olhada no cartão ou no saldo, eu agradeço demais!', {label: 'Pagar', url});
+    else if (sent === 1 && age >= 3 * DAY) await go(s.user_id, 'overdue', s.overdue_ref, 'Kukylink: lembrete da cobrança',
+      'Ainda não vi o pagamento por aqui 🥺 Se já resolveu, pode ignorar. Se não, dá pra pagar um período por Pix pelo botão, rapidinho.', {label: 'Pagar', url});
     else if (sent === 2 && age >= GRACE) {
       const until = db.prepare('SELECT plan_until, lifetime FROM users WHERE id=?').get(s.user_id);
       const ok = until.lifetime || until.plan_until > t
         ? await go(s.user_id, 'overdue', s.overdue_ref, 'Kukylink: sua assinatura foi encerrada',
-          `Como o Pix não caiu, encerrei a renovação automática${until.lifetime ? '' : `, mas você continua com o Pro até ${ddmm(until.plan_until)}`} 💛 Quando quiser renovar, é só escolher um plano.`, {label: 'Ver planos', url: `${BASE}/planos`})
+          `Como a cobrança não passou, encerrei a renovação automática${until.lifetime ? '' : `, mas você continua com o Pro até ${ddmm(until.plan_until)}`} 💛 Quando quiser renovar, é só escolher um plano.`, {label: 'Ver planos', url: `${BASE}/planos`})
         : await go(s.user_id, 'overdue', s.overdue_ref, 'Kukylink: sua conta voltou para o Free',
-          'Como o Pix não caiu, sua conta voltou para o plano Free. Fica tranquilo: nada foi apagado e tudo continua funcionando dentro do limite do Free 💛 Quando quiser voltar pro Pro, é só escolher um plano.', {label: 'Ver planos', url: `${BASE}/planos`});
+          'Como a cobrança não passou, sua conta voltou para o plano Free. Fica tranquilo: nada foi apagado e tudo continua funcionando dentro do limite do Free 💛 Quando quiser voltar pro Pro, é só escolher um plano.', {label: 'Ver planos', url: `${BASE}/planos`});
       if (ok) {
         db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), s.id);
         await gwCancel(s).catch(e => log('cancelar (carência)', e)); // the daily job retries
@@ -411,7 +426,7 @@ export async function remindersTick() {
   }
   // 2. Plan ends in 3 days and nothing renews it automatically.
   for (const u of db.prepare(`SELECT id, plan_until FROM users WHERE is_admin=0 AND disabled=0 AND lifetime=0 AND plan_until>? AND plan_until<=?
-    AND id NOT IN (SELECT user_id FROM subscriptions WHERE status IN ('active','overdue') AND mode='pix_auto')`).all(t, t + 3 * DAY)) {
+    AND id NOT IN (SELECT user_id FROM subscriptions WHERE status IN ('active','overdue') AND mode='auto')`).all(t, t + 3 * DAY)) {
     const ref = 'renew:' + u.plan_until;
     if (countRef(u.id, 'renew', ref)) continue;
     await go(u.id, 'renew', ref, 'Kukylink: seu Pro vence logo', `Passando pra lembrar que seu Pro vence dia ${ddmm(u.plan_until)}. Quer renovar? 💛`,
@@ -428,7 +443,7 @@ export async function remindersTick() {
 // Banner on the dashboard: a charge to pay (orange) or the latest cafezinho (discreet, can be dismissed).
 export function banner(uid) {
   const s = db.prepare("SELECT overdue_ref FROM subscriptions WHERE user_id=? AND status='overdue' AND overdue_ref IS NOT NULL").get(uid);
-  if (s) return {kind: 'pay', url: `/pagamentos/p/${s.overdue_ref}`, text: 'Meu Pix não caiu 🥺 Dá uma olhadinha no pagamento do seu plano?'};
+  if (s) return {kind: 'pay', url: `/pagamentos/p/${s.overdue_ref}`, text: 'A cobrança do seu plano não passou 🥺 Dá uma olhadinha?'};
   const p = G.enabled() && db.prepare("SELECT id FROM billing_payments WHERE user_id=? AND status='pending' AND qr_payload IS NOT NULL AND (expires_at IS NULL OR expires_at>?) AND created_at>? ORDER BY created_at DESC").get(uid, now(), now() - DAY);
   if (p) return {kind: 'pay', url: `/pagamentos/p/${p.id}`, text: 'Seu Pix está esperando: o plano é liberado assim que ele cair.'};
   const c = db.prepare("SELECT max(at) at FROM reminders WHERE user_id=? AND kind='cafe'").get(uid).at;
