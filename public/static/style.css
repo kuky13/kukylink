@@ -453,11 +453,10 @@ textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l
 .feats .withq{display:inline}.feats .qhelp{vertical-align:middle;margin-left:4px}
 
 /* coffee: steam rises softly; the face moves in app.js (Bolha style) */
-.coffee{overflow:visible;touch-action:manipulation}.coffee .steam path{fill:none;stroke:#f5ead8;stroke-width:2.2;stroke-linecap:round;opacity:0}
-@media(prefers-reduced-motion:no-preference){.coffee .steam path{animation:steam 3.6s cubic-bezier(.45,0,.55,1) infinite}.coffee .s2{animation-delay:1.2s}.coffee .s3{animation-delay:2.4s}}
+.coffee{overflow:visible;touch-action:manipulation}.coffee .steam path{fill:none;stroke:#f5ead8;stroke-width:2.2;stroke-linecap:round}.coffee:not(.live) .steam path{opacity:0}
+@media(prefers-reduced-motion:no-preference){.coffee:not(.live) .steam path{animation:steam 3.6s cubic-bezier(.45,0,.55,1) infinite}.coffee .s2{animation-delay:1.2s}.coffee .s3{animation-delay:2.4s}}
 @media(prefers-reduced-motion:reduce){.coffee .steam path{opacity:.45}}
 @keyframes steam{0%{opacity:0;transform:translate(0,5px)}30%{opacity:.55}60%{transform:translate(1.2px,-3px)}100%{opacity:0;transform:translate(-.8px,-10px)}}
-.coffee .steam.puff path{animation-duration:1.4s}
 .cafe-row{display:flex;gap:16px;align-items:center}.cafe-row .coffee{flex:none}
 .cafe-page .coffee{display:block;margin:0 auto 4px}.drippy-ask{font-size:16px;line-height:1.55}
 .tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:16px 0 10px}
@@ -465,3 +464,4 @@ textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l
 .tip span{font-size:12.5px;color:var(--m)}.tip:hover,.tip.on{border-color:var(--o);color:var(--t)}.tip.on{box-shadow:0 0 0 1px var(--o) inset}
 .tipform{display:flex;gap:8px;align-items:flex-end;justify-content:center;flex-wrap:wrap;margin:6px 0 10px}.tipform label{text-align:left}.tipform input{width:170px}
 .narrow-wrap{max-width:760px;margin:24px auto 0}
+.coffee.live{cursor:pointer}

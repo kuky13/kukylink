@@ -297,26 +297,47 @@ function askLoginCookie(go) {
 const isLoginForm = f => /^\/(entrar|criar-conta)(\/|$)/.test(new URL(f.action, location.href).pathname);
 
 // Coffee cup mascot with the Bolha moves: eyes follow the pointer (or wander when idle), natural blink,
-// a happy face when you come close, winks and a springy squash when tapped. Off with reduced motion.
+// a happy face when you come close, and on a tap a little hop (anticipation, stretch, landing squash),
+// winks and floating hearts. The steam is drawn live: soft wisps that rise, sway and fade. Off with reduced motion.
 (() => {
   const cups = [...document.querySelectorAll('svg.coffee')];
   if (!cups.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const clamp = v => Math.max(-1, Math.min(1, v));
+  const NS = 'http://www.w3.org/2000/svg', el = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
+  const ease = x => x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
   const ptr = {x: innerWidth / 2, y: innerHeight / 3, t: -1e9};
   addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = performance.now(); }, {passive: true});
   const wink = age => age < 0 || age > .34 ? 0 : age < .1 ? .5 - .5 * Math.cos(Math.PI * age / .1) : age < .22 ? 1 : .5 + .5 * Math.cos(Math.PI * (age - .22) / .12);
+  // smooth line through points (Catmull-Rom as cubic Béziers)
+  const smooth = pts => pts.reduce((d, p, i) => {
+    if (!i) return `M${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
+    const a = pts[i - 2] || pts[i - 1], b = pts[i - 1], c = p, n = pts[i + 1] || p;
+    return d + `C${(b[0] + (c[0] - a[0]) / 6).toFixed(2)} ${(b[1] + (c[1] - a[1]) / 6).toFixed(2)} ${(c[0] - (n[0] - b[0]) / 6).toFixed(2)} ${(c[1] - (n[1] - b[1]) / 6).toFixed(2)} ${c[0].toFixed(2)} ${c[1].toFixed(2)}`;
+  }, '');
+  let uid = 0;
   const st = cups.map((svg, i) => {
-    const q = s => [...svg.querySelectorAll(s)];
-    const c = {svg, gx: 0, gy: 0, happy: 0, goal: 0, open: 0, s: 0, v: 0, winkAt: -9, phase: i * 1.7 + Math.random() * 3, vis: false,
-      cup: svg.querySelector('.cup'), shadow: svg.querySelector('.shadow'), steam: svg.querySelector('.steam'),
+    const q = s => [...svg.querySelectorAll(s)], id = 'cf' + (++uid);
+    svg.classList.add('live');
+    // live steam: gradient (solid at the cup, gone at the top) and a soft blur
+    const defs = el('defs');
+    const g = el('linearGradient', {id: id + 'g', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 27, x2: 0, y2: 3});
+    g.append(el('stop', {offset: 0, 'stop-color': '#fff6ea', 'stop-opacity': 0}), el('stop', {offset: .18, 'stop-color': '#fff6ea', 'stop-opacity': .85}), el('stop', {offset: 1, 'stop-color': '#fff6ea', 'stop-opacity': 0}));
+    const f = el('filter', {id: id + 'f', x: '-50%', y: '-20%', width: '200%', height: '140%'}); f.append(el('feGaussianBlur', {stdDeviation: .7}));
+    defs.append(g, f); svg.prepend(defs);
+    const steam = svg.querySelector('.steam'); steam.replaceChildren(); steam.setAttribute('filter', `url(#${id}f)`);
+    const wisps = [0, 1, 2].map(k => { const p = el('path', {fill: 'none', stroke: `url(#${id}g)`, 'stroke-linecap': 'round'}); steam.append(p); return {p, x: 24 + k * 7.5, seed: Math.random() * 9, off: k / 3 + Math.random() * .1}; });
+    const hearts = el('g', {class: 'hearts'}); svg.append(hearts);
+    const c = {svg, gx: 0, gy: 0, happy: 0, goal: 0, open: 0, openGoal: 0, s: 0, v: 0, hopAt: -9, winkAt: -9, puff: 0, phase: i * 1.7 + Math.random() * 3, vis: false,
+      cup: svg.querySelector('.cup'), shadow: svg.querySelector('.shadow'), wisps, hearts, beats: [],
       eyes: q('.eye'), happyEyes: q('.happy'), brows: q('.brow'), mouth: svg.querySelector('.mouth'), omouth: svg.querySelector('.omouth')};
     const zone = svg.closest('.card') || svg;
-    zone.addEventListener('pointerenter', () => { c.goal = 1; c.v += 1.2; });
+    zone.addEventListener('pointerenter', () => { c.goal = 1; c.v += .9; });
     zone.addEventListener('pointerleave', () => { c.goal = 0; });
     svg.addEventListener('pointerdown', () => {
-      c.v -= 2.6; c.goal = 1; c.open = 1; c.winkAt = performance.now() / 1000;
-      c.steam.classList.remove('puff'); void c.steam.getBoundingClientRect(); c.steam.classList.add('puff');
-      clearTimeout(c.puffT); c.puffT = setTimeout(() => c.steam.classList.remove('puff'), 1500);
+      const now = performance.now() / 1000;
+      if (now - c.hopAt < .55) return;
+      c.hopAt = now; c.winkAt = now + .1; c.goal = 1; c.openGoal = 1; c.puff = 1;
+      for (let k = 0; k < 2; k++) { const h = el('path', {d: 'M0 1.6C-2.6-.4-2.4-2.6-.9-2.6c.6 0 .9.4.9.4s.3-.4.9-.4c1.5 0 1.7 2.2-.9 4.2z', fill: k ? '#ffb020' : '#ff6a00', opacity: 0}); hearts.append(h); c.beats.push({h, t0: now + .18 + k * .16, x: 31 + (k ? 9 : -9) + Math.random() * 3 - 1.5, drift: (k ? 1 : -1) * (2 + Math.random() * 2)}); }
     });
     return c;
   });
@@ -328,36 +349,67 @@ const isLoginForm = f => /^\/(entrar|criar-conta)(\/|$)/.test(new URL(f.action, 
   function frame(ts) {
     raf = 0;
     const t = ts / 1000, dt = last ? Math.min(.05, (ts - last) / 1000) : .016; last = ts;
-    const follow = 1 - Math.pow(.82, dt * 60), soft = 1 - Math.pow(.9, dt * 60);
+    const k = r => 1 - Math.pow(r, dt * 60);
     for (const c of st) {
       if (!c.vis) continue;
       const r = c.svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * .62;
       let dx = (ptr.x - cx) / Math.max(160, innerWidth * .3), dy = (ptr.y - cy) / Math.max(160, innerHeight * .3);
-      if (ts - ptr.t > 4000) { dx = Math.sin(t * .55 + c.phase) * .55; dy = Math.sin(t * .37 + c.phase * 2) * .3; } // idle: looks around
-      c.gx += (clamp(dx) - c.gx) * follow; c.gy += (clamp(dy) - c.gy) * follow;
-      c.happy += (c.goal - c.happy) * soft;
-      c.open *= Math.pow(.18, dt);
-      c.v += (-170 * c.s - 11 * c.v) * dt * .016 * 60; c.s += c.v * dt; // spring: squash and stretch that settles smoothly
+      if (ts - ptr.t > 4000) { dx = Math.sin(t * .55 + c.phase) * .55; dy = Math.sin(t * .37 + c.phase * 2) * .3; }
+      c.gx += (clamp(dx) - c.gx) * k(.86); c.gy += (clamp(dy) - c.gy) * k(.86);
+      c.happy += (c.goal - c.happy) * k(.92);
+      c.openGoal *= Math.pow(.25, dt); c.open += (c.openGoal - c.open) * k(.8);
+      c.puff *= Math.pow(.35, dt);
+      // the hop: .09 s crouch, .4 s in the air, then the spring takes the landing
+      const ha = t - c.hopAt; let lift = 0, crouch = 0, tilt = 0;
+      if (ha >= 0 && ha < .09) crouch = Math.sin(ha / .09 * Math.PI / 2) * .1;
+      else if (ha >= .09 && ha < .49) { const u = (ha - .09) / .4; lift = 4 * u * (1 - u) * 6; crouch = -(1 - u) * .09 * Math.sin(u * Math.PI); tilt = Math.sin(u * Math.PI * 2) * 5; if (u > .97 && !c.landed) { c.v += 2.2; c.landed = true; } }
+      else c.landed = false;
+      c.v += (-150 * c.s - 9 * c.v) * dt; c.s += c.v * dt;
       const tb = (t + c.phase) % 5.36, blink = tb > 5.08 ? Math.sin((tb - 5.08) / .28 * Math.PI) ** 2 : 0;
-      const age = t - c.winkAt, wl = wink(age - .03), wr = wink(age - .43);
-      const breath = Math.sin(t * 2.1 + c.phase) * .012, s = Math.max(-.16, Math.min(.16, c.s * .6));
-      c.cup.setAttribute('transform', `translate(31 54) scale(${1 + s} ${1 - s + breath}) translate(-31 -54)`);
-      c.shadow.setAttribute('transform', `translate(31 57.5) scale(${1 + s * 1.4} 1) translate(-31 -57.5)`);
+      const age = t - c.winkAt, wl = wink(age), wr = wink(age - .4);
+      const breath = Math.sin(t * 2.1 + c.phase) * .012, sq = clamp(c.s * .5 + crouch, -.16, .16);
+      c.cup.setAttribute('transform', `translate(31 54) translate(0 ${-lift}) rotate(${tilt}) scale(${1 + sq} ${1 - sq + breath}) translate(-31 -54)`);
+      const shadowK = 1 - lift / 14;
+      c.shadow.setAttribute('transform', `translate(31 57.5) scale(${(1 + sq * 1.2) * shadowK} 1) translate(-31 -57.5)`);
+      c.shadow.setAttribute('opacity', .4 + .6 * shadowK);
+      // eyes squint into happy arcs instead of just fading
+      const squint = ease(clamp(c.happy, 0, 1));
       for (const e of c.eyes) {
-        const side = +e.dataset.side, closed = Math.max(blink, side < 0 ? wl : wr);
-        e.setAttribute('cx', (side < 0 ? 25 : 37) + c.gx * 2.3); e.setAttribute('cy', 41.2 + c.gy * 1.7);
-        e.setAttribute('ry', 2.2 * (1 - closed) + .3 * closed); e.setAttribute('opacity', 1 - c.happy);
+        const side = +e.dataset.side, closed = Math.max(blink, side < 0 ? wl : wr, squint);
+        e.setAttribute('cx', (side < 0 ? 25 : 37) + c.gx * 2.3); e.setAttribute('cy', 41.2 + c.gy * 1.7 - squint * .4);
+        e.setAttribute('ry', Math.max(.25, 2.2 * (1 - closed))); e.setAttribute('opacity', clamp(1.25 - squint * 1.4, 0, 1));
       }
-      for (const e of c.happyEyes) { e.setAttribute('opacity', c.happy); e.setAttribute('transform', `translate(${c.gx * 2.3} ${c.gy * 1.7})`); }
+      for (const e of c.happyEyes) { e.setAttribute('opacity', clamp(squint * 1.4 - .3, 0, 1)); e.setAttribute('transform', `translate(${c.gx * 2.3} ${c.gy * 1.7 + (1 - squint) * .8})`); }
       for (const e of c.brows) {
         const side = +e.dataset.side, x = side < 0 ? 25 : 37;
-        e.setAttribute('transform', `translate(${c.gx * 1.5} ${c.gy * 1.1 - c.happy * 1.1}) rotate(${side * c.happy * 9 + c.gx * 6} ${x} 35.8)`);
+        e.setAttribute('transform', `translate(${c.gx * 1.5} ${c.gy * 1.1 - squint * 1.1 - lift * .05}) rotate(${side * squint * 9 + c.gx * 6} ${x} 35.8)`);
       }
-      const w = 2.6 + c.happy * .9, y = 45.6, sl = c.gx * .5, mid = y + 2.4 + c.happy * 1.4;
+      const w = 2.6 + squint * .9 + c.open * .6, y = 45.6, sl = c.gx * .5, mid = y + 2.4 + squint * 1.4;
       c.mouth.setAttribute('d', `M${31 - w} ${y + sl}Q31 ${mid} ${31 + w} ${y - sl}`);
-      c.mouth.setAttribute('opacity', 1 - c.open);
-      c.omouth.setAttribute('d', `M${31 - w} ${y + sl}Q31 ${y + 1 + 6 * c.open} ${31 + w} ${y - sl}Z`);
-      c.omouth.setAttribute('opacity', c.open > .05 ? 1 : 0);
+      c.mouth.setAttribute('opacity', clamp(1 - c.open * 1.6, 0, 1));
+      c.omouth.setAttribute('d', `M${31 - w} ${y + sl}Q31 ${y + 1.5 + 6 * c.open} ${31 + w} ${y - sl}Z`);
+      c.omouth.setAttribute('opacity', clamp(c.open * 1.8, 0, 1));
+      // steam: each wisp is born at the coffee, rises, sways more as it goes up, thins out and fades
+      for (const w of c.wisps) {
+        const cyc = 3.8 - c.puff * 1.6, p = ((t / cyc) + w.off) % 1, len = 6 + 15 * ease(Math.min(1, p * 1.35)) + c.puff * 4;
+        const base = 27 - lift - p * 5, pts = [];
+        for (let j = 0; j <= 7; j++) {
+          const h = j / 7, yy = base - h * len;
+          pts.push([w.x + Math.sin(h * 4.2 - t * 1.9 + w.seed) * (0.5 + h * 2.4) + Math.sin(t * .7 + w.seed) * h * 1.2 + c.gx * h * -.8, yy]);
+        }
+        w.p.setAttribute('d', smooth(pts));
+        w.p.setAttribute('stroke-width', (2.6 - p * 1.2 + c.puff * .6).toFixed(2));
+        w.p.setAttribute('opacity', (Math.sin(p * Math.PI) ** 1.4 * (.55 + c.puff * .3)).toFixed(3));
+      }
+      // hearts float up after a tap
+      c.beats = c.beats.filter(b => {
+        const a = (t - b.t0) / 1.3;
+        if (a > 1) { b.h.remove(); return false; }
+        if (a < 0) return true;
+        b.h.setAttribute('transform', `translate(${b.x + b.drift * ease(a) + Math.sin(a * 6) * .6} ${30 - 18 * ease(a)}) scale(${.6 + .5 * Math.sin(Math.min(1, a * 3) * Math.PI / 2)})`);
+        b.h.setAttribute('opacity', (a < .15 ? a / .15 : 1 - ((a - .15) / .85) ** 2).toFixed(3));
+        return true;
+      });
     }
     go();
   }
