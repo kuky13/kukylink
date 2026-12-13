@@ -20,7 +20,7 @@ def signup(name):
     return b, email, db().execute('SELECT id FROM users WHERE email=?', (email,)).fetchone()[0]
 
 s, _, p = req(browser(), 'GET', '/planos')
-check('página de planos pública', s == 200 and 'R$\xa014,90' in p and '65% OFF' in p and '73% OFF' in p and '76% OFF' in p and 'Restam 5 de 5' in p, s)
+check('página de planos pública', s == 200 and 'R$\xa014,90' in p and 'R$\xa09,99' in p and '/mês' in p and '% OFF' not in p and 'Restam 5 de 5' in p, s)
 
 u, email, uid = signup('bia')
 s, _, p = req(u, 'GET', '/painel')

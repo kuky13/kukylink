@@ -11,32 +11,27 @@ const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true
 const li = items => `<ul class="feats">${items.map(i => `<li>${CHECK}<span>${i}</span></li>`).join('')}</ul>`;
 
 function buy(user, csrf, plan, label, cls = '') {
-  if (!user) return `<a class="btn ${cls}" href="/criar-conta?voltar=/planos">${label}</a>`;
+  if (!user) return `<a class="btn ${cls}" href="/criar-conta?voltar=${encodeURIComponent('/planos?plano=' + plan)}">${label}</a>`;
   return `<form method="post" action="/planos/${plan}/assinar">${csrfField(csrf)}<button class="btn ${cls}">${label}</button></form>`;
 }
 
-export function plansPage({user, csrf, t, used, left, error}) {
+export function plansPage({user, csrf, t, used, left, error, chosen = ''}) {
   const F = LIMITS.free, P = LIMITS.pro, mine = k => t && (t.kind === k || (k === 'free' && !t.pro));
   const card = (k, tag, cls = '') => {
-    const p = PLANS[k], s = savings(k);
+    if (chosen === k) cls += ' picked';
+    const p = PLANS[k], month = Math.round(p.price / (p.days / 30));
     return `<article class="plan ${cls}">${tag ? `<span class="ptag">${tag}</span>` : ''}<h3>${p.name}</h3>
-<p class="price">${brl(p.price)}</p>
-<p class="muted small">${k === 'semanal' ? `7 dias · ${brl(Math.round(p.price / 7))} por dia` : `${p.days} dias${s.perMonth ? ` · ${brl(s.perMonth)}/mês` : ' de acesso'}`}</p>
-${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> <span class="nw">Economize ${brl(s.save)}</span></p><div class="freedays"><span class="fdmain">Você paga por ${s.paidDays} dias e usa por <span class="nw">${p.days} dias <details class="qhelp"><summary aria-label="Como funciona essa conta?">?</summary><div class="qpop r">
-<div class="qtop"><b>Como funciona essa conta</b><button type="button" class="qclose" aria-label="Fechar">×</button></div>
-<p>No Semanal, cada dia sai por ${brl(Math.round(PLANS.semanal.price / 7))}.</p>
-<p>Com ${brl(p.price)} você pagaria só <b>${s.paidDays} dias</b> no Semanal. No ${p.name}, esse mesmo valor vale <b>${p.days} dias</b>.</p>
-<p>São <b>${p.days - s.paidDays} dias a mais pra você</b>, sem pagar nada a mais. Por dia, sai ${brl(Math.round(p.price / p.days))}.</p>
-</div></details></span></span><span>No Semanal, ${brl(p.price)} dariam só <span class="nw">${s.paidDays} dias</span></span></div>` : '<p class="save none">Para testar sem compromisso</p>'}
+<p class="price">${k === 'semanal' ? `${brl(p.price)}<span class="per">/semana</span>` : `${brl(month)}<span class="per">/mês</span>`}</p>
+<p class="muted small">${k === 'semanal' ? `cerca de ${brl(month)} por mês, se renovar toda semana` : `${brl(p.price)} por ${p.days} dias, pagos de uma vez`}</p>
 ${buy(user, csrf, k, t?.pro && !t.lifetime ? 'Renovar' : 'Assinar', k === 'mensal' ? '' : 'ghost')}</article>`;
   };
   return layout({title: 'Planos', user: user && {...user, csrf}, wide: true, body: `<section class="plans-hero"><h1>Escolha seu plano</h1>
 <p>Mais economia, mais tempo e opções para cada necessidade. Comece grátis e mude quando quiser.</p>
 ${t ? `<p class="myplan">Seu plano agora: <b>${esc(KIND[t.kind] || 'Pro')}</b>${t.until ? ` até ${day(t.until)}` : ''}${!t.pro ? ` · ${n(used)} de ${n(F.calls)} chamadas este mês` : ''}</p>` : ''}
-${error ? `<p class="alert">${esc(error)}</p>` : ''}</section>
+${error ? `<p class="alert">${esc(error)}</p>` : ''}${chosen && user && PLANS[chosen] ? `<p class="alert ok">Você escolheu o plano <b>${esc(PLANS[chosen].name)}</b>. Toque em <b>Assinar</b> nele para continuar.</p>` : ''}</section>
 <div class="plangrid">
 <article class="plan free"><h3>Free</h3><p class="price">R$ 0</p><p class="muted small">para sempre</p>
-${li([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês`, 'Todos os recursos do app', 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
+${li([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês (cada ação da IA conta 1: ler um arquivo, listar uma pasta, mover um arquivo)`, `Até ${F.gb} GB de tráfego por mês`, 'Todos os recursos do app', 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
 ${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? '' : '<a class="btn ghost" href="/criar-conta">Começar grátis</a>'}</article>
 <div class="pro"><div class="prohead"><h2>Pro</h2>${li(['<b>Chamadas sem limite</b> para uso normal', `Até ${P.devices} aparelhos`, `<span class="withq">Tudo do Free, mas sem limites <details class="qhelp"><summary aria-label="O que muda do Free para o Pro?">?</summary><div class="qpop">
 <div class="qtop"><b>O que muda do Free para o Pro</b><button type="button" class="qclose" aria-label="Fechar">×</button></div>
@@ -61,9 +56,10 @@ ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Ku
 <a class="btn ghost" href="https://github.com/kuky13/kukylink">Ver no GitHub</a></article>
 </div>
 <section class="card narrow prose plansfaq"><h2>Perguntas rápidas</h2>
-<details class="faq"><summary>Como pago?</summary><p>${autoPay() ? 'Por Pix ou, no Mensal, Semestral e Anual, por assinatura no cartão, que renova sozinha (quando liberada); dá para cancelar quando quiser em Meus pagamentos. Quem prefere Pix paga cada período por Pix e a Drippy avisa antes de vencer. Semanal e Infinito são um Pix único, sem renovação. A confirmação é automática, pelo Mercado Pago.' : 'Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.'}</p></details>
+<details class="faq"><summary>Como pago?</summary><p>${autoPay() ? 'Por Pix ou, no Mensal, Semestral e Anual, por assinatura no cartão, que renova sozinha ; dá para cancelar quando quiser em Meus pagamentos. Quem prefere Pix paga cada período por Pix e a Drippy avisa antes de vencer. Semanal e Infinito são um Pix único, sem renovação. A confirmação é automática, pelo Mercado Pago.' : 'Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.'}</p></details>
 <details class="faq"><summary>O Pro é ilimitado mesmo?</summary><p>Para uso normal, sim: chamadas sem limite e sem bloqueio no fim do mês. Se o uso for exagerado, existe um teto bem alto para proteger o servidor de todos: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p></details>
-<details class="faq"><summary>Por que os planos maiores valem mais a pena?</summary><p>Porque o seu dinheiro rende mais. Com ${brl(PLANS.mensal.price)}, o Semanal daria só ${savings('mensal').paidDays} dias. No Mensal, o mesmo valor dá ${PLANS.mensal.days} dias. Quanto maior o plano, mais tempo você usa pagando menos por dia.</p></details>
+<details class="faq"><summary>O que é uma chamada de ferramenta?</summary><p>Toda vez que a sua IA faz uma ação no seu computador, conta 1 chamada. Pedir "lê esse PDF" é 1 chamada. Pedir "organiza minha pasta Downloads" pode ser algumas dezenas, porque a IA lista, lê e move arquivos um a um. As ${n(F.calls)} do Free costumam dar para o mês de uso normal.</p></details>
+<details class="faq"><summary>Qual plano compensa mais?</summary><p>Todos dão o mesmo acesso. O que muda é o tempo: o preço por mês é menor nos períodos maiores (veja o valor em cada cartão).</p></details>
 <details class="faq"><summary>Preciso de nota fiscal?</summary><p>É só pedir pelo <a href="/suporte">suporte</a>.</p></details>
 <details class="faq"><summary>Achou um bug ou tem dúvida?</summary><p>Fale com a gente no <a href="/discord">Discord</a>: a Drippy responde na hora e a equipe acompanha os bugs.</p></details>
 <details class="faq"><summary>O que acontece no fim do período?</summary><p>A conta volta para o Free. Nada é apagado.</p></details>

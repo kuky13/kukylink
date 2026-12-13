@@ -4,17 +4,31 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.20.3 · 13/12/2026
+### Site mais claro
+- Criar conta sem palavra repetida nos botões, e o plano escolhido continua marcado depois do cadastro
+- Passos de instalação na mesma ordem na página inicial, em Baixar e no Guia, com o tempo real que leva
+- Planos: preço por mês em cada período, limites do Free completos e o que é uma chamada de ferramenta
+- Home: lista das IAs e dos sistemas que funcionam, e o que a IA acessa por padrão
+Para quem usa: tudo mais fácil de entender antes de criar a conta.
+
+## 3.20.2 · 13/12/2026
+### Mais segurança nas áreas de administração
+- As áreas de administração agora exigem verificação em 2 etapas
+- Exportações em excesso geram um alerta, e os registros internos não guardam mais e-mails
+Para quem usa: nada muda para você.
+
 ## 3.20.1 · 13/12/2026
 ### Pagamentos pelo Mercado Pago
 - A cobrança agora usa o Mercado Pago: assinatura no cartão, que renova sozinha, e Pix com lembrete da Drippy antes de vencer
 - Quem prefere Pix paga cada período por Pix e a Drippy avisa antes de vencer
-Para quem usa: nada muda se você paga por Pix; a assinatura no cartão aparece no Mensal, Semestral e Anual quando liberada.
+Para quem usa: nada muda se você paga por Pix; a assinatura no cartão está disponível no Mensal, Semestral e Anual.
 
 ## 3.20.0 · importante · 13/12/2026
 ### Oficina, seu plano à vista e pagamento automático
 - Oficina: dicas de edição de vídeo, atalhos e arquivos para baixar, só para quem é Pro ou Infinito, no site e num canal exclusivo do Discord
 - Seu plano aparece no topo do site, com a data de vencimento e o histórico de pagamentos no painel
-- Pagamento pelo Pix com confirmação automática e renovação automática (quando liberada)
+- Pagamento pelo Pix com confirmação automática e renovação automática
 - A Drippy agora manda os avisos de plano e pagamento com a cara dela, por e-mail, WhatsApp e Discord
 - Site mais confortável no celular: botões maiores, menu numa linha só e textos sem quebras estranhas
 - O plano Semanal passa a custar R$ 9,90

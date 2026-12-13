@@ -67,8 +67,8 @@ export function layout({title, user, body, wide = false}) {
 <title>${esc(title)} · Kukylink</title><meta name="description" content="Kukylink conecta ChatGPT, Claude e outras IAs às pastas que você escolher no seu computador.">
 <link rel="preload" href="/static/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><script src="/static/app.js" defer></script>${headExtra}</head>
 <body><header class="top"><div class="shell${wide ? ' wide' : ''}"><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="26" height="26">kuky<em>link</em></a>
-<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/oficina">Oficina</a><a href="/discord">Discord</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
-    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/oficina">Oficina</a><a href="/discord">Discord</a><a href="/suporte">Ajuda</a>'}</nav>
+<nav class="pillnav" aria-label="Páginas">${user ? `<a href="/painel">Painel</a><a href="/painel/seguranca">Segurança</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/oficina">Dicas Pro</a><a href="/discord">Discord</a>${user.admin ? '<a href="/admin">Admin</a>' : ''}`
+    : '<a href="/#como">Como funciona</a><a href="/baixar">Baixar app</a><a href="/planos">Planos</a><a href="/guia">Guia</a><a href="/oficina">Dicas Pro</a><a href="/discord">Discord</a><a href="/suporte">Ajuda</a>'}</nav>
 <div class="acts">${user ? `${tierChip(user.tier)}<form method="post" action="/sair" class="inline" data-confirm-title="Sair da sua conta?" data-confirm="Para entrar de novo, você vai precisar da sua senha ou de outra forma de entrar (Google, Discord ou um código no e-mail ou WhatsApp). Sem acesso a nenhuma delas, você pode ficar fora da conta." data-confirm-ok="Sair" data-confirm-link="/painel/seguranca#entrar" data-confirm-link-text="Conferir minhas formas de entrar">${csrfField(user.csrf)}<button class="link">Sair</button></form>`
     : '<a href="/entrar">Entrar</a><a class="btn sm" href="/criar-conta">Criar conta</a>'}</div></div></header>
 <main class="shell${wide ? ' wide' : ''}">${user ? `<div id="aprovacoes" class="approvals" data-csrf="${esc(user.csrf)}" hidden></div>` : ''}${body}</main>
@@ -96,14 +96,14 @@ export const COFFEE = (size = 64) => `<svg class="coffee" viewBox="0 0 64 64" wi
 <path class="happy" data-side="-1" d="M22.4 42.2q2.6-3.4 5.2 0" opacity="0"/><path class="happy" data-side="1" d="M34.4 42.2q2.6-3.4 5.2 0" opacity="0"/>
 <path class="mouth" d="M28.4 45.6q2.6 2.4 5.2 0"/><path class="omouth" d="M28 45.4q3 5.4 6 0z" fill="#2f1026" stroke-width="1.4" opacity="0"/></g></g></svg>`;
 export const cafeCard = (compact = false) => `<section class="card cafe"><div class="cafe-row">${COFFEE(compact ? 52 : 64)}<div class="cafe-txt"><h3>${compact ? 'Me paga um cafezinho? ☕' : 'Oi, é a Drippy. Me empresta 1 real? 🥺'}</h3>
-<p>${compact ? 'O Kukylink é grátis. Qualquer valor ajuda a manter o servidor ligado (e a minha memória RAM feliz).' : 'O Kukylink é grátis, mas o pão de amanhã não é. Com 1 real eu compro um pãozinho; juntando vários, faço o tão sonhado <b>upgrade da minha memória RAM</b> e paro de esquecer onde deixei os óculos. Qualquer valor vale, até 50 centavos.'}</p>
+<p>${compact ? 'O Kukylink tem plano Free e o café é um apoio opcional: qualquer valor ajuda a manter o servidor ligado (e a minha memória RAM feliz).' : 'O Kukylink tem plano Free, e o café é só um apoio opcional (o pão de amanhã não é grátis). Com 1 real eu compro um pãozinho; juntando vários, faço o tão sonhado <b>upgrade da minha memória RAM</b> e paro de esquecer onde deixei os óculos. Qualquer valor vale, até 50 centavos.'}</p>
 <a class="btn sm" href="/cafe">Pagar um cafezinho via Pix</a></div></div></section>`;
 
 const brlc = c => 'R$\u00a0' + (c / 100).toFixed(2).replace('.', ',');
 const TIPS = [[100, '🥖 1 pãozinho'], [500, '☕ um café de verdade'], [1000, '🧠 +1 GB de RAM'], [2500, '🚀 RAM turbo'], [5000, '👑 me adota']];
 export function cafePage(user, {qr, code, pix, amount, bad}) {
   return layout({title: 'Pague um cafezinho', user, body: `<section class="card narrow cafe-page">${COFFEE(96)}<h1>Me paga um cafezinho? ☕</h1>
-<p class="drippy-ask">Oi, é a Drippy! O Kukylink é grátis, mas eu não vivo de luz: com <b>1 real</b> já compro o pão de amanhã, e juntando uns faço o <b>upgrade da minha RAM</b> pra parar de esquecer onde deixei os óculos (tá na cabeça, né? sempre tá).</p>
+<p class="drippy-ask">Oi, é a Drippy! O Kukylink tem plano Free e o café é opcional, mas eu não vivo de luz: com <b>1 real</b> já compro o pão de amanhã, e juntando uns faço o <b>upgrade da minha RAM</b> pra parar de esquecer onde deixei os óculos (tá na cabeça, né? sempre tá).</p>
 <div class="tips">${TIPS.map(([c, t]) => `<a class="tip${amount === c ? ' on' : ''}" href="/cafe?valor=${c / 100}"><b>${brlc(c)}</b><span>${t}</span></a>`).join('')}</div>
 <form class="tipform" method="get" action="/cafe"><label>Outro valor (R$)<input name="valor" inputmode="decimal" placeholder="ex.: 0,50 ou 7,77" value="${amount ? (amount / 100).toFixed(2).replace('.', ',') : ''}"></label><button class="btn sm">Gerar Pix</button></form>
 ${bad ? '<p class="alert">Esse valor não rolou. Use algo entre R$ 0,01 e R$ 10.000,00.</p>' : ''}
@@ -200,7 +200,12 @@ export function installTabs() {
   const step = (prep, cmd, where) => `<ol class="howto">
 <li>${prep}</li>
 <li>${where} e cole este comando:${copy(cmd)}</li>
-<li>Aparece um código. Clique em <b>Aprovar</b> na página que abre. Pronto, conectado.</li></ol>`;
+<li>Aparece um código. Clique em <b>Aprovar</b> na página que abre. Pronto, conectado.</li></ol>
+<details class="safebox"><summary>O que esse comando faz? É seguro?</summary>
+<ul><li><b>O que faz:</b> baixa o app do Kukylink do nosso site, instala só no seu usuário (não pede senha de administrador) e liga ele junto com o computador. O código é aberto e você pode ler tudo no <a href="https://github.com/kuky13/kukylink">GitHub</a>.</li>
+<li><b>Por que pede essas permissões:</b> o <code>--allow-remote=all</code> só deixa o <code>npx</code> baixar de um endereço da internet. O app só acessa a pasta que você escolher.</li>
+<li><b>Como desinstalar:</b> rode <code>kukylink desinstalar</code> no mesmo terminal.</li>
+<li><b>Como revogar o acesso:</b> no painel, remova o computador e as conexões de IA, ou apague a conta. Na hora, nenhuma IA consegue mais usar.</li></ul></details>`;
   return `<div class="tabs ostabs" data-tabs data-os-tabs>
 <div class="tablist"><button type="button" data-tab="win" class="on">${LOGO.windows}Windows</button><button type="button" data-tab="mac">${LOGO.apple}Mac</button><button type="button" data-tab="linux">${LOGO.linux}Linux</button><button type="button" data-tab="android">${LOGO.android}Android</button><button type="button" data-tab="muse">${LOGO.meta}Muse</button></div>
 <div class="tab on" data-panel="win">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>, avançar até o fim). Só na primeira vez.', CMD, 'Abra o <b>PowerShell</b> (procure no menu Iniciar)')}</div>
@@ -220,12 +225,13 @@ export function landing(user) {
   const start = user ? '<a class="btn lg" href="/painel">Abrir meu painel</a>' : '<a class="btn lg" href="/criar-conta">Começar grátis</a><a class="btn lg ghost" href="#como">Ver como funciona</a>';
   const file = (name, cls = '') => `<li class="${cls}"><span class="ficon">${name.endsWith('/') ? '▸' : '▫'}</span>${esc(name)}</li>`;
   const ask = t => `<li><button type="button" class="askchip" data-copy="${esc(t)}" title="Copiar">${esc(t)}</button></li>`;
-  return layout({title: 'Conecte qualquer IA ao seu computador', user, body: `
+  return layout({title: 'Conecte ChatGPT, Claude, Grok e Muse ao seu computador', user, body: `
 <section class="hero2">
   <h1>Conecte qualquer IA ao seu computador.</h1>
   <p class="lead">O ChatGPT, o Claude ou a IA que você já usa passa a achar, ler e organizar os arquivos do seu computador ou celular. Você instala um app pequeno, aprova um código e pronto.</p>
   <div class="actions">${start}</div>
-  <p class="works">Funciona no <span>${LOGO.windows} Windows,</span> <span>${LOGO.apple} Mac,</span> <span>${LOGO.linux} Linux e</span> <span>${LOGO.android} Android</span></p>
+  <p class="works">IAs: <span>${LOGO.openai} ChatGPT,</span> <span>${LOGO.claude} Claude,</span> <span>Grok e</span> <span>${LOGO.meta} Muse</span></p>
+  <p class="works">Funciona no <span>${LOGO.windows} Windows,</span> <span>${LOGO.apple} Mac,</span> <span>${LOGO.linux} Linux e</span> <span>${LOGO.android} Android.</span> <span>iPhone: ainda não.</span></p>
 </section>
 
 <section class="demo" aria-label="Exemplo: a IA organizando arquivos">
@@ -245,8 +251,9 @@ export function landing(user) {
 <section id="como" class="how">
   <h2 class="sec">Como funciona</h2>
   <ol class="timeline">
-    <li><h3>Instale o app no computador ou celular</h3><p class="muted">Leva um minuto. A IA só enxerga a pasta que você escolher.</p>${installTabs()}</li>
-    <li><h3>Conecte sua IA</h3>${connectPromptBox()}<p class="or-manual">Prefere fazer à mão? Nas configurações do ChatGPT, do Claude ou de outra IA que aceite conectores, adicione este link e entre com a sua conta Kukylink:</p>${copy(MCP_URL)}
+    <li><h3>Crie a sua conta grátis</h3><p class="muted">Com Google, Discord ou e-mail. Leva uns 2 minutos.</p></li>
+    <li><h3>Instale o app e aprove o código</h3><p class="muted">Leva uns 5 a 10 minutos, na primeira vez: instalar o Node.js (ou o Termux no Android), colar um comando no terminal e aprovar o código de 8 letras. A IA só enxerga a pasta que você escolher.</p>${installTabs()}</li>
+    <li><h3>Conecte sua IA e escolha a pasta</h3>${connectPromptBox()}<p class="or-manual">Prefere fazer à mão? Nas configurações do ChatGPT, do Claude ou de outra IA que aceite conectores, adicione este link e entre com a sua conta Kukylink:</p>${copy(MCP_URL)}
       <p class="muted small">O passo a passo de cada IA fica no seu <a href="/painel">painel</a>.</p></li>
     <li><h3>Peça do seu jeito</h3><p class="muted">Escreva como falaria com uma pessoa. Clique num exemplo para copiar.</p>
       <ul class="asks">${['Organiza minha pasta Downloads por tipo de arquivo.', 'Lê esse PDF e me faz um resumo de 5 linhas.', 'Acha todas as fotos de 2024 e junta numa pasta.', 'Cria uma planilha com os gastos dessas notas fiscais.', 'Qual arquivo está ocupando mais espaço?', 'Renomeia essas fotos com a data de cada uma.'].map(ask).join('')}</ul></li>
@@ -256,7 +263,7 @@ export function landing(user) {
 <section class="trust">
   <h2 class="sec">Você continua no comando</h2>
   <div class="trust-grid">
-    <div><h3>Só o que você liberar</h3><p>A IA vê uma pasta só, a que você escolheu. Senhas e chaves nunca são lidas, e o que ela apagar vai para uma lixeira que dá para recuperar.</p></div>
+    <div><h3>Só o que você liberar</h3><p>Por padrão a IA vê uma pasta só, a que você escolheu. Comandos no terminal e o modo Admin (computador inteiro) são opcionais, mais amplos e só funcionam com a sua aprovação. O que ela apagar vai para uma lixeira que dá para recuperar. <a href="/seguranca">Como protegemos você</a>.</p></div>
     <div><h3>Tudo fica registrado</h3><p>O painel mostra cada coisa que a IA fez. Comandos e o acesso ao computador inteiro só acontecem depois que você aprova.</p></div>
     <div><h3>Liga e atualiza sozinho</h3><p>Depois de instalado, o app liga junto com o computador e se atualiza sem você fazer nada. É grátis e o <a href="https://github.com/kuky13/kukylink">código é aberto</a>.</p></div>
   </div>
@@ -294,8 +301,8 @@ export function easyLogin(next = '/painel', verb = 'Entrar', codes = true) {
   if (googleReady()) b.push(`<a class="btn social" href="/entrar/google${q}">${LOGO.google}${verb} com Google</a>`);
   if (discordLoginReady()) b.push(`<a class="btn social" href="/entrar/discord${q}">${LOGO.discord}${verb} com Discord</a>`);
   // Code login always works: e-mail code and the authenticator app need nothing else.
-  if (codes) b.push(`<a class="btn social" href="/entrar/codigo${q}">${waReady() ? LOGO.whatsapp : ''}${dcReady() ? LOGO.discord : ''}${LOGO.email}${LOGO.app}Entrar só com código</a>`);
-  const terms = googleReady() || discordLoginReady() ? '<p class="muted small center">Ao continuar com Google ou Discord, você aceita os <a href="/termos">Termos de uso</a> e a <a href="/privacidade">Política de privacidade</a>.</p>' : '';
+  if (codes) b.push(`<a class="btn social" href="/entrar/codigo${q}">${waReady() ? LOGO.whatsapp : ''}${dcReady() ? LOGO.discord : ''}${LOGO.email}${LOGO.app}Entrar só com código</a><p class="muted small center">Código por e-mail${waReady() ? ', WhatsApp' : ''}${dcReady() ? ', Discord' : ''} ou app autenticador, sem senha.</p>`);
+  const terms = true ? '<p class="muted small center">Ao continuar com Google, Discord ou código, você aceita os <a href="/termos">Termos de uso</a> e a <a href="/privacidade">Política de privacidade</a>.</p>' : '';
   return b.length ? `<div class="socials">${b.join('')}</div>${terms}<p class="or"><span>ou com e-mail e senha</span></p>` : '';
 }
 
@@ -309,15 +316,15 @@ ${easyLogin(next)}<form method="post" action="/entrar" class="form"><input type=
 
 export function signupPage({error, invite = '', name = '', email = '', next = '/painel', mode = 'invite'} = {}) {
   return layout({title: 'Criar conta', body: `<section class="card narrow"><h1>Criar conta</h1>${error ? `<p class="alert">${esc(error)}</p>` : ''}
-${mode === 'open' ? easyLogin(next, 'Criar com', false) : ''}<form method="post" action="/criar-conta" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
+${mode === 'open' ? easyLogin(next, 'Criar', false) : ''}<form method="post" action="/criar-conta" class="form"><input type="hidden" name="voltar" value="${esc(next)}">
 ${mode === 'invite' ? `<label>Código de convite<input name="convite" required value="${esc(invite)}" autocomplete="off"><small>O acesso é por convite. Peça o seu para quem te indicou.</small></label>` : ''}
 <label>Nome<input name="nome" required maxlength="60" value="${esc(name)}" autocomplete="name"></label>
 <label>E-mail<input name="email" type="email" required value="${esc(email)}" autocomplete="email"></label>
 <label>Senha<input name="senha" type="password" required minlength="10" autocomplete="new-password"><small>Mínimo de 10 caracteres.</small></label>
 <label>Data de nascimento<input name="nascimento" type="date" required min="1900-01-01" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday"><small>Usamos só para conferir a idade. A data não fica guardada.</small></label>
 <label class="check"><input type="checkbox" name="maior" value="1" required><span>Declaro que tenho <b>18 anos ou mais</b> e que a data acima é verdadeira.</span></label>
-<label class="check"><input type="checkbox" name="termos" value="1" required><span>Li e aceito os <a href="/termos" target="_blank">Termos de uso</a> e a <a href="/privacidade" target="_blank">Política de privacidade</a>.</span></label>
-<button class="btn">Criar conta</button></form><p class="muted small">O Kukylink é só para maiores de 18 anos. Criando com Google ou Discord, pedimos a idade logo depois.</p><p class="muted">Já tem conta? <a href="/entrar">Entrar</a></p></section>`});
+<label class="check"><input type="checkbox" name="termos" value="1" required><span>Ao criar a conta com e-mail e senha, li e aceito os <a href="/termos" target="_blank">Termos de uso</a> e a <a href="/privacidade" target="_blank">Política de privacidade</a>.</span></label>
+<button class="btn">Criar conta</button></form><p class="muted small">O Kukylink é só para maiores de 18 anos. Criando com Google ou Discord, pedimos a idade logo depois. Depois de criar a conta você já entra no painel (não pedimos confirmação de e-mail) e o próximo passo é instalar o app.</p><p class="muted">Já tem conta? <a href="/entrar">Entrar</a></p></section>`});
 }
 
 // Age check: once per account (made before the rule, or with Google/Discord). blocked: the person declared under 18.
@@ -455,6 +462,7 @@ function dlItem(file, label, hint) {
 export function downloadPage(user) {
   const cmd = CMD;
   return layout({title: 'Conectar computador', user, body: `<section class="card narrow wide-ish"><h1>Conectar computador ou celular</h1>
+<p class="muted">Passo 2 de 4: ${user ? 'instale o app e aprove o código' : 'primeiro <a href="/criar-conta">crie a sua conta</a>, depois instale o app e aprove o código'}. Em seguida você conecta a sua IA e escolhe a pasta, no <a href="/guia">Guia</a>. Leva uns 5 a 10 minutos na primeira vez.</p>
 ${installTabs()}
 <details class="mt"><summary><b>Comandos úteis</b></summary><p class="muted small">Rode no mesmo terminal. Depois da instalação também funciona só <code>kukylink</code> no lugar do comando longo.</p><table>
 <tr><td><code>${esc(cmd)} status</code></td><td>está conectado?</td></tr>
@@ -486,8 +494,8 @@ ${invites.length ? `<table><tr><th>Código</th><th>Nota</th><th>Usos</th><th></t
 
 export function statusPage({user, s}) {
   return layout({title: 'Status', user, body: `<section class="card narrow"><h1>Status</h1><p><span class="dot on"></span> <b>Operacional</b></p>
-<div class="tiles"><div class="tile"><span>Computadores online</span><b>${s.online}</b></div><div class="tile"><span>Ações nas últimas 24h</span><b>${s.actions24}</b></div><div class="tile"><span>No ar há</span><b>${s.uptime}</b></div></div>
-<p class="muted">Versão ${esc(s.version)}. Servidor MCP: <code>${esc(MCP_URL)}</code></p></section>`});
+<div class="tiles"><div class="tile"><span>No ar há</span><b>${s.uptime}</b></div><div class="tile"><span>Versão</span><b>${esc(s.version)}</b></div></div>
+<p class="muted">Quando houver instabilidade ou manutenção, avisamos primeiro no <a href="/discord">Discord</a> e em <a href="/novidades">Novidades</a>. Servidor MCP: <code>${esc(MCP_URL)}</code></p></section>`});
 }
 
 export function securityPage(user) {
@@ -499,6 +507,15 @@ export function securityPage(user) {
 <li><b>Login padrão OAuth 2.1 com PKCE.</b> ChatGPT e Claude nunca veem sua senha, e você pode revogar o acesso no painel a qualquer momento.</li>
 <li><b>Seus arquivos não ficam guardados.</b> O conteúdo passa pelo servidor só durante o pedido. O registro de atividade guarda só o tipo de ação e o computador, por 30 dias, sem nomes de arquivos nem comandos.</li>
 <li><b>Credenciais protegidas.</b> Senhas com scrypt e tokens guardados só como hash.</li></ul>
+<h2>O caminho dos seus arquivos</h2>
+<ol class="flow"><li><b>Sua IA</b><span>pede uma ação, por exemplo "lê esse PDF"</span></li><li><b>Kukylink (servidor)</b><span>confere a sua permissão e só repassa o pedido</span></li><li><b>Seu computador</b><span>o app faz a ação na pasta liberada e devolve o resultado</span></li></ol>
+<ul class="ticks"><li><b>O que trafega:</b> o pedido da IA e o resultado (por exemplo, o texto do arquivo que ela pediu para ler). Tudo por HTTPS.</li>
+<li><b>O que fica no servidor:</b> sua conta, a lista de computadores e o registro de atividade (só o tipo de ação, por 30 dias). O conteúdo dos arquivos não é guardado.</li>
+<li><b>Quem mais participa:</b> a IA que você conectou (ela recebe o resultado do que pediu), a hospedagem do servidor (Hostinger), o Mercado Pago (pagamentos) e, se você usar, Google ou Discord para entrar. A lista completa está na <a href="/privacidade">Política de privacidade</a>.</li></ul>
+<h2>Aprovações: o que vale saber</h2>
+<ul class="ticks"><li><b>Cada comando pede o seu OK.</b> Ao aprovar, você escolhe: só esse comando, ou este e os próximos por um tempo de 1 hora até 1 ano. Recomendamos o menor tempo que resolva.</li>
+<li><b>"Sempre permitir tudo"</b> libera comandos e o computador inteiro, sem perguntar, para qualquer IA da sua conta. Use só em computador seu e se souber o que está fazendo. Dá para voltar ao padrão a qualquer momento em <b>Permissões</b>.</li>
+<li><b>Mudou de ideia?</b> Revogue a conexão da IA ou remova o computador no painel e o acesso termina na hora.</li></ul>
 <p class="muted">Veja também a <a href="/privacidade">Política de privacidade</a>.</p></section>`});
 }
 
@@ -506,7 +523,7 @@ const UPDATED = '13 de dezembro de 2026';
 
 export function privacyPage(user) {
   return layout({title: 'Política de privacidade', user, body: `<section class="card narrow prose"><h1>Política de privacidade</h1>
-<p class="muted">Kukylink, operado por Kuky Solutions · atualizada em ${UPDATED} · <a href="#en">English below</a></p>
+<p class="muted">Kukylink, operado por Kuky Solutions · atualizada em ${UPDATED}</p>
 <h2>O que é o Kukylink</h2><p>O Kukylink liga assistentes de IA (como ChatGPT e Claude) a uma pasta que você escolhe no seu próprio computador. Um programa instalado por você no computador ("agente") executa os pedidos da IA só dentro dessa pasta.</p>
 <h2>Dados que coletamos</h2><ul>
 <li><b>Conta:</b> nome, e-mail e senha (guardada só como hash scrypt).</li>
@@ -536,21 +553,12 @@ export function privacyPage(user) {
 <h2>Seus controles</h2><ul><li>Ver tudo o que guardamos, baixar uma cópia (JSON) e apagar tudo em <a href="/painel/dados">Seus dados</a>.</li><li>Ver e remover aparelhos conectados em <a href="/painel/seguranca#sessoes">Segurança</a>.</li><li>Aceitar, recusar ou apagar os cookies em <a href="/cookies">Cookies</a>.</li><li>Ver toda a atividade e remover computadores no <a href="/painel">painel</a>.</li><li>Revogar o acesso de qualquer IA conectada no painel.</li><li>Desligar a edição ou desinstalar o agente com um comando.</li><li>Apagar seu histórico de atividade a qualquer momento no painel.</li><li>Apagar sua conta no <a href="/painel#apagar-conta">painel</a> (<b>Apagar minha conta</b>): conta, computadores, chaves, histórico e dados de uso são apagados na hora.</li><li>Pedir acesso, correção ou exclusão pelo <a href="/suporte">suporte</a>, conforme a LGPD.</li></ul>
 <h2>Segurança</h2><p>Conexões só por HTTPS, senhas com scrypt, tokens guardados como hash, acesso limitado à pasta escolhida e bloqueio de arquivos de credenciais. Detalhes em <a href="/seguranca">Segurança</a>.</p>
 <h2>Contato</h2><p>Pelo <a href="/suporte">formulário de suporte</a>.</p>
-<hr><h1 id="en">Privacy policy (English)</h1>
-<p class="muted">Kukylink, operated by Kuky Solutions · last updated December 8, 2026</p>
-<p><b>What Kukylink is.</b> Kukylink connects AI assistants (such as ChatGPT and Claude) to one folder you choose on your own computer. An agent program you install on that computer carries out the assistant's requests inside that folder only.</p>
-<p><b>Data we collect.</b> Account: name, email, password (stored only as a scrypt hash). Computers: computer name, operating system, agent version, shared folder name, permissions, last time online. Activity log: time, computer, kind of action (e.g. "read a file") and whether it succeeded; file names, paths, commands and search text are not stored. Connections: name of each AI app you authorized and access tokens (stored only as hashes). Account security (optional): the recovery email and phone number you add, the two-step verification key (stored encrypted) and recovery codes (hashes only), used only to confirm it is you, recover access and send security notices, never for marketing; emails go through an SMTP delivery service and phone codes go out over WhatsApp from a Kukylink-owned number; these services receive only the recipient and the message. Network usage: amount of data and number of requests per day, per account, computer and IP address, to measure usage, apply quotas and prevent abuse; never the content. Support: the name, email and message you send through the form.</p>
-<p><b>What we don't store.</b> File contents and command output pass through the server only to reach the AI app that requested them and are not saved. We don't store your AI conversations. Only necessary cookies (login, plus 10-minute cookies during two-step and Google/Discord/code sign-in); no tracking, ads or analytics. You can accept, refuse or wipe them at /cookies. Approximate city of each signed-in device comes from its IP, looked up in a database on our own server (GeoLite2 by MaxMind); the IP is not sent to anyone for this. Daily encrypted backups are kept 30 days, then the key is destroyed and the file overwritten and deleted. You can view, download (JSON) and delete all your data at /painel/dados.</p>
-<p><b>Purposes.</b> Only to run the service: sign-in, routing requests to the right computer, showing your activity, abuse prevention and support. We don't sell data or use it for ads or AI training.</p>
-<p><b>Recipients.</b> The AI app you connected (e.g. OpenAI/ChatGPT, Anthropic/Claude) receives the result of each tool it calls, including file contents it asked to read; their use is governed by their own privacy policies. Our hosting provider (Hostinger) stores the database. When you pay through Mercado Pago (our payment operator), it receives your account email and the amount, to create the Pix charge and the card subscription charges; if it asks for your CPF for a Pix, you type it at that moment, it goes only to Mercado Pago and we do not store it. Card data is typed on Mercado Pago's own page and never reaches us. The subscription can be canceled any time in the app or in your bank app. Invoices (nota fiscal) are issued on request through support. Authorities, only when legally required.</p>
-<p><b>Retention.</b> Activity log: 30 days (you can erase it sooner in the dashboard). IP addresses in the usage meter: 30 days (afterwards only per-account totals remain, up to 400 days). Support messages: up to 1 year. Codes sent by email/WhatsApp: expire in 10 minutes and are deleted after 1 day; the delivery log (without the code) is kept 30 days. Sessions and tokens: until they expire (session 30 days, access token 1 hour, refresh token 60 days) or are revoked. Account and computers: until you delete the account.</p>
-<p><b>Your controls.</b> See all activity and remove computers in the dashboard; revoke any connected AI app; turn editing off or uninstall the agent with one command; erase your activity history at any time; delete your account in the dashboard (Delete my account), which immediately erases the account, computers, tokens, logs and usage data; request access, correction or deletion through <a href="/suporte">support</a>.</p>
-<p><b>Contact.</b> Through the <a href="/suporte">support form</a>.</p></section>`});
+</section>`});
 }
 
 export function termsPage(user) {
   return layout({title: 'Termos de uso', user, body: `<section class="card narrow prose"><h1>Termos de uso</h1>
-<p class="muted">Kukylink, operado por Kuky Solutions · atualizados em ${UPDATED} · <a href="#en">English below</a></p>
+<p class="muted">Kukylink, operado por Kuky Solutions · atualizados em ${UPDATED}</p>
 <ol><li><b>O serviço.</b> O Kukylink permite que assistentes de IA que você conectar acessem uma pasta escolhida por você nos seus próprios computadores. Existe um plano gratuito e planos pagos (veja abaixo). O serviço é oferecido "no estado em que se encontra".</li>
 <li><b>Aceite.</b> Ao criar a conta (ou entrar com Google ou Discord pela primeira vez) você aceita estes termos e a <a href="/privacidade">Política de privacidade</a>. Quando eles mudarem, pedimos o aceite de novo antes de continuar; se não aceitar, você pode baixar seus dados e apagar a conta.</li>
 <li><b>Idade.</b> O Kukylink é só para maiores de 18 anos. Contas de quem informar idade menor são bloqueadas.</li>
@@ -562,15 +570,7 @@ export function termsPage(user) {
 <li><b>Responsabilidade.</b> Na extensão permitida pela lei, a Kuky Solutions não responde por perda de dados ou danos indiretos decorrentes do uso.</li>
 <li><b>Privacidade.</b> Veja a <a href="/privacidade">Política de privacidade</a>.</li>
 <li><b>Lei aplicável.</b> Leis da República Federativa do Brasil.</li></ol>
-<hr><h1 id="en">Terms of use (English)</h1>
-<ol><li><b>Service.</b> Kukylink lets AI assistants you connect access one folder you choose on your own computers. There is a free plan and paid plans; it is provided "as is".</li>
-<li><b>Plans.</b> Free: 5 devices, 5,000 tool calls and 50 GB per month. Pro: unlimited calls for normal use under a fair-use ceiling (50 devices, 500 GB per month, 600 requests per minute), paid by Pix (manually or through the payment operator Mercado Pago, which receives your account email); monthly, semiannual and yearly plans can be a card subscription that renews by itself when available, which you can cancel any time, and whoever prefers Pix pays each period by Pix with a reminder before it ends. Invoices are issued on request through support. Infinito: one-time payment for Pro while the service exists, personal, limited to 5 licenses ever, with 90 days notice if the service ends. Full refund within 7 days of payment.</li>
-<li><b>Your account.</b> You are responsible for your password and for what you connect. Only install the agent on computers you own or are authorized to use.</li>
-<li><b>Acceptable use.</b> Don't use Kukylink to access other people's computers without consent, to monitor anyone, to distribute malware, or for anything illegal.</li>
-<li><b>AI actions.</b> Actions in the shared folder are requested by you or the assistant you connected. Editing can be turned off and deletions go to a recoverable trash. Keep backups of important files.</li>
-<li><b>Availability.</b> We may change, suspend or end the service, or accounts that break these terms.</li>
-<li><b>Liability.</b> To the extent permitted by law, Kuky Solutions is not liable for data loss or indirect damages.</li>
-<li><b>Law.</b> Laws of Brazil.</li></ol></section>`});
+</section>`});
 }
 
 export function supportPage(user, {sent, error, csrf} = {}) {
@@ -578,9 +578,9 @@ export function supportPage(user, {sent, error, csrf} = {}) {
 <div class="dcbox"><div><b>O jeito mais rápido: nosso Discord</b><p>Relate bugs em <b>#bugs</b>, tire dúvidas com a Drippy em <b>#suporte</b> (ela responde na hora e abre ticket com a equipe) e converse com a comunidade.</p></div><a class="btn" href="/discord">Entrar no Discord</a></div>
 ${sent ? '<p class="flash">Mensagem enviada. Respondemos pelo e-mail informado.</p>' : ''}${error ? `<p class="alert">${esc(error)}</p>` : ''}
 <details><summary><b>Perguntas frequentes</b></summary><ul class="ticks">
-<li><b>O computador aparece offline.</b> Rode <code>${esc(CMD)} status</code> nele. Se estiver parado, use <code>start</code>.</li>
-<li><b>A IA diz que não pode editar.</b> A edição está desligada nesse computador; ligue com <code>${esc(CMD)} edicao on</code>.</li>
-<li><b>Como remover tudo?</b> Rode <code>${esc(CMD)} desinstalar</code> no computador e apague a conta no painel.</li>
+<li><b>O computador aparece offline.</b> Rode isto nele e, se estiver parado, troque <code>status</code> por <code>start</code>:${copy(CMD + ' status')}</li>
+<li><b>A IA diz que não pode editar.</b> A edição está desligada nesse computador; ligue com:${copy(CMD + ' edicao on')}</li>
+<li><b>Como remover tudo?</b> Rode no computador e depois apague a conta no painel:${copy(CMD + ' desinstalar')}</li>
 <li><b>Recuperar um arquivo apagado:</b> ele está em <code>.kukylink-lixeira</code> dentro da pasta.</li></ul></details>
 <form method="post" action="/suporte" class="form">${user && csrf ? `<input type="hidden" name="_csrf" value="${esc(csrf)}">` : ''}
 <label>Nome<input name="nome" maxlength="60" value="${esc(user?.name || '')}"></label>

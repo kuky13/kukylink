@@ -149,7 +149,7 @@ function stats() {
 // ---------- accounts ----------
 const safeNext = n => (typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : '/painel');
 
-app.get('/entrar', (req, res) => req.user ? res.redirect(303, safeNext(req.query.voltar)) : res.send(V.loginPage({next: safeNext(req.query.voltar)})));
+app.get('/entrar', (req, res) => req.user ? res.redirect(303, safeNext(req.query.voltar)) : res.send(V.loginPage({next: safeNext(req.query.voltar), note: req.query.voltar && safeNext(req.query.voltar) !== '/painel' ? 'Entre para continuar: essa página é só para quem tem conta.' : ''})));
 app.post('/entrar', (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), next = safeNext(req.body.voltar);
   if (limited('login:' + req.ip, 20, 900e3) || limited('login:' + email, 8, 900e3))
@@ -657,7 +657,7 @@ const admins = () => db.prepare('SELECT id FROM users WHERE is_admin=1 AND disab
 const userByEmail = e => db.prepare('SELECT id, email FROM users WHERE lower(email)=lower(?)').get(String(e || '').trim());
 app.get('/planos', (req, res) => {
   const u = req.user && req.user.age === 'ok' ? req.user : null;
-  res.send(V.plansPage({user: u, csrf: req.csrf, t: u ? P.tier(u.id) : null, used: u ? P.callsUsed(u.id) : 0, left: P.infinitoLeft(), error: req.query.erro ? String(req.query.erro).slice(0, 200) : null}));
+  res.send(V.plansPage({user: u, csrf: req.csrf, t: u ? P.tier(u.id) : null, used: u ? P.callsUsed(u.id) : 0, left: P.infinitoLeft(), chosen: Object.hasOwn(P.PLANS, String(req.query.plano)) ? String(req.query.plano) : '', error: req.query.erro ? String(req.query.erro).slice(0, 200) : null}));
 });
 app.post('/planos/:plan/assinar', requireUser, checkCsrf, (req, res) => {
   const r = P.createOrder(req.user.id, req.params.plan);

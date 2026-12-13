@@ -90,7 +90,7 @@ try:
     # ---------- gateway off: manual Pix exactly as before ----------
     ana, ana_em, ana_id = signup('ana')
     s, _, p = req(ana, 'GET', '/planos')
-    check('semanal custa R$ 9,90', 'R$\xa09,90' in p and '65% OFF' in p, re.findall(r'\d+% OFF', p))
+    check('semanal custa R$ 9,90', 'R$\xa09,90' in p and '/semana' in p, re.findall(r'\d+% OFF', p))
     check('FAQ: nota fiscal pelo suporte', 'Preciso de nota fiscal?' in p and 'É só pedir pelo <a href="/suporte">suporte</a>' in p)
     s, h, _ = req(ana, 'POST', '/planos/mensal/assinar', {'_csrf': csrf_of(p)})
     check('desligado: assinar vai para o Pix manual', s == 303 and '/planos/pedido/' in h['Location'], h.get('Location'))

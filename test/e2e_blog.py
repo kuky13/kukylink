@@ -108,7 +108,7 @@ check('capa com caminho inválido é descartada', 'capa:' not in open(os.path.jo
 # /planos lists the perk; menu has the link
 s, _, p = req(anon, 'GET', '/planos')
 check('/planos cita a Oficina no Pro', 'Oficina</a>: posts e canal exclusivos' in p)
-check('menu tem o link Oficina', '<a href="/oficina">Oficina</a>' in p)
+check('menu tem o link Dicas Pro', '<a href="/oficina">Dicas Pro</a>' in p)
 
 for f in ['e2e-publicado.md', 'e2e-rascunho.md', 'e2e-recusar.md', 'files/anexo-e2e.txt', 'files/nao-citado.txt']:
     try: os.remove(os.path.join(DIR, f))
