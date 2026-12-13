@@ -624,7 +624,7 @@ ${limitedMode ? `<p class="big"><b data-live="vps_month">${fmtBytes(L.vps_month)
 export {guidePage} from './views-guide.mjs';
 export {devicesCard, cookieBar, cookiesPage, termsAcceptPage, dataPage} from './views-data.mjs';
 export {plansPage, orderPage, planCard, adminPlansPage} from './views-plans.mjs';
-export {drippyPage, communityPage, newsPage} from './views-drippy.mjs';
-import {drippyArt} from './views-drippy.mjs';
+export {communityPage, newsPage} from './views-community.mjs';
+import {drippyArt} from './views-community.mjs';
 import {planCard} from './views-plans.mjs';
 import {cookieBar} from './views-data.mjs';

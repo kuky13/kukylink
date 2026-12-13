@@ -5,8 +5,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomBytes, timingSafeEqual} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
 import {Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ActivityType, Events} from 'discord.js';
-import {community} from './community.mjs';
+
+// Drippy (closed source, optional): the community bot with AI, tickets and voice lives in /opt/drippybot.
+// Without it this service still does its open job: one-time codes and security notices.
+const EXT = process.env.DRIPPY_DC_EXT || '/opt/drippybot/community.mjs';
+let community = null;
+if (fs.existsSync(EXT)) { try { ({community} = await import(pathToFileURL(EXT).href)); } catch (e) { console.error('drippy: extensão não carregou:', e.message); } }
 
 const DIR = process.env.DC_DIR || '/var/lib/kukylink-dc';
 const PORT = Number(process.env.DC_PORT || 18791);
@@ -15,10 +21,6 @@ fs.mkdirSync(DIR, {recursive: true, mode: 0o700});
 if (!fs.existsSync(TOKEN_FILE)) fs.writeFileSync(TOKEN_FILE, randomBytes(32).toString('base64url'), {mode: 0o600});
 const TOKEN = Buffer.from(fs.readFileSync(TOKEN_FILE, 'utf8').trim());
 const ORANGE = 0xff6a00;
-// Drippy's look: avatar and banner change by themselves about every other day, at a random hour.
-const LOOK = path.join(path.dirname(new URL(import.meta.url).pathname), 'look'), LOOK_FILE = path.join(DIR, 'look.json');
-const readLook = () => { try { return JSON.parse(fs.readFileSync(LOOK_FILE, 'utf8')); } catch { return {}; } };
-
 let client = null, state = 'unconfigured', lastError = null, conf = null, limitedIntents = false, siteBase = '';
 const sentLog = [];
 const readConf = () => { try { return JSON.parse(fs.readFileSync(CONF_FILE, 'utf8')); } catch { return null; } };
@@ -31,17 +33,19 @@ async function start() {
   // Message Content and Server Members are privileged: they must be switched on in the Developer Portal. Without them
   // the bot still runs (codes, notices, buttons, tickets) and Drippy answers when mentioned.
   const base = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages];
+  for (const i of com?.intents || []) if (GatewayIntentBits[i]) base.push(GatewayIntentBits[i]);
   const c = new Client({intents: limitedIntents ? base : [...base, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers]});
   client = c;
   c.once('clientReady', () => {
     if (c !== client) return;
     state = 'open';
-    c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: '🧡 Drippy de plantão no Kukylink'}], status: 'online'});
-    setTimeout(() => lookTick().catch(() => {}), 30e3);
+    if (com?.onReady) com.onReady(c); else c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: 'Kukylink'}], status: 'online'});
   });
-  c.on(Events.MessageCreate, m => com.onMessage(m).catch(e => console.error('message', e.message)));
-  c.on(Events.InteractionCreate, i => com.onInteraction(i));
-  c.on(Events.GuildMemberAdd, m => com.onMemberAdd(m).catch(() => {}));
+  if (com) {
+    c.on(Events.MessageCreate, m => com.onMessage(m).catch(e => console.error('message', e.message)));
+    c.on(Events.InteractionCreate, i => com.onInteraction(i));
+    c.on(Events.GuildMemberAdd, m => com.onMemberAdd(m).catch(() => {}));
+  }
   c.on('error', e => { lastError = String(e?.message || e); });
   c.on('shardDisconnect', () => { if (c === client) state = 'connecting'; });
   c.on('shardResume', () => { if (c === client) state = 'open'; });
@@ -52,34 +56,8 @@ async function start() {
 }
 async function stop() { const c = client; client = null; try { await c?.destroy(); } catch {} }
 
-async function changeLook() {
-  if (state !== 'open' || !client?.user) throw Object.assign(new Error('O bot do Discord não está online.'), {status: 503});
-  const ls = d => { try { return fs.readdirSync(path.join(LOOK, d)).filter(f => /\.(jpe?g|png|webp)$/.test(f)); } catch { return []; } };
-  const avatars = ls('avatar'), banners = ls('banner'), lk = readLook();
-  if (!avatars.length) throw new Error('Sem imagens em discord/look/avatar.');
-  const pool = avatars.filter(f => f !== lk.avatar), avatar = pool[Math.floor(Math.random() * pool.length)] || avatars[0];
-  // the banner shows another pose and another background than the avatar, so the profile does not look copied
-  const [pose, bg] = avatar.replace(/\.\w+$/, '').split('--'), BG = {'01-Selfie': '01', '04-Turquesa': '02', '03-Violeta': '03', '05-Laranja': '04', '02-Cobalto': '05', '09-Coral': '06', '10-Aurora': '07', '07-Lua': '08', '08-Nebulosa': '09', '06-Saturno': '10'};
-  const other = banners.filter(f => !f.includes(pose) && !f.startsWith(BG[bg] + '-') && f !== lk.banner);
-  const bpool = other.length ? other : banners.filter(f => !f.includes(pose));
-  const banner = bpool[Math.floor(Math.random() * bpool.length)];
-  await client.user.setAvatar(fs.readFileSync(path.join(LOOK, 'avatar', avatar)));
-  if (banner) await new Promise(r => setTimeout(r, 3000)).then(() => client.user.setBanner(fs.readFileSync(path.join(LOOK, 'banner', banner)))).catch(e => console.error('banner', e.message));
-  // next change: between 20 and 44 hours from now (some days yes, some days no)
-  const next = Date.now() + (20 + Math.random() * 24) * 3600e3;
-  fs.writeFileSync(LOOK_FILE, JSON.stringify({avatar, banner, at: Date.now(), next}), {mode: 0o600});
-  return {avatar, banner, next};
-}
-async function lookTick() {
-  const lk = readLook();
-  if (lk.next && Date.now() < lk.next) return;
-  try { await changeLook(); }
-  catch (e) { console.error('look', e.message); fs.writeFileSync(LOOK_FILE, JSON.stringify({...lk, next: Date.now() + 3600e3}), {mode: 0o600}); }
-}
-setInterval(() => lookTick().catch(() => {}), 1800e3).unref();
-
 function guild() { return conf?.guild ? client?.guilds.cache.get(conf.guild) : null; }
-const com = community({dir: DIR, getClient: () => client, getGuild: guild, base: () => siteBase});
+const com = community ? community({dir: DIR, getClient: () => client, getGuild: guild, base: () => siteBase}) : null;
 
 async function send(b) {
   if (state !== 'open' || !client) throw Object.assign(new Error('O bot do Discord não está online.'), {status: 503});
@@ -145,7 +123,7 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/status') {
       const g = guild();
       return out(200, {state, error: lastError, tag: client?.user?.tag || null, id: client?.user?.id || null, guild: conf?.guild || null, guildName: g?.name || null,
-        inGuild: conf?.guild ? !!g : null, limitedIntents, community: com.info()});
+        inGuild: conf?.guild ? !!g : null, limitedIntents, community: com?.info() || null});
     }
     if (req.method === 'POST' && req.url === '/config') {
       const b = await body(req), token = String(b.token || '').trim(), g = String(b.guild || '').trim();
@@ -160,15 +138,11 @@ http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.url === '/send') { await send(await body(req)); return out(200, {ok: true}); }
     const ready = () => { if (state !== 'open' || !guild()) throw Object.assign(new Error('O bot do Discord não está online ou não está no servidor.'), {status: 503}); };
-    if (req.method === 'POST' && req.url === '/setup') { ready(); const b = await body(req); siteBase = b.base || siteBase; return out(200, await com.setup()); }
-    if (req.method === 'POST' && req.url === '/announce') { ready(); const b = await body(req); siteBase = b.base || siteBase; return out(200, await com.announce(b)); }
-    if (req.method === 'POST' && req.url === '/version') { ready(); return out(200, await com.versionChannel((await body(req)).version)); }
-    if (req.method === 'POST' && req.url === '/look') return out(200, await changeLook());
-    if (req.method === 'GET' && req.url === '/look') return out(200, readLook());
-    if (req.method === 'POST' && req.url === '/roles') { ready(); return out(200, await com.roles(await body(req))); }
-    if (req.method === 'GET' && req.url === '/tickets') return out(200, {tickets: com.tickets()});
-    let m;
-    if (req.method === 'POST' && (m = /^\/tickets\/(\d{15,22})$/.exec(req.url))) { ready(); return out(200, await com.reply(m[1], await body(req))); }
+    // everything else belongs to Drippy, when installed
+    if (com?.http) {
+      const r = await com.http(req.method, req.url, () => body(req), {ready, setBase: v => { if (v) siteBase = v; }});
+      if (r !== undefined) return out(200, r);
+    }
     if (req.method === 'POST' && req.url === '/join') { await join(await body(req)); return out(200, {ok: true}); }
     out(404, {error: 'not found'});
   } catch (e) { out(e.status || 500, {error: e.message || String(e)}); }

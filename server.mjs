@@ -22,7 +22,8 @@ import {place} from './src/geo.mjs';
 import {startBackups, listBackups, KEEP_DAYS} from './src/backup.mjs';
 import {TERMS_UPDATED} from './src/db.mjs';
 import * as P from './src/plans.mjs';
-import {mountDrippy, startDrippy, syncRoles} from './src/drippy.mjs';
+import {mountCommunity, loadDrippy, syncRoles} from './src/community.mjs';
+import {dcCall, dcStatus} from './src/security.mjs';
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -97,7 +98,6 @@ app.get(['/privacidade', '/privacy'], (req, res) => res.send(V.privacyPage(req.u
 app.get(['/termos', '/terms'], (req, res) => res.send(V.termsPage(req.user)));
 app.get(['/guia', '/docs'], (req, res) => res.send(V.guidePage(req.user)));
 startBackups();
-startDrippy();
 // ---------- "pague um cafezinho" (Pix donation) ----------
 const PIX_QR = 'data:image/svg+xml;base64,' + Buffer.from(await QRCode.toString(PIX_CODE, {type: 'svg', margin: 1})).toString('base64');
 for (const p of ['/cafe', '/pix', '/doar']) app.get(p, (req, res) => res.send(V.cafePage(req.user, {qr: PIX_QR, code: PIX_CODE, pix: PIX})));
@@ -524,7 +524,9 @@ app.all(['/mcp', '/mcp/avancado'], mcpAuth, (_q, r) => r.status(405).set('Allow'
 mountOAuth(app);
 mountSocial(app, {signup: SIGNUP});
 mountAccount(app);
-mountDrippy(app);
+mountCommunity(app);
+// Drippy (closed source, optional): /drippy panel, Discord update cards, roles and knowledge base
+await loadDrippy(app, {db, audit, requireUser, requireAdmin, checkCsrf, BASE, dcCall, dcStatus, getSetting: T.getSetting, setSetting: T.setSetting, VERSION, P, V});
 
 // ---------- plans ----------
 const admins = () => db.prepare('SELECT id FROM users WHERE is_admin=1 AND disabled=0').all();
