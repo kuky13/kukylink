@@ -46,7 +46,7 @@ ${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? ''
 <tr><td>Bloqueio no fim da franquia</td><td>Sim, até o dia 1º</td><td><b>Não existe</b></td></tr></table>
 <p>Os recursos do app são os mesmos nos dois: ler, achar, editar e organizar arquivos, comandos com sua aprovação e modo admin.</p>
 <p class="fair"><b>Ilimitado com uso justo:</b> para uso normal, você nunca vai sentir limite. Se o uso for exagerado (automação pesada sem parar, revenda de acesso, abuso), existe um teto alto para proteger o servidor de todos (${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto). Antes de limitar, a gente avisa.</p>
-</div></details></span>`, 'Servidor hospedado e cuidado por nós'])}</div>
+</div></details></span>`, 'Servidor hospedado e cuidado por nós', '<a href="/oficina">Oficina</a>: posts e canal exclusivos'])}</div>
 <div class="procards">${card('semanal')}${card('mensal', 'MAIS POPULAR', 'pop')}${card('semestral')}${card('anual', 'MELHOR OFERTA RECORRENTE', 'best')}</div></div>
 <article class="plan infinito"><span class="ptag gold">∞ ILIMITADO PARA SEMPRE · ${INFINITO_TOTAL} VAGAS</span><h3>INFINITO</h3>
 <p class="lead">Compre uma vez. Aproveite enquanto o Kukylink existir.</p>
