@@ -417,3 +417,11 @@ const isLoginForm = f => /^\/(entrar|criar-conta)(\/|$)/.test(new URL(f.action, 
     go();
   }
 })();
+
+// "?" popups: close with the X, Esc, or a tap outside
+document.addEventListener('click', e => {
+  const x = e.target.closest('.qclose');
+  if (x) { e.preventDefault(); x.closest('details').open = false; return; }
+  for (const d of document.querySelectorAll('details.qhelp[open]')) if (!d.contains(e.target)) d.open = false;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const d of document.querySelectorAll('details.qhelp[open]')) d.open = false; });

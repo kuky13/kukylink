@@ -21,7 +21,7 @@ export function plansPage({user, csrf, t, used, left, error}) {
     return `<article class="plan ${cls}">${tag ? `<span class="ptag">${tag}</span>` : ''}<h3>${p.name}</h3>
 <p class="price">${brl(p.price)}</p>
 <p class="muted small">${k === 'semanal' ? `7 dias · ${brl(Math.round(p.price / 7))} por dia` : `${p.days} dias${s.perMonth ? ` · ${brl(s.perMonth)}/mês` : ' de acesso'}`}</p>
-${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><p class="freedays"><b>Equivale a ${s.freeDays} dias grátis</b><span>${p.days} dias no plano Semanal sairiam ${brl(s.full)}</span></p>` : '<p class="save none">Para testar sem compromisso</p>'}
+${s ? `<p class="save"><span class="off">${s.pct}% OFF</span> Economize ${brl(s.save)}</p><p class="freedays"><b>Você paga ${s.paidDays} dias e usa ${p.days}</b><span>No Semanal, ${brl(p.price)} dariam só ${s.paidDays} dias</span></p>` : '<p class="save none">Para testar sem compromisso</p>'}
 ${buy(user, csrf, k, t?.pro && !t.lifetime ? 'Renovar' : 'Assinar', k === 'mensal' ? '' : 'ghost')}</article>`;
   };
   return layout({title: 'Planos', user: user && {...user, csrf}, wide: true, body: `<section class="plans-hero"><h1>Escolha seu plano</h1>
@@ -33,7 +33,7 @@ ${error ? `<p class="alert">${esc(error)}</p>` : ''}</section>
 ${li([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês`, 'Todos os recursos do app', 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
 ${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? '' : '<a class="btn ghost" href="/criar-conta">Começar grátis</a>'}</article>
 <div class="pro"><div class="prohead"><h2>Pro</h2>${li(['<b>Chamadas sem limite</b> para uso normal', `Até ${P.devices} aparelhos`, `<span class="withq">Tudo do Free, mas sem limites <details class="qhelp"><summary aria-label="O que muda do Free para o Pro?">?</summary><div class="qpop">
-<b>O que muda do Free para o Pro</b>
+<div class="qtop"><b>O que muda do Free para o Pro</b><button type="button" class="qclose" aria-label="Fechar">×</button></div>
 <table><tr><th></th><th>Free</th><th>Pro</th></tr>
 <tr><td>Chamadas de ferramentas</td><td>${n(F.calls)} por mês</td><td><b>Sem limite</b></td></tr>
 <tr><td>Aparelhos conectados</td><td>${F.devices}</td><td><b>Até ${P.devices}</b></td></tr>
@@ -57,7 +57,7 @@ ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Ku
 <section class="card narrow prose plansfaq"><h2>Perguntas rápidas</h2>
 <details class="faq"><summary>Como pago?</summary><p>Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.</p></details>
 <details class="faq"><summary>O Pro é ilimitado mesmo?</summary><p>Para uso normal, sim: chamadas sem limite e sem bloqueio no fim do mês. Se o uso for exagerado, existe um teto bem alto para proteger o servidor de todos: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p></details>
-<details class="faq"><summary>O que são os "dias grátis"?</summary><p>É quanto você economiza, contado em dias. Exemplo: 30 dias no plano Semanal custariam ${brl(savings('mensal').full)}. No Mensal você paga ${brl(PLANS.mensal.price)}, então é como se ganhasse ${savings('mensal').freeDays} dias de graça.</p></details>
+<details class="faq"><summary>Por que os planos maiores valem mais a pena?</summary><p>Porque o seu dinheiro rende mais. Com ${brl(PLANS.mensal.price)}, o Semanal daria só ${savings('mensal').paidDays} dias. No Mensal, o mesmo valor dá ${PLANS.mensal.days} dias. Quanto maior o plano, mais tempo você usa pagando menos por dia.</p></details>
 <details class="faq"><summary>Achou um bug ou tem dúvida?</summary><p>Fale com a gente no <a href="/discord">Discord</a>: a Drippy responde na hora e a equipe acompanha os bugs.</p></details>
 <details class="faq"><summary>O que acontece no fim do período?</summary><p>A conta volta para o Free. Nada é apagado.</p></details>
 <details class="faq"><summary>O que significa vitalício no Infinito?</summary><p>Acesso Pro enquanto o serviço Kukylink existir, não pela vida toda do comprador. Se um dia o serviço fechar, avisamos com pelo menos 90 dias de antecedência, e o código continua aberto para você hospedar o seu.</p></details>

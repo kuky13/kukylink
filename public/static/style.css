@@ -475,3 +475,6 @@ textarea{width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l
 /* the Pro "?" opens as a sheet at the bottom on phones, so nothing is cut */
 @media(max-width:700px){.qpop{position:fixed;left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:72vh;overflow:auto;z-index:80}}
 @media(max-width:700px){.qpop table{table-layout:fixed;font-size:12.5px}.qpop th:first-child,.qpop td:first-child{width:40%}.qpop td,.qpop th{overflow-wrap:anywhere;padding:5px 3px}}
+.qtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.qclose{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--t);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;transition:background .2s,transform .2s}
+.qclose:hover{background:#ffffff14}.qclose:active{transform:scale(.92)}
