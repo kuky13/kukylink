@@ -15,7 +15,7 @@ const MSG = {
   'recuperado': ['ok', 'Acesso recuperado. A verificação em 2 etapas foi desligada: ative de novo abaixo.'],
   'poucos-codigos': ['err', 'Restam poucos códigos de recuperação. Gere novos abaixo.'],
   'codigo-incorreto': ['err', 'Código incorreto ou expirado.'], 'canal-invalido': ['err', 'Escolha uma das opções.'],
-  'salvo': ['ok', 'Configuração salva.'], 'ultimo-metodo': ['err', 'Esse é o único jeito de entrar na sua conta. Ligue outro (ou crie uma senha) antes de desligar.'],
+  'admin2fa': ['err', 'A área de administração exige verificação em 2 etapas. Ative o aplicativo autenticador abaixo e volte.'], 'salvo': ['ok', 'Configuração salva.'], 'ultimo-metodo': ['err', 'Esse é o único jeito de entrar na sua conta. Ligue outro (ou crie uma senha) antes de desligar.'],
   'google-ligado': ['ok', 'Google ligado. Agora você pode entrar com ele.'], 'discord-ligado': ['ok', 'Discord ligado. Agora você pode entrar com ele e receber códigos e avisos por lá.'],
   'google-desligado': ['ok', 'Google desligado da sua conta.'], 'discord-desligado': ['ok', 'Discord desligado da sua conta.'],
   'avisos-salvos': ['ok', 'Pronto. Os avisos vão chegar nos canais marcados.'], 'avisos-minimo': ['err', 'Pelo menos um canal precisa ficar ligado, então deixamos o e-mail.'],

@@ -283,6 +283,7 @@ function myData(uid) {
 app.get('/painel/dados', requireAccount, (req, res) => res.send(V.dataPage({user: req.user, csrf: req.csrf, d: myData(req.user.id), flash: (f => (flashes.delete(req.csrf), typeof f === 'string' ? f : null))(flashes.get(req.csrf))})));
 // Data portability (LGPD art. 18): everything tied to the account, minus passwords, secrets and token hashes.
 app.get('/painel/dados/baixar', requireAccount, (req, res) => {
+  exportWatch(req, 'meus_dados', 8);
   const uid = req.user.id, SECRET = /pass|secret|token|hash|csrf|totp|key|code|seal|^id$/i;
   const clean = rows => rows.map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !SECRET.test(k))
     .map(([k, v]) => [k, /(_at|_seen|ts|last_used|expires|since|until)$/.test(k) && typeof v === 'number' && v > 1e12 ? new Date(v).toISOString() : v])));
@@ -725,13 +726,13 @@ app.post('/admin/planos/dar', requireUser, requireAdmin, checkCsrf, (req, res) =
   if (!u) { flash(req, 'Conta não encontrada.'); return res.redirect(303, '/admin/planos'); }
   const r = P.grantPlan(u.id, String(req.body.plano));
   if (!r || r.error) flash(req, r?.error || 'Plano inválido.');
-  else { audit(req.user.id, null, 'admin_plano_dado', `${u.email} ${req.body.plano}`, 'ok'); planDone(u.id, String(req.body.plano), r.until); flash(req, `Plano ${req.body.plano} dado para ${u.email}.`); }
+  else { audit(req.user.id, null, 'admin_plano_dado', `usuario ${u.id} ${String(req.body.plano).slice(0, 20)}`, 'ok'); planDone(u.id, String(req.body.plano), r.until); flash(req, `Plano ${req.body.plano} dado para ${u.email}.`); }
   res.redirect(303, '/admin/planos');
 });
 app.post('/admin/planos/encerrar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const u = userByEmail(req.body.email);
   if (!u) flash(req, 'Conta não encontrada.');
-  else { P.endPlan(u.id); syncRoles(u.id); audit(req.user.id, null, 'admin_plano_encerrado', u.email, 'ok'); flash(req, `${u.email} voltou para o Free.`); }
+  else { P.endPlan(u.id); syncRoles(u.id); audit(req.user.id, null, 'admin_plano_encerrado', `usuario ${u.id}`, 'ok'); flash(req, `${u.email} voltou para o Free.`); }
   res.redirect(303, '/admin/planos');
 });
 
@@ -754,8 +755,20 @@ app.get('/admin/trafego', requireUser, requireAdmin, (req, res) => {
   res.send(V.trafficPage({user: req.user, csrf: req.csrf, r: T.report(period), online: {on: st.online, total: st.devices}, saved: req.query.ok === '1'}));
 });
 app.get('/admin/trafego.json', requireUser, requireAdmin, (_q, res) => res.json(T.liveStats()));
+// Mass-export watch (privacy checklist): every export of personal data is audited by who and what (never the content), and when someone
+// exports too often in one hour, every admin gets a notice (at most one per hour).
+let lastExportAlert = 0;
+function exportWatch(req, what, perHour) {
+  audit(req.user.id, null, 'dados_exportados', what, 'ok');
+  const n = db.prepare("SELECT count(*) n FROM audit WHERE action='dados_exportados' AND user_id=? AND ts>?").get(req.user.id, now() - 3600e3).n;
+  if (n < perHour || now() - lastExportAlert < 3600e3) return;
+  lastExportAlert = now(); audit(req.user.id, null, 'alerta_exportacao', what + ' x' + n, 'ok');
+  for (const a of db.prepare('SELECT id FROM users WHERE is_admin=1 AND disabled=0').all())
+    notify(getUserSec(a.id) || a, 'Kukylink: muitas exportações de dados', `A conta ${req.user.id.slice(0, 8)} exportou dados (${what}) ${n} vezes na última hora. Confira em Admin, Tráfego, ou na tabela de auditoria. Se não foi você nem alguém da equipe, troque as senhas e encerre as sessões.`).catch(() => {});
+}
 app.get('/admin/trafego.csv', requireUser, requireAdmin, (req, res) => {
   const period = Math.min(Math.max(Number(req.query.periodo) || 30, 1), 400);
+  exportWatch(req, 'trafego.csv', 3);
   res.set({'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="kukylink-trafego-${period}d.csv"`}).send(T.csv(period));
 });
 app.post('/admin/trafego/config', requireUser, requireAdmin, checkCsrf, (req, res) => {

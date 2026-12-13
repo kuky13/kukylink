@@ -86,6 +86,9 @@ export const AI_ACTIONS = ['list_directory', 'read_file', 'file_info', 'search_f
 // Older versions stored those details: wipe them once at startup.
 db.prepare(`UPDATE audit SET detail=NULL WHERE detail IS NOT NULL AND action IN (${AI_ACTIONS.map(() => '?').join(',')})`).run(...AI_ACTIONS);
 
+// Privacy: older audit rows kept an e-mail in the detail of some admin actions; wipe it once at startup.
+db.prepare("UPDATE audit SET detail=NULL WHERE detail LIKE '%@%' AND action IN ('admin_plano_dado','admin_plano_encerrado')").run();
+
 export function audit(user_id, device_id, action, detail, outcome) {
   if (AI_ACTIONS.includes(action)) detail = null;
   db.prepare('INSERT INTO audit VALUES(?,?,?,?,?,?)')
