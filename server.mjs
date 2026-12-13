@@ -309,17 +309,17 @@ app.post('/idade/apagar', checkCsrf, (req, res) => {
 // === FRENTE D === automatic billing (Asaas), Drippy reminders and the cafezinho. Off without the key: manual Pix stays as is.
 // Placed before the dashboard and plan routes so these handlers run first and fall through (next) when the gateway is off.
 app.post('/planos/:plan/assinar', requireUser, checkCsrf, (req, res, next) =>
-  Bill.enabled() && P.PLANS[req.params.plan] ? res.redirect(303, `/pagamentos/${req.params.plan}/dados`) : next());
+  Bill.enabled() && Object.hasOwn(P.PLANS, req.params.plan) ? res.redirect(303, `/pagamentos/${req.params.plan}/dados`) : next());
 app.get('/planos/pedido/:id', requireUser, (req, res, next) => { const id = Bill.paymentForOrder(req.params.id, req.user.id); id ? res.redirect(303, '/pagamentos/p/' + id) : next(); });
 const fmtCpf = d => d ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '';
 app.get('/pagamentos/:plan/dados', requireUser, (req, res) => {
-  if (!Bill.enabled() || !P.PLANS[req.params.plan]) return res.redirect(303, '/planos');
+  if (!Bill.enabled() || !Object.hasOwn(P.PLANS, req.params.plan)) return res.redirect(303, '/planos');
   const c = Bill.getCustomer(req.user.id);
   res.send(VBill.dataPage({user: req.user, csrf: req.csrf, plan: req.params.plan, name: c?.name || req.user.name, cpf: fmtCpf(c?.cpf)}));
 });
 app.post('/pagamentos/:plan/dados', requireUser, checkCsrf, async (req, res) => {
   const plan = req.params.plan;
-  if (!Bill.enabled() || !P.PLANS[plan]) return res.redirect(303, '/planos');
+  if (!Bill.enabled() || !Object.hasOwn(P.PLANS, plan)) return res.redirect(303, '/planos');
   const again = (error, field) => res.status(400).send(VBill.dataPage({user: req.user, csrf: req.csrf, plan, name: String(req.body.nome || '').slice(0, 100), cpf: String(req.body.cpf || '').slice(0, 14), error, field}));
   if (limited('checkout:' + req.user.id, 10, 3600e3)) return again('Muitas tentativas. Tente de novo daqui a uma hora.');
   const r = await Bill.checkout(req.user, plan, req.body.nome, req.body.cpf);

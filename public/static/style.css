@@ -605,3 +605,9 @@ label.check input{flex:none;width:20px;height:20px;accent-color:var(--o)}
 .billband.cafe{background:transparent;border:1px dashed var(--line);color:var(--m)}
 .billband form{margin:0}.billband .btn.sm,.billband .link{min-height:44px}
 .billing-form .form input{font-size:16px}.waitnote{text-align:center}
+/* phone menu, final: one light row (no boxed pill that wraps); if it ever overflows it scrolls sideways */
+@media(max-width:520px){
+  .pillnav{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;scrollbar-width:none;background:none;border:0;box-shadow:none;padding:0;gap:2px;width:100%}
+  .pillnav::-webkit-scrollbar{display:none}
+  .pillnav a{flex:none;padding-left:12px;padding-right:12px;white-space:nowrap}
+}

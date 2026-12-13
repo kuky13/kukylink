@@ -93,7 +93,7 @@ export const paymentForOrder = (oid, uid) => db.prepare('SELECT id FROM billing_
 
 export async function checkout(user, plan, name, cpfIn) {
   if (!G.enabled()) return {error: 'O pagamento automático está desligado agora.'};
-  if (!P.PLANS[plan]) return {error: 'Plano não encontrado.'};
+  if (!Object.hasOwn(P.PLANS, plan)) return {error: 'Plano não encontrado.'};
   name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 100);
   const cpf = validCpf(cpfIn);
   if (name.length < 3 || !/\s/.test(name)) return {error: 'Escreva seu nome completo, como no documento.', field: 'nome'};

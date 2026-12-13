@@ -58,7 +58,7 @@ export const today = () => new Date().toLocaleDateString('sv-SE', {timeZone: 'Am
 // Attachments: only files referenced by the post (body or cover) can be downloaded through it.
 export function attachment(p, name) {
   if (!p || !okFile(name)) return null;
-  const refd = p.capa === name || p.body.includes('files/' + name);
+  const refd = p.capa === name || new RegExp('files/' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.-])').test(p.body); // the exact file, not a longer name that starts the same
   if (!refd) return null;
   const f = path.join(FILES_DIR, name);
   if (path.dirname(f) !== FILES_DIR) return null;
