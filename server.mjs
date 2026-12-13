@@ -27,6 +27,9 @@ import {dcCall, dcStatus} from './src/security.mjs';
 import {DRIPPY_IMG} from './src/security.mjs'; // frente B: Drippy pictures for friendly notices
 import * as B from './src/blog.mjs'; // FRENTE C
 import * as VB from './src/views-blog.mjs'; // FRENTE C
+import * as Bill from './src/billing.mjs'; // FRENTE D
+import * as AsaasGw from './src/gateway-asaas.mjs';
+import * as VBill from './src/views-billing.mjs'; // FRENTE D
 
 const PORT = Number(process.env.PORT || 18771);
 const SIGNUP = (process.env.KUKYLINK_SIGNUP || process.env.DRIPPY_SIGNUP) === 'open' ? 'open' : 'invite';
@@ -89,6 +92,7 @@ app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads',
   setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
 }));
 app.use('/node/result', express.json({limit: '8mb'}));
+app.use('/pagamentos/webhook', express.json({limit: '32kb'})); // FRENTE D: Asaas webhook, small body
 app.use(express.json({limit: '3mb'}));
 app.use(express.urlencoded({extended: false, limit: '64kb'}));
 app.use(loadSession);
@@ -301,6 +305,85 @@ app.post('/idade/apagar', checkCsrf, (req, res) => {
   deleteAccount(req.user.id); endSession(req, res);
   res.send(V.errorPage('Conta apagada', 'Sua conta e todos os dados dela foram apagados.'));
 });
+
+// === FRENTE D === automatic billing (Asaas), Drippy reminders and the cafezinho. Off without the key: manual Pix stays as is.
+// Placed before the dashboard and plan routes so these handlers run first and fall through (next) when the gateway is off.
+app.post('/planos/:plan/assinar', requireUser, checkCsrf, (req, res, next) =>
+  Bill.enabled() && P.PLANS[req.params.plan] ? res.redirect(303, `/pagamentos/${req.params.plan}/dados`) : next());
+app.get('/planos/pedido/:id', requireUser, (req, res, next) => { const id = Bill.paymentForOrder(req.params.id, req.user.id); id ? res.redirect(303, '/pagamentos/p/' + id) : next(); });
+const fmtCpf = d => d ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '';
+app.get('/pagamentos/:plan/dados', requireUser, (req, res) => {
+  if (!Bill.enabled() || !P.PLANS[req.params.plan]) return res.redirect(303, '/planos');
+  const c = Bill.getCustomer(req.user.id);
+  res.send(VBill.dataPage({user: req.user, csrf: req.csrf, plan: req.params.plan, name: c?.name || req.user.name, cpf: fmtCpf(c?.cpf)}));
+});
+app.post('/pagamentos/:plan/dados', requireUser, checkCsrf, async (req, res) => {
+  const plan = req.params.plan;
+  if (!Bill.enabled() || !P.PLANS[plan]) return res.redirect(303, '/planos');
+  const again = (error, field) => res.status(400).send(VBill.dataPage({user: req.user, csrf: req.csrf, plan, name: String(req.body.nome || '').slice(0, 100), cpf: String(req.body.cpf || '').slice(0, 14), error, field}));
+  if (limited('checkout:' + req.user.id, 10, 3600e3)) return again('Muitas tentativas. Tente de novo daqui a uma hora.');
+  const r = await Bill.checkout(req.user, plan, req.body.nome, req.body.cpf);
+  if (r.error) return again(r.error, r.field);
+  audit(req.user.id, null, 'pedido_criado', plan, 'ok');
+  res.redirect(303, '/pagamentos/p/' + r.payId);
+});
+app.get('/pagamentos/p/:id', requireUser, async (req, res) => {
+  let b = Bill.myPayment(req.params.id, req.user.id);
+  if (!b) return res.status(404).send(V.errorPage('Pagamento não encontrado', 'Essa cobrança não existe ou não é da sua conta.'));
+  b = await Bill.ensureQr(b);
+  res.send(VBill.payPage({user: req.user, csrf: req.csrf, b, sub: b.sub_id ? db.prepare('SELECT mode FROM subscriptions WHERE id=?').get(b.sub_id) : null}));
+});
+app.get('/pagamentos/estado/:id', requireUser, (req, res) => res.json({status: Bill.myPayment(req.params.id, req.user.id)?.status || null}));
+app.get('/pagamentos', requireUser, (req, res) => {
+  const f = flashes.get(req.csrf); flashes.delete(req.csrf);
+  const c = Bill.getCustomer(req.user.id);
+  res.send(VBill.myBillingPage({user: req.user, csrf: req.csrf, sub: Bill.activeSub(req.user.id), pays: Bill.myPayments(req.user.id), customer: c && {name: c.name, cpf: Bill.maskCpf(c.cpf)}, msg: typeof f === 'string' ? f : null}));
+});
+app.post('/pagamentos/assinatura/cancelar', requireUser, checkCsrf, async (req, res) => {
+  const ok = await Bill.cancelMine(req.user.id);
+  if (ok) audit(req.user.id, null, 'assinatura_cancelada', '', 'ok');
+  flash(req, ok ? 'Assinatura cancelada. Você continua com o Pro até o fim do período pago.' : 'Não consegui cancelar agora. Tente de novo em instantes ou fale com o Suporte.');
+  res.redirect(303, '/pagamentos');
+});
+// Asaas webhook: shared token in the asaas-access-token header, small body, idempotent by event id.
+app.post('/pagamentos/webhook', (req, res) => {
+  if (limited('asaaswh:' + req.ip, 600, 60e3)) return res.status(429).json({error: 'muitos pedidos'});
+  if (!Bill.tokenOk(req.get('asaas-access-token'))) return res.status(401).json({error: 'token inválido'});
+  try {
+    const r = Bill.handleWebhook(req.body);
+    res.status(r.status === 'invalido' ? 400 : 200).json({ok: r.status !== 'invalido', status: r.status});
+  } catch (e) { console.error('asaas webhook', e.message); res.status(500).json({error: 'tente de novo'}); }
+});
+// Banners on the dashboard (charge to pay / cafezinho) and the cafezinho preference on the security page, added to the finished HTML.
+app.get(['/painel', '/painel/seguranca'], (req, res, next) => {
+  if (!req.user || req.user.age !== 'ok' || req.user.terms !== 'ok') return next();
+  const send = res.send.bind(res);
+  res.send = body => {
+    if (typeof body !== 'string') return send(body);
+    if (req.path === '/painel') {
+      const html = VBill.bannerHtml(Bill.banner(req.user.id), req.csrf);
+      if (html) body = body.replace(/(<main class="shell[^"]*">(?:<div id="aprovacoes"[^>]*><\/div>)?)/, m => m + html);
+    } else {
+      const i = body.indexOf('id="avisos"'), j = i < 0 ? -1 : body.indexOf('</section>', i);
+      if (j > 0) body = body.slice(0, j + 10) + VBill.cafePrefCard(req.csrf, Bill.noCafe(req.user.id)) + body.slice(j + 10);
+    }
+    return send(body);
+  };
+  next();
+});
+app.post('/painel/cafezinho/dispensar', requireUser, checkCsrf, (req, res) => { Bill.hideCafe(req.user.id); res.redirect(303, '/painel'); });
+app.post('/painel/cafezinho/preferencia', requireUser, checkCsrf, (req, res) => {
+  Bill.setNoCafe(req.user.id, req.body.nao === '1');
+  res.redirect(303, '/painel/seguranca#cafezinho');
+});
+Bill.setHooks({planDone: (uid, plan, until) => planDone(uid, plan, until)});
+setTimeout(Bill.hourly, 60e3).unref(); setInterval(Bill.hourly, 3600e3).unref();
+// Tests only (KUKYLINK_TEST_CLOCK=1, from this machine): run the hourly reminders now.
+if (Bill.testMode) app.post('/pagamentos/_teste/lembretes', async (req, res) => {
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) return res.sendStatus(404);
+  res.json(await Bill.remindersTick());
+});
+// === FIM FRENTE D ===
 
 // ---------- dashboard ----------
 function dashData(user) {
@@ -581,7 +664,7 @@ app.get('/admin/planos', requireUser, requireAdmin, (req, res) => {
 });
 const planDone = (uid, plan, until) => (syncRoles(uid), notify(getUserSec(uid), plan === 'infinito' ? 'Kukylink: sua licença Infinito está ativa' : 'Kukylink: plano Pro ativado',
   plan === 'infinito' ? `Boas-vindas à realeza! Sua licença Infinito está ativa: tudo do Pro enquanto o Kukylink existir, sem mensalidade e sem renovar nada.\n\nObrigada de coração por apoiar a gente. Agora pode usar à vontade que eu cuido do resto.`
-    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal, pode usar sem medo!\n\nNada renova sozinho: quando estiver perto de acabar, é só renovar pelo painel. Obrigada por apoiar o Kukylink!`,
+    : `Seu plano Pro ${P.PLANS[plan].name} está ativo até ${new Date(until).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'})}. Chamadas sem limite para uso normal, pode usar sem medo!\n\n${AsaasGw.enabled() ? 'Quando estiver perto de acabar, eu te aviso.' : 'Nada renova sozinho: quando estiver perto de acabar, é só renovar pelo painel.'} Obrigada por apoiar o Kukylink!`,
   {kind: 'drippy', button: {label: 'Ver meu plano', url: BASE + '/painel#plano'}, image: DRIPPY_IMG.coracao}).catch(() => {}));
 app.post('/admin/planos/:id/confirmar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const r = P.confirmOrder(req.params.id, req.user.id);

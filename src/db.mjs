@@ -61,7 +61,7 @@ addCols('users', [['terms_at', 'INTEGER']]);
 addCols('sessions', [['ip', 'TEXT'], ['ua', 'TEXT'], ['last_seen', 'INTEGER']]);
 addCols('devices', [['last_ip', 'TEXT']]);
 // Date of the current terms/privacy text: accounts that accepted before it accept once more.
-export const TERMS_UPDATED = Date.UTC(2026, 11, 13, 1, 50);
+export const TERMS_UPDATED = Date.UTC(2026, 11, 13, 10, 0);
 
 export const now = () => Date.now();
 export const hash = t => createHash('sha256').update(t).digest('hex');

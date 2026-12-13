@@ -17,7 +17,7 @@ CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id, created_at);
 
 // Prices in centavos. days null = lifetime.
 export const PLANS = {
-  semanal: {name: 'Semanal', price: 790, days: 7},
+  semanal: {name: 'Semanal', price: 990, days: 7},
   mensal: {name: 'Mensal', price: 1490, days: 30},
   semestral: {name: 'Semestral', price: 6990, days: 180},
   anual: {name: 'Anual', price: 11990, days: 360},

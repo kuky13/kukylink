@@ -1,6 +1,7 @@
 // Plans: pricing page, the Pix order page, the "Seu plano" card in the dashboard and the admin page for payments.
 import {layout, esc, csrfField, date, copy, adminTabs} from './views.mjs';
 import {PLANS, LIMITS, INFINITO_TOTAL, brl, savings, nextReset, myOrders} from './plans.mjs';
+import {enabled as autoPay} from './gateway-asaas.mjs';
 
 const n = v => Number(v).toLocaleString('pt-BR');
 const day = t => new Date(t).toLocaleDateString('pt-BR', {timeZone: 'America/Sao_Paulo'});
@@ -60,7 +61,7 @@ ${li(['Instale no seu computador ou na sua VPS', 'Sem franquia de chamadas do Ku
 <a class="btn ghost" href="https://github.com/kuky13/kukylink">Ver no GitHub</a></article>
 </div>
 <section class="card narrow prose plansfaq"><h2>Perguntas rápidas</h2>
-<details class="faq"><summary>Como pago?</summary><p>Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.</p></details>
+<details class="faq"><summary>Como pago?</summary><p>${autoPay() ? 'Por Pix, sem cartão. No Mensal, Semestral e Anual você pode ligar o Pix Automático: autoriza uma vez no app do banco e ele renova sozinho; dá para cancelar quando quiser no app do banco ou em Meus pagamentos. Semanal e Infinito são um Pix único, sem renovação. A confirmação é automática e a nota fiscal chega por e-mail.' : 'Por Pix, com o valor certinho. A gente confere o pagamento e libera o plano, normalmente no mesmo dia. Não pedimos cartão e não existe cobrança automática: nada renova sozinho.'}</p></details>
 <details class="faq"><summary>O Pro é ilimitado mesmo?</summary><p>Para uso normal, sim: chamadas sem limite e sem bloqueio no fim do mês. Se o uso for exagerado, existe um teto bem alto para proteger o servidor de todos: ${P.devices} aparelhos, ${P.gb} GB de tráfego por mês e ${P.rate} pedidos por minuto. Se alguém passar disso, falamos antes de limitar.</p></details>
 <details class="faq"><summary>Por que os planos maiores valem mais a pena?</summary><p>Porque o seu dinheiro rende mais. Com ${brl(PLANS.mensal.price)}, o Semanal daria só ${savings('mensal').paidDays} dias. No Mensal, o mesmo valor dá ${PLANS.mensal.days} dias. Quanto maior o plano, mais tempo você usa pagando menos por dia.</p></details>
 <details class="faq"><summary>Achou um bug ou tem dúvida?</summary><p>Fale com a gente no <a href="/discord">Discord</a>: a Drippy responde na hora e a equipe acompanha os bugs.</p></details>
@@ -83,7 +84,7 @@ ${o.plan === 'infinito' ? '<p class="muted small">Sua licença fica reservada po
 ${o.status === 'claimed' ? '<p>Recebemos o seu aviso. Assim que o Pix aparecer na conta, o plano é liberado e você recebe uma mensagem. Normalmente leva poucas horas.</p>' : ''}
 ${o.status === 'paid' ? `<p>Plano liberado em ${esc(date(o.paid_at))}. Obrigado por apoiar o Kukylink! 🧡</p><a class="btn" href="/painel">Ir para o painel</a>` : ''}
 ${open ? `<form method="post" action="/planos/pedido/${o.id}/cancelar" data-confirm-title="Cancelar este pedido?" data-confirm="Se você já pagou, não cancele: fale com o Suporte." data-confirm-ok="Cancelar pedido">${csrfField(csrf)}<button class="btn sm ghost">Cancelar pedido</button></form>` : ''}
-<p class="muted small">Não existe cobrança automática. Desistiu? Até 7 dias depois do pagamento devolvemos tudo: peça no <a href="/suporte">Suporte</a>.</p></section>`});
+<p class="muted small">${autoPay() ? '' : 'Não existe cobrança automática. '}Desistiu? Até 7 dias depois do pagamento devolvemos tudo: peça no <a href="/suporte">Suporte</a>.</p></section>`});
 }
 
 // Card at the top of the dashboard (anchor #plano, where the header badge points): the plan, a renewal strip
@@ -101,7 +102,7 @@ export function planCard({t, used, devices, uid}) {
     const left = t.until ? Math.ceil((t.until - Date.now()) / 864e5) : null;
     const soon = left !== null && left <= 3 ? `<a class="renewbar" href="/planos"><span>Seu Pro vence ${left <= 0 ? 'hoje' : left === 1 ? 'amanhã' : `em ${left} dias`}</span><b>Renovar</b></a>` : '';
     return `<section class="card plancard pro" id="plano"><div class="grow">${soon}<span class="badge yes">${esc(KIND[t.kind] || 'Pro')}</span> <b>Chamadas sem limite</b>
-<p class="muted small">${t.lifetime ? 'Acesso vitalício.' : `Válido até ${day(t.until)}. Nada renova sozinho.`} ${devices} de ${LIMITS.pro.devices} aparelhos.</p>${hist}</div>${t.lifetime ? '' : '<a class="btn sm ghost" href="/planos">Renovar</a>'}</section>`;
+<p class="muted small">${t.lifetime ? 'Acesso vitalício.' : `Válido até ${day(t.until)}.${autoPay() ? '' : ' Nada renova sozinho.'}`} ${devices} de ${LIMITS.pro.devices} aparelhos.</p>${hist}</div>${t.lifetime ? '' : '<a class="btn sm ghost" href="/planos">Renovar</a>'}</section>`;
   }
   const pct = Math.min(used / F.calls * 100, 100), warn = pct >= 80;
   return `<section class="card plancard" id="plano"><div class="grow"><div class="row between"><span><span class="badge">Free</span> <b>${n(used)}</b> de ${n(F.calls)} chamadas este mês</span><span class="muted small">renova ${day(nextReset())}</span></div>
