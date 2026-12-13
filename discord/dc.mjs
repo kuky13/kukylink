@@ -33,7 +33,7 @@ async function start() {
   c.once('clientReady', () => {
     if (c !== client) return;
     state = 'open';
-    c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: '🐝 Drippy de plantão no Kukylink'}], status: 'online'});
+    c.user.setPresence({activities: [{name: 'Kukylink', type: ActivityType.Custom, state: '🧡 Drippy de plantão no Kukylink'}], status: 'online'});
   });
   c.on(Events.MessageCreate, m => com.onMessage(m).catch(e => console.error('message', e.message)));
   c.on(Events.InteractionCreate, i => com.onInteraction(i));

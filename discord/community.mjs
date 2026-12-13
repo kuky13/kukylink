@@ -52,7 +52,7 @@ export function community({dir, getClient, getGuild, base}) {
       for (const p of parts.slice(1)) await msg.channel.send({content: p, allowedMentions: {parse: []}});
     } catch (e) {
       console.error('drippy brain', e.message);
-      await msg.reply({content: 'Ops, minha cabecinha travou agora Tenta de novo daqui a pouco. Se for urgente, abre um ticket em #suporte.', allowedMentions: {repliedUser: false}}).catch(() => {});
+      await msg.reply({content: 'Ops, minha cabecinha travou agora. Tenta de novo daqui a pouco. Se for urgente, abre um ticket em #suporte.', allowedMentions: {repliedUser: false}}).catch(() => {});
     } finally { clearInterval(typing); }
   }
 
@@ -110,7 +110,7 @@ export function community({dir, getClient, getGuild, base}) {
       if (!c) { c = await g.channels.create({name: cat, type: ChannelType.GuildCategory, permissionOverwrites: over(ckind)}); log.push('categoria ' + cat); }
       st.channels[cat] = c.id;
       for (const [name, topic, kind] of chans) {
-        let ch = g.channels.cache.get(st.channels[name]) || g.channels.cache.find(x => x.type === ChannelType.GuildText && x.name === name);
+        let ch = g.channels.cache.get(st.channels[name]) || g.channels.cache.find(x => [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(x.type) && x.name === name);
         const k = kind || ckind;
         if (!ch) { ch = await g.channels.create({name, type: ChannelType.GuildText, topic, parent: c.id, permissionOverwrites: over(k)}); log.push('#' + name); }
         else if (ch.parentId !== c.id || !st.channels[name]) { await ch.edit({parent: c.id, topic, permissionOverwrites: over(k)}); log.push('#' + name + ' organizado'); }
@@ -171,7 +171,7 @@ export function community({dir, getClient, getGuild, base}) {
   const btn = (id, label, style = ButtonStyle.Secondary, emoji) => { const b = new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style); if (emoji) b.setEmoji(emoji); return b; };
   const linkBtn = (label, url, emoji) => { const b = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url); if (emoji) b.setEmoji(emoji); return b; };
   const author = () => ({name: 'Drippy · Kukylink', iconURL: getClient().user.displayAvatarURL()});
-  const welcomeMsg = () => ({embeds: [new EmbedBuilder().setColor(ORANGE).setAuthor(author()).setTitle('Oi! Bem-vindo ao Kukylink 🧡')
+  const welcomeMsg = () => ({embeds: [new EmbedBuilder().setColor(ORANGE).setAuthor(author()).setTitle('Oi! Que bom ter você no Kukylink 🧡')
     .setDescription(`Eu sou a **Drippy**, a assistente que cuida daqui.\n\nO **Kukylink** conecta o ChatGPT, o Claude e outras IAs aos arquivos do seu computador e do seu celular, só nas pastas que você liberar.\n\n**Por onde começar**\n1. Leia e aceite as regras em <#${st.channels['regras']}>\n2. Fale comigo em <#${st.channels['fale-com-a-drippy']}>\n3. Precisa de ajuda? Vá em <#${st.channels['suporte']}>\n4. Novidades chegam em <#${st.channels['atualizações']}>`)
     .setFooter({text: 'Grátis e de código aberto'})], components: [new ActionRowBuilder().addComponents(linkBtn('Abrir o site', site(), '🔗'), linkBtn('Planos', site() + '/planos', '⭐'), linkBtn('Guia para iniciantes', site() + '/guia', '📘'))]});
   const RULES_TXT = [
