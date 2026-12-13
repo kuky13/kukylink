@@ -58,8 +58,10 @@ async function changeLook() {
   const avatars = ls('avatar'), banners = ls('banner'), lk = readLook();
   if (!avatars.length) throw new Error('Sem imagens em discord/look/avatar.');
   const pool = avatars.filter(f => f !== lk.avatar), avatar = pool[Math.floor(Math.random() * pool.length)] || avatars[0];
-  const pose = avatar.split('--')[0], same = banners.filter(f => f.includes(pose));
-  const bpool = (same.length ? same : banners).filter(f => f !== lk.banner || banners.length < 2);
+  // the banner shows another pose and another background than the avatar, so the profile does not look copied
+  const [pose, bg] = avatar.replace(/\.\w+$/, '').split('--'), BG = {'01-Selfie': '01', '04-Turquesa': '02', '03-Violeta': '03', '05-Laranja': '04', '02-Cobalto': '05', '09-Coral': '06', '10-Aurora': '07', '07-Lua': '08', '08-Nebulosa': '09', '06-Saturno': '10'};
+  const other = banners.filter(f => !f.includes(pose) && !f.startsWith(BG[bg] + '-') && f !== lk.banner);
+  const bpool = other.length ? other : banners.filter(f => !f.includes(pose));
   const banner = bpool[Math.floor(Math.random() * bpool.length)];
   await client.user.setAvatar(fs.readFileSync(path.join(LOOK, 'avatar', avatar)));
   if (banner) await new Promise(r => setTimeout(r, 3000)).then(() => client.user.setBanner(fs.readFileSync(path.join(LOOK, 'banner', banner)))).catch(e => console.error('banner', e.message));
