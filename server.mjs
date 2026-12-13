@@ -376,7 +376,11 @@ app.post('/painel/cafezinho/preferencia', requireUser, checkCsrf, (req, res) => 
   Bill.setNoCafe(req.user.id, req.body.nao === '1');
   res.redirect(303, '/painel/seguranca#cafezinho');
 });
-Bill.setHooks({planDone: (uid, plan, until) => planDone(uid, plan, until)});
+Bill.setHooks({planDone: (uid, plan, until) => planDone(uid, plan, until),
+  // Paid at the gateway but the plan could not be given (e.g. Infinito sold out): the admins refund it in the Asaas panel.
+  paidError: (b, why) => { const u = getUserSec(b.user_id);
+    for (const a of admins()) notify(getUserSec(a.id), `Kukylink: Pix do Asaas para devolver (${P.brl(b.cents)})`,
+      `${u?.email || 'Uma conta'} pagou o plano ${P.PLANS[b.plan]?.name || b.plan} (${P.brl(b.cents)}) pelo Asaas, mas o plano não foi liberado: ${why}\nCobrança no Asaas: ${b.gw_payment || '-'}\nFaça o estorno no painel do Asaas (Cobranças, Estornar).`).catch(() => {}); }});
 setTimeout(Bill.hourly, 60e3).unref(); setInterval(Bill.hourly, 3600e3).unref();
 // Tests only (KUKYLINK_TEST_CLOCK=1, from this machine): run the hourly reminders now.
 if (Bill.testMode) app.post('/pagamentos/_teste/lembretes', async (req, res) => {
@@ -675,10 +679,16 @@ app.post('/admin/planos/:id/confirmar', requireUser, requireAdmin, checkCsrf, (r
 app.post('/admin/planos/:id/recusar', requireUser, requireAdmin, checkCsrf, (req, res) => {
   P.rejectOrder(req.params.id, req.user.id); flash(req, 'Pedido recusado.'); res.redirect(303, '/admin/planos');
 });
-app.post('/admin/planos/:id/devolver', requireUser, requireAdmin, checkCsrf, (req, res) => {
+app.post('/admin/planos/:id/devolver', requireUser, requireAdmin, checkCsrf, async (req, res) => {
   const r = P.refundOrder(req.params.id, req.user.id);
   if (r.error) flash(req, r.error);
-  else { audit(req.user.id, null, 'admin_pagamento_devolvido', r.order.txid, 'ok'); syncRoles(r.order.user_id); flash(req, `Pedido ${r.order.txid} devolvido. Faça o Pix de volta de ${P.brl(r.order.amount)} pelo banco.`); }
+  else {
+    audit(req.user.id, null, 'admin_pagamento_devolvido', r.order.txid, 'ok'); syncRoles(r.order.user_id);
+    if (r.order.gateway) { // FRENTE D: gateway orders stop the subscription; the money goes back through the Asaas panel
+      const c = await Bill.cancelForOrder(r.order.id);
+      flash(req, `Pedido ${r.order.txid} devolvido no Kukylink${c === 'cancelada' || c === 'já cancelada' ? ' e assinatura cancelada no Asaas' : c === 'falhou' ? '. Não consegui cancelar a assinatura no Asaas agora: cancele lá também (tento de novo todo dia)' : ''}. Faça o estorno de ${P.brl(r.order.amount)} no painel do Asaas (Cobranças, Estornar), não por Pix.`);
+    } else flash(req, `Pedido ${r.order.txid} devolvido. Faça o Pix de volta de ${P.brl(r.order.amount)} pelo banco.`);
+  }
   res.redirect(303, '/admin/planos');
 });
 app.post('/admin/planos/dar', requireUser, requireAdmin, checkCsrf, (req, res) => {

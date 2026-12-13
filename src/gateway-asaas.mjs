@@ -55,7 +55,12 @@ export async function pixQr(paymentId) {
 // POST /v3/payments (confirmed): billingType PIX, value in reais, dueDate YYYY-MM-DD, externalReference free text.
 export async function createPayment({customer, cents, description, ref, now = Date.now()}) {
   const p = await call('POST', '/payments', {customer, billingType: 'PIX', value: reais(cents), dueDate: day(now + 864e5), description, externalReference: ref});
-  return {id: p.id, status: p.status, dueDate: p.dueDate, invoiceUrl: p.invoiceUrl, ...(await pixQr(p.id))};
+  try { return {id: p.id, status: p.status, dueDate: p.dueDate, invoiceUrl: p.invoiceUrl, ...(await pixQr(p.id))}; }
+  catch (e) { await deletePayment(p.id).catch(() => {}); throw e; } // no QR: the charge would be an orphan nobody can pay
+}
+// DELETE /v3/payments/{id} (confirmed: "Excluir cobrança").
+export async function deletePayment(id) {
+  await call('DELETE', `/payments/${encodeURIComponent(id)}`).catch(e => { if (e.status !== 404) throw e; });
 }
 
 const FREQ = {mensal: 'MONTHLY', semestral: 'SEMIANNUALLY', anual: 'ANNUALLY'}; // Pix Automático frequency (confirmed enum)
@@ -80,10 +85,12 @@ export async function createSubscription({customer, plan, cents, description, re
   }
   const s = await call('POST', '/subscriptions', {customer, billingType: 'PIX', value: reais(cents), nextDueDate: day(now + 864e5),
     cycle: CYCLE[plan], description, externalReference: ref});
-  const list = await call('GET', `/subscriptions/${encodeURIComponent(s.id)}/payments`);
-  const first = (list.data || [])[0];
-  const qr = first ? await pixQr(first.id) : {};
-  return {mode: 'pix_cycle', auth: null, sub: s.id, status: s.status, payment: first?.id || null, ...qr};
+  try {
+    const list = await call('GET', `/subscriptions/${encodeURIComponent(s.id)}/payments`);
+    const first = (list.data || [])[0];
+    const qr = first ? await pixQr(first.id) : {};
+    return {mode: 'pix_cycle', auth: null, sub: s.id, status: s.status, payment: first?.id || null, ...qr};
+  } catch (e) { await cancelSubscription({sub: s.id}).catch(() => {}); throw e; }
 }
 
 // DELETE /v3/pix/automatic/authorizations/{id} and DELETE /v3/subscriptions/{id} (both confirmed).

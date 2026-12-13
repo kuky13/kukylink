@@ -25,7 +25,11 @@ CREATE TABLE IF NOT EXISTS billing_customers(user_id TEXT PRIMARY KEY, name TEXT
   last_paid_at INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS reminders(user_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS reminders_user ON reminders(user_id, at);
+CREATE TABLE IF NOT EXISTS billing_pending(event_id TEXT PRIMARY KEY, body TEXT NOT NULL, at INTEGER NOT NULL);
 `);
+// gw_canceled: the gateway already confirmed the cancellation (otherwise the daily job tries again).
+if (!new Set(db.prepare('PRAGMA table_info(subscriptions)').all().map(c => c.name)).has('gw_canceled'))
+  db.exec('ALTER TABLE subscriptions ADD COLUMN gw_canceled INTEGER NOT NULL DEFAULT 0');
 {
   const have = new Set(db.prepare('PRAGMA table_info(users)').all().map(c => c.name));
   // cafe_at: when the yearly "cafezinho" message goes out (drawn at random); no_cafe: the person opted out; cafe_hide_at: banner dismissed.
@@ -81,7 +85,7 @@ async function drippyNotify(u, subject, text, button, img = 'sorriso') {
   if (S.DRIPPY_IMG) return notify(u, subject, text, {kind: 'drippy', button, image: S.DRIPPY_IMG[img]});
   return notify(u, subject, text + (button ? `\n\n${button.label}: ${button.url}` : '')); // TODO frente B: goes away at the merge
 }
-let hooks = {planDone: () => {}};
+let hooks = {planDone: () => {}, paidError: () => {}};
 export const setHooks = h => { hooks = {...hooks, ...h}; };
 
 // ---------- checkout ----------
@@ -104,37 +108,60 @@ export async function checkout(user, plan, name, cpfIn) {
   if (open) return {payId: open.id};
   const sub = activeSub(user.id);
   if (G.recurring(plan) && sub && sub.status !== 'pending') return {error: 'Você já tem uma assinatura ativa. Para trocar de plano, cancele a atual em Meus pagamentos primeiro.'};
-  let gwCustomer = saveCustomer(user.id, name, cpf);
+  // A manual order the person already said was paid stays for the admin; the gateway gets its own order.
+  const order = r.order.status === 'claimed' && !r.order.gateway ? P.newGatewayOrder(user.id, plan) : r.order;
+  let gwCustomer = saveCustomer(user.id, name, cpf), created = null;
   try {
+    if (G.recurring(plan) && sub) { // an unpaid earlier attempt: cancel it at the gateway first, so its QR can't be paid later
+      try { await gwCancel(sub); } catch (e) { console.error('asaas cancel anterior', e.status || '', e.message); return {error: 'Não consegui cancelar a tentativa anterior de pagamento. Tente de novo em alguns minutos.'}; }
+      db.prepare("UPDATE billing_payments SET status='canceled' WHERE sub_id=? AND status='pending'").run(sub.id);
+    }
     gwCustomer = await G.ensureCustomer({gwCustomer, name, cpf, email: user.email, userId: user.id});
     db.prepare('UPDATE billing_customers SET gw_customer=? WHERE user_id=?').run(gwCustomer, user.id);
     const id = randomUUID(), p = P.PLANS[plan], desc = plan === 'infinito' ? 'Kukylink Infinito' : `Kukylink Pro ${p.name}`;
     if (G.recurring(plan)) {
-      if (sub) db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), sub.id); // an unpaid earlier attempt
       const s = await G.createSubscription({customer: gwCustomer, plan, cents: p.price, description: desc, ref: id});
+      created = {auth: s.auth, sub: s.sub};
       const sid = randomUUID();
       db.prepare('INSERT INTO subscriptions(id,user_id,plan,gw_customer,gw_sub,gw_auth,mode,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
         .run(sid, user.id, plan, gwCustomer, s.sub, s.auth, s.mode, 'pending', now(), now());
       db.prepare('INSERT INTO billing_payments(id,user_id,plan,order_id,sub_id,gw_payment,cents,qr_payload,qr_image,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-        .run(id, user.id, plan, r.order.id, sid, s.payment, p.price, s.payload || null, s.image || null, now());
+        .run(id, user.id, plan, order.id, sid, s.payment, p.price, s.payload || null, s.image || null, now());
     } else {
       const c = await G.createPayment({customer: gwCustomer, cents: p.price, description: desc, ref: id});
+      created = {payment: c.id};
       db.prepare('INSERT INTO billing_payments(id,user_id,plan,order_id,gw_payment,cents,qr_payload,qr_image,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
-        .run(id, user.id, plan, r.order.id, c.id, p.price, c.payload || null, c.image || null, now());
+        .run(id, user.id, plan, order.id, c.id, p.price, c.payload || null, c.image || null, now());
     }
+    db.prepare("UPDATE orders SET gateway='asaas' WHERE id=?").run(order.id);
     return {payId: id};
   } catch (e) {
     console.error('asaas checkout', e.status || '', e.message);
+    // Created at the gateway but not saved here: undo it, so no charge is left that nobody can see.
+    if (created) await (created.payment ? G.deletePayment(created.payment) : G.cancelSubscription(created)).catch(e2 => console.error('asaas cobrança órfã', e2.status || '', e2.message));
     return {error: 'Não consegui gerar o Pix agora. Tente de novo em alguns minutos.'};
   }
+}
+
+// Cancels at the gateway (authorization and its subscription; a 404 counts as done) and here.
+async function gwCancel(s) {
+  if (G.enabled()) await G.cancelSubscription({auth: s.gw_auth, sub: s.gw_sub});
+  db.prepare("UPDATE subscriptions SET status='canceled', gw_canceled=1, updated_at=? WHERE id=?").run(now(), s.id);
+}
+// Admin refunded a gateway order: stop the subscription it belongs to. The money goes back through the Asaas panel.
+export async function cancelForOrder(orderId) {
+  const b = db.prepare('SELECT sub_id FROM billing_payments WHERE order_id=? AND sub_id IS NOT NULL').get(orderId);
+  const s = b && db.prepare("SELECT * FROM subscriptions WHERE id=?").get(b.sub_id);
+  if (!s) return 'sem assinatura';
+  if (s.status === 'canceled' && s.gw_canceled) return 'já cancelada';
+  try { await gwCancel(s); return 'cancelada'; }
+  catch (e) { console.error('asaas cancel (devolução)', e.status || '', e.message); db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), s.id); return 'falhou'; }
 }
 
 export async function cancelMine(uid) {
   const s = activeSub(uid);
   if (!s) return false;
-  try { if (G.enabled()) await G.cancelSubscription({auth: s.gw_auth, sub: s.mode === 'pix_cycle' ? s.gw_sub : null}); }
-  catch (e) { console.error('asaas cancel', e.status || '', e.message); return false; }
-  db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), s.id);
+  try { await gwCancel(s); } catch (e) { console.error('asaas cancel', e.status || '', e.message); return false; }
   return true;
 }
 
@@ -143,8 +170,14 @@ function findPayment(pm, create) {
   let row = pm.id && db.prepare('SELECT * FROM billing_payments WHERE gw_payment=?').get(pm.id);
   if (!row && pm.externalReference) row = db.prepare('SELECT * FROM billing_payments WHERE id=? AND (gw_payment IS NULL OR gw_payment=?)').get(pm.externalReference, pm.id);
   let sub = null;
-  if (!row && pm.subscription) {
-    sub = db.prepare('SELECT * FROM subscriptions WHERE gw_sub=? ORDER BY created_at DESC').get(pm.subscription);
+  if (!row) {
+    // The first cycle can arrive before AUTHORIZATION_ACTIVATED tells us the subscription id: match by the authorization too.
+    // Field names for the authorization on a payment are not confirmed in the docs.
+    const auth = pm.pixAutomaticAuthorizationId || pm.pixAutomaticAuthorization?.id || pm.authorizationId || null;
+    sub = (pm.subscription && db.prepare('SELECT * FROM subscriptions WHERE gw_sub=? ORDER BY created_at DESC').get(pm.subscription))
+      || (auth && db.prepare('SELECT * FROM subscriptions WHERE gw_auth=? ORDER BY created_at DESC').get(auth))
+      || (pm.externalReference && db.prepare('SELECT * FROM subscriptions WHERE gw_auth=? ORDER BY created_at DESC').get(pm.externalReference)) || null;
+    if (sub && pm.subscription && !sub.gw_sub) db.prepare('UPDATE subscriptions SET gw_sub=? WHERE id=?').run(pm.subscription, sub.id);
     if (sub) {
       row = db.prepare("SELECT * FROM billing_payments WHERE sub_id=? AND gw_payment IS NULL AND status='pending' ORDER BY created_at").get(sub.id);
       if (!row && create) { // a new cycle of the subscription
@@ -162,15 +195,21 @@ function findPayment(pm, create) {
 function markPaid(pm) {
   const row = findPayment(pm, true);
   if (!row) return 'desconhecido';
-  if (row.status === 'paid') return 'repetido';
+  if (row.status === 'paid' || row.status === 'erro') return 'repetido';
   let order = row.order_id && db.prepare("SELECT id FROM orders WHERE id=? AND status IN ('pending','claimed')").get(row.order_id);
-  if (!order) order = P.newGatewayOrder(row.user_id, row.plan);
+  if (!order) order = P.newGatewayOrder(row.user_id, row.plan); // a new cycle, or the first order was already cleaned up
   const r = P.confirmOrder(order.id, 'asaas');
+  db.prepare('UPDATE billing_customers SET last_paid_at=? WHERE user_id=?').run(now(), row.user_id); // money came in: tax records count from here
+  if (r.error) { // e.g. Infinito sold out meanwhile: nothing is given, the admin refunds it in the Asaas panel
+    db.prepare("UPDATE billing_payments SET status='erro', paid_at=?, order_id=? WHERE id=?").run(now(), order.id, row.id);
+    db.prepare("UPDATE orders SET status='canceled', by='asaas' WHERE id=? AND status IN ('pending','claimed')").run(order.id);
+    console.error('asaas pago mas', r.error);
+    try { hooks.paidError({...row, order_id: order.id}, r.error); } catch {}
+    return 'erro';
+  }
   db.prepare("UPDATE billing_payments SET status='paid', paid_at=?, order_id=? WHERE id=?").run(now(), order.id, row.id);
-  db.prepare('UPDATE billing_customers SET last_paid_at=? WHERE user_id=?').run(now(), row.user_id);
   if (row.sub_id) db.prepare("UPDATE subscriptions SET status='active', next_due=?, overdue_at=NULL, overdue_ref=NULL, updated_at=? WHERE id=? AND status<>'canceled'")
     .run(r.until || null, now(), row.sub_id);
-  if (r.error) { console.error('asaas pago mas', r.error); return 'erro'; }
   try { hooks.planDone(row.user_id, row.plan, r.until); } catch {}
   return 'pago';
 }
@@ -182,9 +221,14 @@ function markOverdue(pm) {
   if (!row.sub_id) return 'vencido'; // an abandoned one-off Pix: nobody gets chased for it
   const s = db.prepare('SELECT * FROM subscriptions WHERE id=?').get(row.sub_id);
   if (!s || s.status === 'canceled' || s.overdue_ref === row.id) return 'vencido';
+  if (s.status === 'pending') { // the first charge was never paid: drop the attempt, no grace and no reminders
+    db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), s.id);
+    gwCancel(s).catch(e => console.error('asaas cancel (abandonada)', e.status || '', e.message)); // the daily job retries
+    return 'abandonado';
+  }
   db.prepare("UPDATE subscriptions SET status='overdue', overdue_at=?, overdue_ref=?, updated_at=? WHERE id=?").run(clock(), row.id, now(), s.id);
-  // 7 days of grace: the Pro stays on while the bank retries or the person pays by hand.
-  db.prepare('UPDATE users SET plan_until=? WHERE id=? AND lifetime=0 AND plan_until IS NOT NULL AND plan_until<?').run(clock() + GRACE, s.user_id, clock() + GRACE);
+  // 7 days of grace while the bank retries or the person pays by hand, only for someone whose paid time is still running.
+  db.prepare('UPDATE users SET plan_until=? WHERE id=? AND lifetime=0 AND plan_until>? AND plan_until<?').run(clock() + GRACE, s.user_id, clock(), clock() + GRACE);
   return 'vencido';
 }
 
@@ -234,8 +278,29 @@ export function handleWebhook(ev) {
   // Synchronous from here on (no other request runs in between); confirmOrder opens its own transaction.
   const ins = db.prepare('INSERT INTO billing_events(event_id,type,payload_hash,at) VALUES(?,?,?,?) ON CONFLICT(event_id) DO NOTHING').run(id, ev.event.slice(0, 80), hashed, now());
   if (!ins.changes) return {status: 'repetido'};
-  try { return {status: apply(ev)}; }
+  let status;
+  try { status = apply(ev); }
   catch (e) { db.prepare('DELETE FROM billing_events WHERE event_id=?').run(id); throw e; } // Asaas sends it again
+  if (status === 'desconhecido') { // not ours yet (e.g. paid before the authorization was activated): keep it and try again later
+    db.prepare('DELETE FROM billing_events WHERE event_id=?').run(id);
+    db.prepare('INSERT INTO billing_pending(event_id,body,at) VALUES(?,?,?) ON CONFLICT(event_id) DO NOTHING').run(id, JSON.stringify(ev), now());
+    return {status: 'guardado'};
+  }
+  if (status !== 'ignorado') retryPending();
+  return {status};
+}
+// Events kept for later run again whenever something new arrives, and every hour.
+export function retryPending() {
+  for (const p of db.prepare('SELECT * FROM billing_pending ORDER BY at').all()) {
+    const ev = JSON.parse(p.body);
+    const ins = db.prepare('INSERT INTO billing_events(event_id,type,payload_hash,at) VALUES(?,?,?,?) ON CONFLICT(event_id) DO NOTHING')
+      .run(p.event_id, String(ev.event).slice(0, 80), createHash('sha256').update(p.body).digest('hex'), now());
+    if (!ins.changes) { db.prepare('DELETE FROM billing_pending WHERE event_id=?').run(p.event_id); continue; }
+    let status;
+    try { status = apply(ev); } catch (e) { status = 'desconhecido'; console.error('asaas evento guardado', e.message); }
+    if (status === 'desconhecido') db.prepare('DELETE FROM billing_events WHERE event_id=?').run(p.event_id);
+    else db.prepare('DELETE FROM billing_pending WHERE event_id=?').run(p.event_id);
+  }
 }
 
 // Daily: asks Asaas about charges still open here, in case a webhook got lost.
@@ -268,9 +333,14 @@ export async function cleanupBilling() {
   db.prepare('DELETE FROM reminders WHERE at<? OR user_id NOT IN (SELECT id FROM users)').run(now() - 2 * YEAR);
   db.prepare("UPDATE billing_payments SET qr_payload=NULL, qr_image=NULL WHERE status<>'pending' AND qr_image IS NOT NULL").run();
   db.prepare("DELETE FROM billing_payments WHERE status IN ('pending','canceled','overdue') AND created_at<?").run(now() - 90 * DAY);
-  for (const s of db.prepare("SELECT * FROM subscriptions WHERE status<>'canceled' AND user_id NOT IN (SELECT id FROM users)").all()) {
-    try { if (G.enabled()) await G.cancelSubscription({auth: s.gw_auth, sub: s.mode === 'pix_cycle' ? s.gw_sub : null}); } catch { continue; }
-    db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), s.id);
+  for (const p of db.prepare('SELECT event_id FROM billing_pending WHERE at<?').all(now() - 30 * DAY)) {
+    console.error('asaas evento sem dono descartado', p.event_id);
+    db.prepare('DELETE FROM billing_pending WHERE event_id=?').run(p.event_id);
+  }
+  // Accounts deleted with a live subscription, and cancellations the gateway did not confirm yet.
+  for (const s of db.prepare(`SELECT * FROM subscriptions WHERE (status<>'canceled' AND user_id NOT IN (SELECT id FROM users))
+    OR (status='canceled' AND gw_canceled=0 AND (gw_auth IS NOT NULL OR gw_sub IS NOT NULL))`).all()) {
+    try { await gwCancel(s); } catch (e) { console.error('asaas cancel (diário)', e.status || '', e.message); }
   }
 }
 
@@ -339,7 +409,7 @@ export async function remindersTick() {
           'Como o Pix não caiu, sua conta voltou para o plano Free. Fica tranquilo: nada foi apagado e tudo continua funcionando dentro do limite do Free 💛 Quando quiser voltar pro Pro, é só escolher um plano.', {label: 'Ver planos', url: `${BASE}/planos`});
       if (ok) {
         db.prepare("UPDATE subscriptions SET status='canceled', updated_at=? WHERE id=?").run(now(), s.id);
-        try { if (G.enabled()) await G.cancelSubscription({auth: s.gw_auth, sub: s.mode === 'pix_cycle' ? s.gw_sub : null}); } catch {}
+        await gwCancel(s).catch(e => console.error('asaas cancel (carência)', e.status || '', e.message)); // the daily job retries
       }
     }
   }
@@ -377,6 +447,7 @@ export const noCafe = uid => !!db.prepare('SELECT no_cafe FROM users WHERE id=?'
 
 // Hourly job (reminders) plus, once a day, reconciliation and data cleanup.
 export async function hourly() {
+  try { retryPending(); } catch (e) { console.error('eventos guardados', e.message); }
   try { await remindersTick(); } catch (e) { console.error('lembretes', e.message); }
   if (now() - Number(getSetting('billing_daily_at') || 0) > DAY - 600e3) {
     setSetting('billing_daily_at', now());

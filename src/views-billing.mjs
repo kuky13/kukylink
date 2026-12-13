@@ -4,7 +4,7 @@ import {PLANS, brl} from './plans.mjs';
 
 const title = plan => plan === 'infinito' ? 'Licença Infinito' : 'Pro ' + esc(PLANS[plan]?.name || plan);
 const AUTO = {mensal: 'todo mês', semestral: 'a cada 6 meses', anual: 'todo ano'};
-const STATUS = {pending: 'aguardando o Pix', paid: 'pago', overdue: 'vencido', canceled: 'cancelado'};
+const STATUS = {pending: 'aguardando o Pix', paid: 'pago', overdue: 'vencido', canceled: 'cancelado', erro: 'pago, mas vamos devolver'};
 const SUB = {pending: 'esperando o primeiro Pix', active: 'ativa', overdue: 'Pix atrasado', canceled: 'cancelada'};
 
 export function dataPage({user, csrf, plan, name = '', cpf = '', error, field}) {
@@ -34,6 +34,7 @@ ${pending && !b.qr_payload ? '<p>Esta cobrança vai ser debitada pelo Pix Autom�
 ${b.status === 'paid' ? `<p class="alert ok">Pix recebido em ${esc(date(b.paid_at))}. Seu plano está liberado! Obrigada por apoiar o Kukylink 🧡</p>
 ${b.nfse_url ? `<p><a class="btn ghost" href="${esc(b.nfse_url)}" rel="noopener noreferrer" target="_blank">Ver nota fiscal</a></p>` : '<p class="muted small">A nota fiscal chega por aqui (e em Meus pagamentos) assim que a prefeitura emitir.</p>'}
 <a class="btn" href="/painel">Ir para o painel</a>` : ''}
+${b.status === 'erro' ? '<p class="alert">Seu Pix chegou, mas não deu para liberar esse plano (por exemplo, as licenças acabaram). A equipe já foi avisada e vai devolver o valor inteiro pelo Asaas.</p>' : ''}
 ${b.status === 'canceled' ? '<p>Esta cobrança foi cancelada. Para assinar de novo, escolha um plano.</p><a class="btn" href="/planos">Ver planos</a>' : ''}
 <p class="muted small"><a href="/pagamentos">Meus pagamentos</a></p></section>`});
 }

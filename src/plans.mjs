@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, pl
   status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, claimed_at INTEGER, paid_at INTEGER, by TEXT);
 CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id, created_at);
 `);
+// orders.gateway: 'asaas' when the payment goes through the gateway (confirmed by its webhook, never by hand).
+if (!new Set(db.prepare('PRAGMA table_info(orders)').all().map(c => c.name)).has('gateway')) db.exec('ALTER TABLE orders ADD COLUMN gateway TEXT');
 
 // Prices in centavos. days null = lifetime.
 export const PLANS = {
@@ -94,6 +96,13 @@ export function createOrder(uid, plan) {
   db.prepare('INSERT INTO orders(id,user_id,plan,amount,txid,status,created_at) VALUES(?,?,?,?,?,?,?)').run(o.id, uid, plan, o.amount, o.txid, o.status, o.created_at);
   return {order: o};
 }
+// Gateway (src/billing.mjs): a fresh order per Asaas charge (renewal cycles, or a Pix paid after cleanupOrders removed the first one).
+export function newGatewayOrder(uid, plan) {
+  if (!Object.hasOwn(PLANS, plan)) return null;
+  const o = {id: randomUUID(), user_id: uid, plan, amount: PLANS[plan].price, txid: txid(), status: 'pending', created_at: now(), gateway: 'asaas'};
+  db.prepare('INSERT INTO orders(id,user_id,plan,amount,txid,status,created_at,gateway) VALUES(?,?,?,?,?,?,?,?)').run(o.id, uid, plan, o.amount, o.txid, o.status, o.created_at, o.gateway);
+  return o;
+}
 export const getOrder = (id, uid) => db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(id, uid);
 export const myOrders = uid => db.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 20').all(uid);
 export function claimOrder(id, uid) {
@@ -120,6 +129,7 @@ function applyPlan(uid, plan) {
 export function confirmOrder(id, adminId) {
   const o = db.prepare("SELECT * FROM orders WHERE id=? AND status IN ('pending','claimed')").get(id);
   if (!o) return {error: 'Pedido não encontrado ou já resolvido.'};
+  if (o.gateway && adminId !== 'asaas') return {error: 'Esse pedido é do Asaas: ele se confirma sozinho quando o Pix cai. Não confirme à mão.'};
   if (o.plan === 'infinito' && infinitoSold() >= INFINITO_TOTAL) return {error: 'As licenças do Infinito acabaram. Devolva o Pix desse pedido.'};
   db.exec('BEGIN');
   try {
@@ -130,7 +140,7 @@ export function confirmOrder(id, adminId) {
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 export function rejectOrder(id, adminId) {
-  return db.prepare("UPDATE orders SET status='canceled', by=? WHERE id=? AND status IN ('pending','claimed')").run(adminId, id).changes > 0;
+  return db.prepare("UPDATE orders SET status='canceled', by=? WHERE id=? AND status IN ('pending','claimed') AND gateway IS NULL").run(adminId, id).changes > 0;
 }
 // Refund (right of withdrawal, 7 days): takes back exactly what the order gave. A refunded Infinito license goes back on sale.
 export function refundOrder(id, adminId) {
@@ -163,7 +173,7 @@ export function endPlan(uid) {
 }
 
 export const pendingOrders = () => db.prepare(`SELECT o.*, u.email, u.name FROM orders o LEFT JOIN users u ON u.id=o.user_id
-  WHERE o.status IN ('pending','claimed') AND o.created_at>? ORDER BY o.status='claimed' DESC, o.created_at DESC`).all(now() - 7 * 864e5);
+  WHERE o.status IN ('pending','claimed') AND o.gateway IS NULL AND o.created_at>? ORDER BY o.status='claimed' DESC, o.created_at DESC`).all(now() - 7 * 864e5);
 export const recentOrders = () => db.prepare(`SELECT o.*, u.email FROM orders o LEFT JOIN users u ON u.id=o.user_id
   WHERE o.status IN ('paid','refunded') ORDER BY COALESCE(o.paid_at,o.created_at) DESC LIMIT 50`).all();
 export function revenue() {

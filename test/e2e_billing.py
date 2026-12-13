@@ -28,9 +28,11 @@ adm = browser(); req(adm, 'POST', '/entrar', {'email': EMAIL, 'senha': PW})
 def invite():
     s, _, p = req(adm, 'GET', '/admin'); req(adm, 'POST', '/admin/convites', {'_csrf': csrf_of(p), 'usos': '1'})
     return re.findall(r'convite=([A-Z2-9]{4}-[A-Z2-9]{4})', req(adm, 'GET', '/admin')[2])[-1]
+NSIGN = [0]
 def signup(name):
     b = browser(); em = f'{name}@test.local'
-    req(b, 'POST', '/criar-conta', {'convite': invite(), 'nome': name.title() + ' Silva', 'email': em, 'senha': 'senhaforte123', **ADULT})
+    NSIGN[0] += 1  # each account from its own address, so the signup rate limit (10 per IP per hour) is not hit
+    req(b, 'POST', '/criar-conta', {'convite': invite(), 'nome': name.title() + ' Silva', 'email': em, 'senha': 'senhaforte123', **ADULT}, {'X-Forwarded-For': f'10.77.{NSIGN[0]}.1'})
     return b, em, q('SELECT id FROM users WHERE email=?', em)[0][0]
 def hook(ev, token=TOKEN):
     return req(browser(), 'POST', '/pagamentos/webhook', ev, {'asaas-access-token': token} if token else {}, form=False)
@@ -125,6 +127,12 @@ try:
     s, _, p = req(bia, 'GET', '/pagamentos')
     check('Meus pagamentos: CPF mascarado e cancelar', '•••.982.•••-25' in p and '52998224725' not in p and 'Cancelar assinatura' in p and 'n1.pdf' in p)
 
+    until1 = q('SELECT plan_until FROM users WHERE id=?', bia_id)[0][0]
+    s, _, b = hook({'id': 'evt_r2', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_r2', 'subscription': sub_gw, 'value': 14.9, 'status': 'RECEIVED'}})
+    until2 = q('SELECT plan_until FROM users WHERE id=?', bia_id)[0][0]
+    check('renovação: 2º ciclo sem pedido aberto soma 30 dias', json.loads(b)['status'] == 'pago' and until2 - until1 == 30 * DAY
+          and q("SELECT count(*) FROM orders WHERE user_id=? AND status='paid' AND gateway='asaas'", bia_id)[0][0] == 2, (b, until2 - until1))
+
     # ---------- failed Pix Automático: reminders ----------
     T0 = (int(time.time() * 1000) // DAY + 1) * DAY + 15 * 3600000  # tomorrow 12:00 in Brasília
     set_clock(T0)
@@ -148,7 +156,7 @@ try:
     set_clock(T0 + 7 * DAY); r = tick()
     check('fim da carência: avisa que voltou para o Free', outbox(bia_em, '%voltou para o Free%') == 1, r)
     check('assinatura cancelada no Asaas', q('SELECT status FROM subscriptions WHERE user_id=?', bia_id)[0][0] == 'canceled'
-          and state()['authorizations'][auth[0]['id']]['status'] == 'CANCELLED')
+          and state()['authorizations'][auth[0]['id']]['status'] == 'CANCELLED' and state()['subscriptions'][sub_gw].get('deleted') is True)
     set_clock(T0 + 10 * DAY); r = tick()
     check('no máximo 3 por cobrança', q("SELECT count(*) FROM reminders WHERE user_id=? AND kind='overdue'", bia_id)[0][0] == 3 and not r.get('sent'), r)
 
@@ -203,9 +211,85 @@ try:
     s, h, _ = req(ana, 'POST', '/pagamentos/semanal/dados', {'_csrf': csrf_of(p), 'nome': 'Ana Souza', 'cpf': '39053344705'})
     pays = [x for x in state()['payments'].values() if x.get('billingType') == 'PIX' and x.get('value') == 9.9]
     check('Semanal: cobrança Pix avulsa de R$ 9,90', s == 303 and len(pays) == 1 and pays[0]['externalReference'] == h['Location'].rsplit('/', 1)[1], (s, pays))
+    q('DELETE FROM orders WHERE id=(SELECT order_id FROM billing_payments WHERE gw_payment=?)', pays[0]['id'])  # as cleanupOrders does after 7 days
     hook({'id': 'evt_s1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': pays[0]['id'], 'externalReference': pays[0]['externalReference'], 'value': 9.9}})
     u = q('SELECT plan_kind, plan_until FROM users WHERE id=?', ana_id)[0]
-    check('Semanal pago: 7 dias de Pro', u[0] == 'semanal' and abs(u[1] / 1000 - time.time() - 7 * 86400) < 120, u)
+    check('Semanal pago depois da limpeza dos pedidos: 7 dias de Pro', u[0] == 'semanal' and abs(u[1] / 1000 - time.time() - 7 * 86400) < 120
+          and q("SELECT count(*) FROM orders WHERE user_id=? AND plan='semanal' AND status='paid' AND gateway='asaas'", ana_id)[0][0] == 1, u)
+
+    # ---------- item 2: paid, but the plan can't be given (Infinito sold out meanwhile) ----------
+    gil, gil_em, gil_id = signup('gil')
+    s, _, p = req(gil, 'GET', '/pagamentos/infinito/dados')
+    s, h, _ = req(gil, 'POST', '/pagamentos/infinito/dados', {'_csrf': csrf_of(p), 'nome': 'Gil Souza', 'cpf': '39053344705'})
+    gpay = [x for x in state()['payments'].values() if x.get('value') == 299.9][0]
+    q("INSERT INTO settings(key,value) VALUES('infinito_sold','5') ON CONFLICT(key) DO UPDATE SET value='5'")
+    s, _, b = hook({'id': 'evt_g1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': gpay['id'], 'externalReference': gpay['externalReference'], 'value': 299.9}})
+    check('Infinito esgotado: pagamento vira erro, sem plano', json.loads(b)['status'] == 'erro' and q('SELECT lifetime FROM users WHERE id=?', gil_id)[0][0] == 0
+          and q('SELECT status FROM billing_payments WHERE gw_payment=?', gpay['id'])[0][0] == 'erro', b)
+    check('admins avisados para estornar', outbox(EMAIL, '%Asaas para devolver%', 1) >= 1)
+    s, _, p = req(gil, 'GET', h['Location'])
+    check('pessoa vê que o valor volta', 'vamos devolver' in p and 'devolver o valor inteiro' in p)
+    s, _, b = hook({'id': 'evt_g2', 'event': 'PAYMENT_CONFIRMED', 'payment': {'id': gpay['id']}})
+    check('erro não é reaplicado', json.loads(b)['status'] == 'repetido')
+    q("UPDATE settings SET value='0' WHERE key='infinito_sold'")
+
+    # ---------- item 3: a pending attempt is canceled at the gateway before a new one ----------
+    dani, _, dani_id = signup('dani')
+    s, _, p = req(dani, 'GET', '/pagamentos/mensal/dados')
+    req(dani, 'POST', '/pagamentos/mensal/dados', {'_csrf': csrf_of(p), 'nome': 'Dani Souza', 'cpf': '39053344705'})
+    a1 = [a for a in state()['authorizations'].values() if a['status'] == 'CREATED'][-1]
+    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_fail', json.dumps({'method': 'DELETE', 'prefix': '/pix/automatic/authorizations', 'times': 1}).encode(), {'Content-Type': 'application/json'}))
+    n_auth = len(state()['authorizations'])
+    s, _, p2 = req(dani, 'POST', '/pagamentos/anual/dados', {'_csrf': csrf_of(p), 'nome': 'Dani Souza', 'cpf': '39053344705'})
+    check('não cancelou a anterior no Asaas: não cria outra', s == 400 and 'tentativa anterior' in p2 and len(state()['authorizations']) == n_auth, s)
+    s, h, _ = req(dani, 'POST', '/pagamentos/anual/dados', {'_csrf': csrf_of(p), 'nome': 'Dani Souza', 'cpf': '39053344705'})
+    st = state(); a2 = [a for a in st['authorizations'].values() if a.get('frequency') == 'ANNUALLY'][-1]
+    check('tentativa anterior cancelada no Asaas antes da nova', s == 303 and st['authorizations'][a1['id']]['status'] == 'CANCELLED'
+          and st['subscriptions'][a1['subscriptionId']].get('deleted') is True and a2['status'] == 'CREATED', s)
+
+    # ---------- item 4: first charge never paid: just cancel, no grace, no reminders ----------
+    s, _, b = hook({'id': 'evt_d1', 'event': 'PAYMENT_OVERDUE', 'payment': {'id': 'pay_d1', 'subscription': a2['subscriptionId'], 'value': 119.9}})
+    time.sleep(0.5)
+    check('primeira cobrança vencida só cancela', json.loads(b)['status'] == 'abandonado' and q("SELECT status FROM subscriptions WHERE gw_auth=?", a2['id'])[0][0] == 'canceled'
+          and q('SELECT plan_until FROM users WHERE id=?', dani_id)[0][0] is None and state()['authorizations'][a2['id']]['status'] == 'CANCELLED', b)
+    tick()
+    s, _, p = req(dani, 'GET', '/painel')
+    check('sem lembrete nem faixa de cobrança', q('SELECT count(*) FROM reminders WHERE user_id=?', dani_id)[0][0] == 0 and 'billband pay' not in p)
+
+    # ---------- item 5: paid before AUTHORIZATION_ACTIVATED ----------
+    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_config', json.dumps({'noSubId': True}).encode(), {'Content-Type': 'application/json'}))
+    eva, _, eva_id = signup('eva')
+    s, _, p = req(eva, 'GET', '/pagamentos/mensal/dados')
+    req(eva, 'POST', '/pagamentos/mensal/dados', {'_csrf': csrf_of(p), 'nome': 'Eva Souza', 'cpf': '39053344705'})
+    a3 = [a for a in state()['authorizations'].values() if a['status'] == 'CREATED' and 'subscriptionId' not in a][-1]
+    s, _, b = hook({'id': 'evt_e1', 'event': 'PAYMENT_RECEIVED', 'payment': {'id': 'pay_e1', 'subscription': 'sub_late_e', 'value': 14.9}})
+    check('pago antes da ativação: guardado, não perdido', s == 200 and json.loads(b)['status'] == 'guardado' and q('SELECT plan_kind FROM users WHERE id=?', eva_id)[0][0] is None
+          and q('SELECT count(*) FROM billing_pending')[0][0] == 1, b)
+    s, _, b = hook({'id': 'evt_e2', 'event': 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED', 'authorization': {'id': a3['id'], 'subscriptionId': 'sub_late_e', 'status': 'ACTIVE'}})
+    check('ativação reprocessa o pagamento guardado', q('SELECT plan_kind FROM users WHERE id=?', eva_id)[0][0] == 'mensal' and q('SELECT count(*) FROM billing_pending')[0][0] == 0
+          and q("SELECT count(*) FROM billing_events WHERE event_id='evt_e1'")[0][0] == 1, b)
+    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_config', json.dumps({'noSubId': False}).encode(), {'Content-Type': 'application/json'}))
+
+    # ---------- item 7: a charge the site could not finish is undone at the gateway ----------
+    hugo, _, hugo_id = signup('hugo')
+    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{MOCK}/_fail', json.dumps({'method': 'GET', 'prefix': '/payments/', 'times': 1}).encode(), {'Content-Type': 'application/json'}))
+    s, _, p = req(hugo, 'GET', '/pagamentos/semanal/dados')
+    s, _, p2 = req(hugo, 'POST', '/pagamentos/semanal/dados', {'_csrf': csrf_of(p), 'nome': 'Hugo Souza', 'cpf': '39053344705'})
+    orphan = [x for x in state()['payments'].values() if x.get('value') == 9.9 and x.get('deleted')]
+    check('falha no meio: cobrança apagada no Asaas', s == 400 and len(orphan) == 1 and q('SELECT count(*) FROM billing_payments WHERE user_id=?', hugo_id)[0][0] == 0, s)
+
+    # ---------- item 8: gateway orders on the admin page ----------
+    dorder = q("SELECT id, txid FROM orders WHERE user_id=? AND status='pending' AND gateway='asaas'", dani_id)[0]
+    s, _, p = req(adm, 'GET', '/admin/planos')
+    check('pedido do Asaas não aparece para confirmar à mão', dorder[1] not in p.split('Últimos pagamentos')[0] and 'Asaas</span>' in p)
+    req(adm, 'POST', f'/admin/planos/{dorder[0]}/confirmar', {'_csrf': csrf_of(p)})
+    s, _, p2 = req(adm, 'GET', '/admin/planos')
+    check('confirmar à mão é recusado', q('SELECT status FROM orders WHERE id=?', dorder[0])[0][0] == 'pending' and 'Asaas: ele se confirma sozinho' in p2)
+    eorder = q("SELECT id FROM orders WHERE user_id=? AND status='paid' AND gateway='asaas'", eva_id)[0][0]
+    req(adm, 'POST', f'/admin/planos/{eorder}/devolver', {'_csrf': csrf_of(p2)})
+    s, _, p3 = req(adm, 'GET', '/admin/planos')
+    check('devolver pedido do Asaas cancela a assinatura e avisa do estorno', 'painel do Asaas' in p3 and 'assinatura cancelada no Asaas' in p3
+          and state()['authorizations'][a3['id']]['status'] == 'CANCELLED' and q('SELECT status FROM subscriptions WHERE gw_auth=?', a3['id'])[0][0] == 'canceled')
 
     # ---------- account without Pix Automático: one Pix per cycle ----------
     procs[0].terminate(); procs[0].wait()

@@ -1,11 +1,14 @@
 """Fake Asaas API for tests: customers, Pix charges with QR, subscriptions and Pix Automático authorizations.
 Usage: python3 -I test/mock_asaas.py PORT [--no-pix-auto]
-GET /_state returns everything created (for the test to build webhooks); requests without access_token get 401."""
+GET /_state returns everything created (for the test to build webhooks); requests without access_token get 401.
+POST /_fail {"method", "prefix", "times"} makes the next matching calls answer 500; POST /_config {"noSubId": true} leaves
+subscriptionId out of new authorizations (the first cycle then arrives before the authorization is activated)."""
 import json, sys, threading, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]); PIX_AUTO = '--no-pix-auto' not in sys.argv
 S = {'customers': {}, 'payments': {}, 'subscriptions': {}, 'authorizations': {}, 'calls': []}
+FAIL = []; CONF = {'noSubId': False}
 LOCK = threading.Lock()
 PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 new = lambda p: p + '_' + uuid.uuid4().hex[:12]
@@ -26,11 +29,17 @@ class H(BaseHTTPRequestHandler):
     def route(self, method):
         path = self.path.split('?')[0]
         if path == '/_state': return self.out(200, S)
+        if path == '/_fail': FAIL.append({**self.body()}); return self.out(200, {})
+        if path == '/_config': CONF.update(self.body()); return self.out(200, CONF)
         if not self.headers.get('access_token'): return self.out(401, {'errors': [{'code': 'invalid_access_token', 'description': 'sem chave'}]})
         b = self.body() if method == 'POST' else {}
         with LOCK:
             S['calls'].append({'method': method, 'path': path, 'body': {k: v for k, v in b.items() if k != 'cpfCnpj'}})
             parts = path.strip('/').split('/')
+            for f in FAIL:
+                if f['method'] == method and path.startswith(f['prefix']) and f.get('times', 1) > 0:
+                    f['times'] = f.get('times', 1) - 1
+                    return self.out(500, {'errors': [{'code': 'boom', 'description': 'falha de teste'}]})
             if method == 'POST' and path == '/customers':
                 if not b.get('cpfCnpj') or not b.get('name'): return self.out(400, {'errors': [{'code': 'invalid', 'description': 'faltou cpf'}]})
                 c = {'id': new('cus'), **b}; S['customers'][c['id']] = c; return self.out(200, c)
@@ -48,6 +57,7 @@ class H(BaseHTTPRequestHandler):
             if method == 'POST' and path == '/pix/automatic/authorizations':
                 if not PIX_AUTO: return self.out(400, {'errors': [{'code': 'not_enabled', 'description': 'Pix Automático não habilitado'}]})
                 sub = new('sub'); a = {'id': new('auth'), 'status': 'CREATED', 'subscriptionId': sub, 'payload': qr('AUTH'), 'encodedImage': PNG, **b}
+                if CONF['noSubId']: a.pop('subscriptionId')
                 S['authorizations'][a['id']] = a; S['subscriptions'][sub] = {'id': sub, 'customer': b.get('customerId'), 'value': b.get('value'), 'cycle': b.get('frequency')}
                 return self.out(200, a)
             if method == 'POST' and path == '/subscriptions':
@@ -56,6 +66,10 @@ class H(BaseHTTPRequestHandler):
                 S['payments'][p['id']] = p; return self.out(200, s)
             if method == 'GET' and len(parts) == 3 and parts[0] == 'subscriptions' and parts[2] == 'payments':
                 return self.out(200, {'data': [p for p in S['payments'].values() if p.get('subscription') == parts[1]]})
+            if method == 'DELETE' and len(parts) == 2 and parts[0] == 'payments':
+                p = S['payments'].get(parts[1])
+                if not p: return self.out(404, {'errors': [{'description': 'não achei'}]})
+                p['deleted'] = True; return self.out(200, {'deleted': True, 'id': parts[1]})
             if method == 'DELETE' and len(parts) == 2 and parts[0] == 'subscriptions':
                 s = S['subscriptions'].get(parts[1])
                 if not s: return self.out(404, {'errors': [{'description': 'não achei'}]})
