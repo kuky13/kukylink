@@ -9,7 +9,7 @@ import path from 'node:path';
 import {spawn, execFile, exec} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = '3.20.3';
+const VERSION = '3.20.4';
 const HOME = os.homedir();
 const ENV = k => process.env['KUKYLINK_' + k] ?? process.env['DRIPPY_' + k];
 const DIR = ENV('HOME') || path.join(HOME, '.kukylink');
@@ -380,7 +380,11 @@ async function handle(c, ws, job) {
     if (args.admin && ws.adminMode === 'off') throw new Error('modo admin desligado neste computador');
     const r = await (args.admin ? ws.asAdmin() : ws).run(job.action, args);
     payload = typeof r === 'object' ? {ok: true, ...r} : {ok: true, output: String(r)};
-  } catch (e) { payload = {ok: false, output: e.message || String(e)}; }
+  } catch (e) {
+    // macOS blocks background apps from Desktop, Documents, Downloads and external drives until the person allows it
+    const tcc = MAC && (e.code === 'EPERM' || /operation not permitted/i.test(e.message || ''));
+    payload = {ok: false, output: (e.message || String(e)) + (tcc ? '\nO macOS bloqueou o acesso a essa pasta. No Mac, abra Ajustes do Sistema > Privacidade e Segurança > Acesso Total ao Disco e ligue para o "node". Depois rode: kukylink stop e kukylink start.' : '')};
+  }
   payload.output = payload.output.slice(0, payload.kind === 'image' ? 6e6 : 4e5);
   try { await post(c.server, '/node/result', {id: job.id, ...payload}, c.token, 30000); } catch {}
 }

@@ -4,6 +4,13 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.20.4 · 13/12/2026
+### Melhor no iPhone e no Mac
+- No iPhone, digitar no chat da Drippy ou nos formulários não dá mais zoom na página, e o chat acompanha o teclado
+- No iPhone ou iPad, a página Baixar explica que a instalação é no computador, em vez de sugerir o Mac
+- No Mac, se o macOS bloquear uma pasta, o app explica como liberar o acesso
+Para quem usa: nada muda; quem usa Apple vai notar menos tropeços.
+
 ## 3.20.3 · 13/12/2026
 ### Site mais claro
 - Criar conta sem palavra repetida nos botões, e o plano escolhido continua marcado depois do cadastro

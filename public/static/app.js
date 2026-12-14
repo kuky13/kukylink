@@ -135,8 +135,11 @@ if (liveBox) {
 
 // Install tabs open on the visitor's own system.
 (() => {
-  const ua = navigator.userAgent, os = /Android/i.test(ua) ? 'android' : /Mac|iPhone|iPad/i.test(ua) ? 'mac' : /Linux|CrOS/i.test(ua) ? 'linux' : 'win';
+  // iPadOS says "Macintosh" too: a Mac with a touch screen is an iPad
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const os = ios ? 'ios' : /Android/i.test(ua) ? 'android' : /Mac/i.test(ua) ? 'mac' : /Linux|CrOS/i.test(ua) ? 'linux' : 'win';
   document.querySelectorAll('[data-os-tabs]').forEach(box => {
+    if (ios) box.insertAdjacentHTML('afterbegin', '<p class="iosnote">Você está num iPhone ou iPad. Eles não podem ser conectados (a Apple não deixa apps rodarem em segundo plano), mas pelo ChatGPT ou Claude no iPhone você usa o seu computador ou Android conectado. Faça a instalação no computador.</p>');
     const t = box.querySelector(`[data-tab="${os}"]`);
     if (!t) return;
     box.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === t));
