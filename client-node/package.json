@@ -1,6 +1,6 @@
 {
   "name": "kukylink",
-  "version": "3.20.2",
+  "version": "3.20.3",
   "description": "Kukylink: conecta uma pasta deste computador ao ChatGPT, Claude e outras IAs (mcp.kuky.solutions)",
   "type": "module",
   "bin": {"kukylink": "kukylink.mjs"},
