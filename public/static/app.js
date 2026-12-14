@@ -171,7 +171,7 @@ function copyText(text, el) {
     if (!el.dataset.label) el.dataset.label = el.innerHTML;
     el.style.minWidth = el.offsetWidth + 'px';
     el.textContent = el.classList.contains('askchip') ? '✓ Copiado. Cole na sua IA' : /prompt/i.test(el.dataset.label) ? '✓ Prompt copiado' : '✓ Copiado';
-    el.classList.add('copied');
+    el.classList.remove('copied'); void el.offsetWidth; el.classList.add('copied');
     clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('copied'); el.innerHTML = el.dataset.label; el.style.minWidth = ''; }, 1600);
   }, () => { haptic('error'); toast('Não deu para copiar. Selecione o texto e copie.'); });
 }
@@ -243,6 +243,26 @@ document.addEventListener('click', e => {
 
 // Popover help: also closes with a tap outside on older iOS that lacks light dismiss.
 document.addEventListener('toggle', e => { if (e.target.matches?.('.helppop') && e.newState === 'open') haptic('tap'); }, true);
+// The help popover grows out of the "?" that opened it (origin of the touch).
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[popovertarget]'), pop = b && document.getElementById(b.getAttribute('popovertarget'));
+  if (!pop || !pop.matches('.helppop')) return;
+  requestAnimationFrame(() => {
+    const r = pop.getBoundingClientRect(), br = b.getBoundingClientRect();
+    pop.style.transformOrigin = `${Math.round(br.left + br.width / 2 - r.left)}px ${Math.round(br.top + br.height / 2 - r.top)}px`;
+  });
+});
+// "Como funciona": the steps come in one after the other, once, the first time they scroll into view.
+(() => {
+  const steps = document.querySelectorAll('.timeline>li');
+  if (!steps.length || !window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let seen = false; try { seen = localStorage.getItem('kl-steps') === '1'; } catch {}
+  if (seen) return;
+  steps.forEach((li, i) => { li.classList.add('reveal'); li.style.transitionDelay = i * 60 + 'ms'; });
+  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), {rootMargin: '0px 0px -10% 0px'});
+  steps.forEach(li => io.observe(li));
+  try { localStorage.setItem('kl-steps', '1'); } catch {}
+})();
 
 // Site dialog (no browser popups): title, text, OK label, optional link. onYes runs only on OK.
 let confirmBox;

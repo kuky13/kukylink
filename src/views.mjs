@@ -465,7 +465,7 @@ ${cafeCard(true)}
 
 export function pairPage({user, csrf, code = '', pending, error, done}) {
   return layout({title: 'Adicionar computador', user: {...user, csrf}, body: `<section class="card narrow"><h1>Adicionar computador ${HELP.parear()}</h1>
-${done ? `<p class="flash">Pronto! <b>${esc(done)}</b> foi conectado com acesso total. Volte ao terminal: ele conecta sozinho em alguns segundos.</p><a class="btn" href="/painel">Ir para o painel</a>` : `
+${done ? `<div class="pairdone"><svg class="drawcheck" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7.5 7.5L37 19"/></svg><p class="flash">Pronto! <b>${esc(done)}</b> foi conectado com acesso total. Volte ao terminal: ele conecta sozinho em alguns segundos.</p></div><a class="btn" href="/painel#computadores">Ver no painel</a>` : `
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}
 ${pending ? `<p>Confirme se este é o seu computador:</p><div class="pairbox"><b>${esc(pending.name)}</b><span class="muted">${esc(pending.os || '')}</span><span class="code">${esc(pending.user_code)}</span></div>
 <p class="muted">Só aprove se o mesmo código aparece agora no computador na sua frente.</p>
