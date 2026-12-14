@@ -641,7 +641,7 @@ label.check input{flex:none;width:20px;height:20px;accent-color:var(--o)}
 .orbit .sq{position:absolute;left:0;top:0;width:100%;aspect-ratio:1;pointer-events:none}
 .orbit .ring{position:absolute;left:50%;top:50%;width:72%;height:72%;border:1px dashed #2a2530;border-radius:50%;transform:translate(-50%,-50%)}
 .orbit .wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
-.orbit .core{position:absolute;left:50%;top:50%;z-index:1;width:20%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:24%;box-shadow:0 0 40px #ff6a0033;transition:filter .8s ease,box-shadow .2s var(--ease)}
+.orbit .core{position:absolute;left:50%;top:50%;z-index:1;width:20%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 40px #ff6a0033;transition:filter .8s ease,box-shadow .2s var(--ease)}
 .orbit .core svg{display:block;width:100%;height:100%}
 .orbit .core.hot{box-shadow:0 0 0 2px var(--o),0 0 50px #ff6a0066}
 .orbit .core .kk,.orbit .core .lnk,.orbit .core .la,.orbit .core .lb,.orbit .core .lm,.orbit .core .k1,.orbit .core .k2,.orbit .core .k3{transform-box:view-box;transform-origin:32px 32px}
@@ -667,9 +667,9 @@ label.check input{flex:none;width:20px;height:20px;accent-color:var(--o)}
 .orbit .tray.empty em{display:grid}
 .orbit .tray.hot{background:#ff6a000d;border-radius:16px}
 .odev{position:absolute;z-index:2;width:54px;height:54px;margin:-27px 0 0 -27px;padding:0;display:block;background:none;border:0;color:var(--t);cursor:grab;touch-action:none}
-.odev:focus-visible{outline:2px solid var(--c);outline-offset:4px;border-radius:16px}
+.odev:focus-visible{outline:2px solid var(--c);outline-offset:4px;border-radius:50%}
 .odev.drag{cursor:grabbing;z-index:5}
-.odot{position:relative;width:54px;height:54px;display:grid;place-items:center;border-radius:16px;background:var(--s1);transition:transform .2s var(--ease),filter .2s ease-out}
+.odot{position:relative;width:54px;height:54px;display:grid;place-items:center;border-radius:50%;background:var(--s1);transition:transform .2s var(--ease),filter .2s ease-out}
 .odot .ill{width:42px;height:42px;overflow:visible}
 .ill .acc{fill:var(--o)}.ill .acc-s{stroke:var(--o)}.ill .eye{fill:var(--bg)}
 .odev.off .ill{color:#6b6473}.odev.off .ill .acc{fill:#6b6473}.odev.off .ill .acc-s{stroke:#6b6473}

@@ -80,7 +80,7 @@ function place(d, p) {
 // then a cream one seen edge-on passing through its neighbours. It sways a little and jolts when it hooks in.
 function chain(d, i) {
   const {w, c} = geo(), dx = d.x - c, dy = d.y - c, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-  const a0 = w * .1, a1 = Math.max(a0, L - 25); if (a1 - a0 < 12) return '';
+  const a0 = w * .1, a1 = Math.max(a0, L - 31); if (a1 - a0 < 12) return '';
   const sx = c + ux * a0, sy = c + uy * a0, ex = c + ux * a1, ey = c + uy * a1;
   const age = d.linkedAt != null ? clock - d.linkedAt : 9, jolt = still || age > 1.6 ? 1 : 1 - 1.6 * Math.exp(-Math.max(0, age - .45) * 5) * Math.cos(Math.max(0, age - .45) * 18);
   const sag = (still ? 3 : 3 + Math.sin(clock * .6 + i * 2.3) * 2.2) * (age < .45 ? 1 : jolt), mx = (sx + ex) / 2 - uy * sag, my = (sy + ey) / 2 + ux * sag + 2;
