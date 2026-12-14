@@ -4,6 +4,16 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.21.0 · 14/12/2026 · **importante**
+### Pausar computadores e painel em órbita
+- Novo botão **Pausar**: o computador continua conectado à conta, mas nenhuma IA consegue usar até você religar. Religar leva um clique
+- **Pausar todos** de uma vez, para quando bater a dúvida, e **Religar todos** para voltar
+- **Configurar todos**: Padrão, Só leitura ou Tudo liberado em todos os computadores de uma vez
+- O painel virou uma órbita: seus computadores giram em volta da logo, presos por correntes. Arraste um para a linha de baixo para pausar e para o centro para religar
+- Cada aparelho tem o ícone do que ele é (notebook, PC de mesa, celular, servidor ou nuvem), e dá para trocar em Gerenciar
+- Toques e animações mais suaves no site todo, e o fim do pareamento já leva você para ver o computador chegando
+Para quem usa: nada muda no app; no painel, o botão Pausar é o jeito rápido de cortar o acesso das IAs sem precisar parear de novo.
+
 ## 3.20.4 · 13/12/2026
 ### Melhor no iPhone e no Mac
 - No iPhone, digitar no chat da Drippy ou nos formulários não dá mais zoom na página, e o chat acompanha o teclado

@@ -48,7 +48,8 @@ export function setPaused(userId, deviceId, on) {
   if (on) {
     // whatever was waiting for this device stops now: queued jobs, command approvals, admin requests and sessions
     for (const a of [...approvals.values()]) if (a.deviceId === d.id) { approvals.delete(a.id); if (a.kind === 'admin') a.done(false, pausedMsg(d.name)); }
-    for (const j of [...jobs.values()]) if (j.device === d.id && !j.delivered) j.finish({ok: false, output: pausedMsg(d.name)});
+    // delivered ones too: whatever the computer sends back after the pause never reaches the AI
+    for (const j of [...jobs.values()]) if (j.device === d.id) j.finish({ok: false, output: pausedMsg(d.name)});
     const s = state.get(d.id); if (s) s.queue = [];
     adminSessions.delete(d.id);
   }

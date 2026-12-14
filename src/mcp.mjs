@@ -21,7 +21,9 @@ function pick(user, ref) {
   if (ref) {
     const r = String(ref).toLowerCase();
     const d = all.find(d => d.id === ref) || all.find(d => d.name.toLowerCase() === r);
-    return d ? {d} : {error: `Computador "${ref}" não encontrado. Use list_devices para ver os nomes.`};
+    if (!d) return {error: `Computador "${ref}" não encontrado. Use list_devices para ver os nomes.`};
+    // refused here, before the plan counts the call
+    return d.paused ? {error: `O computador "${d.name}" está pausado no painel. O dono pode religar em mcp.kuky.solutions/painel.`} : {d};
   }
   const on = all.filter(d => d.online && !d.paused);
   if (on.length === 1) return {d: on[0]};

@@ -257,7 +257,7 @@ async function refresh(force) {
     lastSig = sig; sync(data); render();
     // the cards: swap in the server's fresh HTML unless the person is in the middle of something there
     if (list.querySelector('details[open], input:focus, select:focus') || document.querySelector('.allcfg[open]')) return;
-    const doc = new DOMParser().parseFromString(await (await fetch(location.pathname, {cache: 'no-store'})).text(), 'text/html');
+    const doc = new DOMParser().parseFromString(await (await fetch('/painel', {cache: 'no-store', headers: {'X-KL-Refresh': '1'}})).text(), 'text/html');
     const fresh = doc.querySelector('ul.devs'), bar = doc.querySelector('.allbar'), oldBar = document.querySelector('.allbar');
     if (fresh) list.innerHTML = fresh.innerHTML;
     if (bar && oldBar) { oldBar.replaceWith(bar); bindBar(); }

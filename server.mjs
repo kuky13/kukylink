@@ -429,7 +429,9 @@ const flashes = new Map(); // one-shot messages keyed by session csrf
 const flash = (req, msg) => flashes.set(req.csrf, msg);
 
 app.get('/painel', requireUser, (req, res) => {
-  const f = flashes.get(req.csrf); flashes.delete(req.csrf);
+  // the dashboard's own background refresh (orbita.js) must not use up a one-time message such as a new API key
+  const bg = req.get('x-kl-refresh') === '1';
+  const f = bg ? undefined : flashes.get(req.csrf); if (!bg) flashes.delete(req.csrf);
   const newToken = typeof f === 'object' ? f.token : null;
   const dash = dashData(req.user);
   res.send(V.dashboard({user: req.user, csrf: req.csrf, ...dash, devData: dash.devices.map(devJson), sec: securityStatus(req.user.id), newToken, flash: typeof f === 'string' ? f : null}));

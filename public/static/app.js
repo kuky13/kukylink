@@ -46,9 +46,10 @@ document.addEventListener('submit', e => {
 addEventListener('pageshow', () => document.querySelectorAll('button.busy').forEach(b => { b.disabled = false; b.classList.remove('busy'); }));
 // Live online/offline dots on the dashboard.
 const list = document.querySelector('[data-autorefresh]');
-if (list && !document.querySelector('[data-orbit]')) { // the orbit (orbita.js) refreshes itself without reloading
+if (list) {
   let last = null;
   setInterval(async () => {
+    if (document.querySelector('[data-orbit].live')) return; // the orbit (orbita.js) is running and refreshes itself without reloading
     try {
       const r = await fetch('/painel/dispositivos.json', {cache: 'no-store'});
       if (!r.ok) return;
