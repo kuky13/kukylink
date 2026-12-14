@@ -33,7 +33,30 @@ const st = id => { let s = state.get(id); if (!s) state.set(id, s = {seen: 0, ca
 
 export function presence(id) {
   const s = state.get(id);
-  return {online: !!s && (s.waiter !== null || now() - s.seen < ONLINE_MS), caps: s?.caps || {}, workspace: s?.workspace || null};
+  return {online: !!s && (s.waiter !== null || now() - s.seen < ONLINE_MS), caps: s?.caps || {}, workspace: s?.workspace || null, paused: isPaused(id)};
+}
+
+// ---------- pause: the device stays paired, but no AI can reach it until the owner turns it back on ----------
+export const isPaused = id => !!db.prepare('SELECT paused FROM devices WHERE id=?').get(id)?.paused;
+const pausedMsg = name => `O computador "${name}" está pausado no painel. O dono pode religar em mcp.kuky.solutions/painel.`;
+export function setPaused(userId, deviceId, on) {
+  const d = db.prepare('SELECT id, name, paused FROM devices WHERE id=? AND user_id=?').get(deviceId, userId);
+  if (!d) return null;
+  if (!!d.paused === !!on) return {name: d.name, changed: false};
+  db.prepare('UPDATE devices SET paused=? WHERE id=?').run(on ? 1 : 0, d.id);
+  audit(userId, d.id, on ? 'computador_pausado' : 'computador_religado', '', 'ok');
+  if (on) {
+    // whatever was waiting for this device stops now: queued jobs, command approvals, admin requests and sessions
+    for (const a of [...approvals.values()]) if (a.deviceId === d.id) { approvals.delete(a.id); if (a.kind === 'admin') a.done(false, pausedMsg(d.name)); }
+    for (const j of [...jobs.values()]) if (j.device === d.id && !j.delivered) j.finish({ok: false, output: pausedMsg(d.name)});
+    const s = state.get(d.id); if (s) s.queue = [];
+    adminSessions.delete(d.id);
+  }
+  return {name: d.name, changed: true};
+}
+export function setPausedAll(userId, on) {
+  const ids = db.prepare('SELECT id FROM devices WHERE user_id=?').all(userId).map(r => r.id);
+  return ids.map(id => setPaused(userId, id, on)).filter(r => r?.changed).length;
 }
 
 function deliver(deviceId) {
@@ -104,8 +127,9 @@ export function result(device, body) {
 
 // Sends one action to a device and resolves with the agent's reply {ok, output, kind?, mime?}.
 export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, admin = false} = {}) {
-  const d = db.prepare('SELECT id, name, legacy FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
+  const d = db.prepare('SELECT id, name, legacy, paused FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
   if (!d) return Promise.resolve({ok: false, output: 'Dispositivo não encontrado nesta conta.'});
+  if (d.paused) return Promise.resolve({ok: false, output: pausedMsg(d.name)});
   const p = presence(d.id);
   if (!p.online) return Promise.resolve({ok: false, output: `O computador "${d.name}" está offline. Verifique se o Kukylink está rodando nele.`});
   if (admin) {
@@ -163,8 +187,9 @@ export function adminStatus(deviceId) {
 
 // Asks the owner (dashboard + security notice) to open an admin session. Resolves {ok, output}.
 export function requestAdmin(user, deviceId, reason, {timeout = 180_000, onAsk} = {}) {
-  const d = db.prepare('SELECT id, name FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
+  const d = db.prepare('SELECT id, name, paused FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
   if (!d) return Promise.resolve({ok: false, output: 'Dispositivo não encontrado nesta conta.'});
+  if (d.paused) return Promise.resolve({ok: false, output: pausedMsg(d.name)});
   const p = presence(d.id);
   if (!p.online) return Promise.resolve({ok: false, output: `O computador "${d.name}" está offline.`});
   const mode = p.caps.admin || 'off';
@@ -176,9 +201,9 @@ export function requestAdmin(user, deviceId, reason, {timeout = 180_000, onAsk} 
   return new Promise(resolve => {
     const timer = setTimeout(() => { if (approvals.delete(id)) resolve({ok: false, output: 'Ninguém aprovou o modo admin a tempo no painel (mcp.kuky.solutions/painel).'}); }, timeout);
     approvals.set(id, {id, kind: 'admin', userId: user.id, device: d.name, deviceId: d.id, command: '', cwd: '', reason: String(reason || '').slice(0, 500), created: now(),
-      done: allow => {
+      done: (allow, why) => {
         clearTimeout(timer);
-        if (!allow) return resolve({ok: false, output: 'O dono recusou o modo admin.'});
+        if (!allow) return resolve({ok: false, output: why || 'O dono recusou o modo admin.'});
         const until = now() + ADMIN_MS;
         adminSessions.set(d.id, {userId: user.id, until});
         resolve({ok: true, output: `Modo admin aprovado em "${d.name}" por 30 minutos. Use admin=true nas ferramentas (caminhos absolutos valem). Chame end_admin_mode ao terminar.`});
@@ -209,6 +234,7 @@ export function decide(userId, id, allow, always = null) {
   if (!a || a.userId !== userId || !j) return false;
   approvals.delete(id);
   if (!allow) { j.finish({ok: false, output: 'O dono do computador recusou o comando.'}); return true; }
+  if (isPaused(j.device)) { j.finish({ok: false, output: 'O computador está pausado no painel.'}); return true; }
   audit(userId, j.device, 'comando_aprovado', null, 'ok');
   st(j.device).queue.push(id);
   if (always && TRUST_CHOICES[always]) {

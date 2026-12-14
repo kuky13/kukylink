@@ -23,9 +23,9 @@ function pick(user, ref) {
     const d = all.find(d => d.id === ref) || all.find(d => d.name.toLowerCase() === r);
     return d ? {d} : {error: `Computador "${ref}" não encontrado. Use list_devices para ver os nomes.`};
   }
-  const on = all.filter(d => d.online);
+  const on = all.filter(d => d.online && !d.paused);
   if (on.length === 1) return {d: on[0]};
-  if (!on.length) return {error: 'Nenhum computador online agora. Verifique se o Kukylink está rodando no computador.'};
+  if (!on.length) return {error: all.some(d => d.online && d.paused) ? 'Os computadores online estão pausados no painel. O dono pode religar em mcp.kuky.solutions/painel.' : 'Nenhum computador online agora. Verifique se o Kukylink está rodando no computador.'};
   return {error: 'Há mais de um computador online. Informe "device" com o nome: ' + on.map(d => d.name).join(', ')};
 }
 
@@ -100,7 +100,7 @@ export function buildServer(user, {advanced = false} = {}) {
     const g = gateCall(user.id);
     if (g.block) return text(g.block, true);
     const list = devicesOf(user).map(d => ({
-      nome: d.name, id: d.id, sistema: d.os || null, online: d.online, pasta: d.workspace,
+      nome: d.name, id: d.id, sistema: d.os || null, online: d.online, pausado: d.paused, pasta: d.workspace,
       pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands} : {}),
       modo_admin: {off: 'desligado', ask: 'com aprovação', always: 'sempre ligado'}[d.caps.admin || 'off'],
       admin_ativo_ate: adminStatus(d.id) ? new Date(adminStatus(d.id)).toISOString() : null,

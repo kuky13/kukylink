@@ -10,7 +10,7 @@ import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, c
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
 import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
-import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, trustStatus, endTrust, pushSettings, cleanPerms, PERMS_ALL, PERMS_DEFAULT} from './src/hub.mjs';
+import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, trustStatus, endTrust, pushSettings, cleanPerms, PERMS_ALL, PERMS_DEFAULT, setPaused, setPausedAll} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
 import QRCode from 'qrcode';
@@ -417,7 +417,7 @@ if (Bill.testMode) app.post('/pagamentos/_teste/lembretes', async (req, res) => 
 
 // ---------- dashboard ----------
 function dashData(user) {
-  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy, last_ip FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, place: place(d.last_ip), last_ip: undefined, ...presence(d.id), adminUntil: adminStatus(d.id), trustUntil: trustStatus(d.id)}));
+  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy, last_ip, paused, kind FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, place: place(d.last_ip), last_ip: undefined, ...presence(d.id), adminUntil: adminStatus(d.id), trustUntil: trustStatus(d.id)}));
   const conns = db.prepare(`SELECT c.id client_id, c.name, min(t.created_at) since FROM oauth_tokens t JOIN oauth_clients c ON c.id=t.client_id
     WHERE t.user_id=? AND t.kind='refresh' GROUP BY c.id ORDER BY since DESC`).all(user.id);
   const tokens = db.prepare('SELECT id, name, last_used, full FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
@@ -433,7 +433,63 @@ app.get('/painel', requireUser, (req, res) => {
   const newToken = typeof f === 'object' ? f.token : null;
   res.send(V.dashboard({user: req.user, csrf: req.csrf, ...dashData(req.user), sec: securityStatus(req.user.id), newToken, flash: typeof f === 'string' ? f : null}));
 });
-app.get('/painel/dispositivos.json', requireUser, (req, res) => res.json(dashData(req.user).devices.map(d => ({id: d.id, online: d.online}))));
+// What kind of device it is, for the icon: chosen by the owner, else guessed from the system and the name.
+const KINDS = ['notebook', 'desktop', 'phone', 'server', 'cloud'];
+const guessKind = d => KINDS.includes(d.kind) ? d.kind : /android/i.test(d.os || '') ? 'phone' : /\b(vm|cloud|nuvem|muse)\b/i.test(d.name) ? 'cloud'
+  : /linux/i.test(d.os || '') && /\b(vps|server|servidor|srv)\b/i.test(d.name) ? 'server' : 'notebook';
+const osFamily = d => /android/i.test(d.os || '') ? 'and' : /darwin|mac/i.test(d.os || '') ? 'mac' : /windows/i.test(d.os || '') ? 'win' : 'lin';
+// Live data for the animated dashboard (also the signature the page polls to notice changes).
+app.get('/painel/dispositivos.json', requireUser, (req, res) => res.json(dashData(req.user).devices.map(devJson)));
+const devJson = d => {
+  const v = String(d.agent || '').replace(/-node$/, '');
+  return {id: d.id, name: d.name, kind: guessKind(d), os: osFamily(d), online: d.online, paused: !!d.paused, version: v || null,
+    old: !!v && newer(agentVersion(), v), folder: d.workspace || null, seen: d.last_seen || null,
+    write: !!d.caps?.write, commands: !!d.caps?.commands, approval: d.caps?.approval || null, admin: d.caps?.admin || 'off'};
+};
+const wantsJson = req => String(req.get('accept') || '').includes('application/json');
+const done = (req, res, body, msg, to = '/painel') => wantsJson(req) ? res.json(body) : (msg && flash(req, msg), res.redirect(303, to));
+// Pause / turn back on one device, or all of them (the panic button). Paused = still paired, no AI can use it.
+app.post('/painel/dispositivos/pausar-todos', requireUser, checkCsrf, (req, res) => {
+  const n = setPausedAll(req.user.id, true);
+  if (n) notify(req.user, 'Kukylink: computadores pausados', `Todos os seus computadores foram pausados pelo painel. Nenhuma IA consegue usar esses computadores até você religar em ${BASE}/painel.\n\nSe não foi você, troque sua senha agora.`).catch(() => {});
+  done(req, res, {ok: true, changed: n}, n ? 'Todos os computadores foram pausados. Nenhuma IA consegue usá-los até você religar.' : 'Nada para pausar.');
+});
+app.post('/painel/dispositivos/religar-todos', requireUser, checkCsrf, (req, res) => {
+  const n = setPausedAll(req.user.id, false);
+  done(req, res, {ok: true, changed: n}, n ? 'Computadores religados.' : 'Nada estava pausado.');
+});
+app.post('/painel/dispositivos/permissoes-todos', requireUser, checkCsrf, (req, res) => {
+  const preset = String(req.body.preset || '');
+  const perms = preset === 'tudo' ? PERMS_ALL : preset === 'padrao' ? PERMS_DEFAULT : preset === 'leitura' ? cleanPerms({write: false, commands: false, approval: 'ask', admin: 'off'}) : null;
+  if (!perms) return done(req, res, {ok: false}, null);
+  const done_ = [], skipped = [];
+  for (const d of db.prepare('SELECT id, name, agent FROM devices WHERE user_id=?').all(req.user.id)) {
+    const ver = String(d.agent || '').replace(/-node$/, '');
+    if (!ver || newer(PERMS_MIN_AGENT, ver)) { skipped.push(d.name); continue; }
+    db.prepare('UPDATE devices SET settings=?, settings_at=? WHERE id=?').run(JSON.stringify(perms), now(), d.id);
+    audit(req.user.id, d.id, 'permissoes_alteradas', PERM_TEXT(perms), 'ok');
+    pushSettings(d.id); done_.push(d.name);
+  }
+  if (done_.length && (perms.approval === 'always' || perms.admin === 'always'))
+    notify(req.user, 'Kukylink: permissões ampliadas', `As permissões de ${done_.length} computador(es) foram mudadas pelo site para: ${PERM_TEXT(perms)}.\n\nSe não foi você, entre em ${BASE}/painel, volte ao padrão e troque sua senha.`).catch(() => {});
+  const msg = `${done_.length ? `Aplicado em ${done_.length} computador(es): ${PERM_TEXT(perms)}.` : 'Nenhum computador mudou.'}${skipped.length ? ` Ficaram de fora (app antigo, atualiza sozinho): ${skipped.join(', ')}.` : ''}`;
+  done(req, res, {ok: true, applied: done_.length, skipped}, msg);
+});
+app.post('/painel/dispositivos/:id/pausar', requireUser, checkCsrf, (req, res) => {
+  const r = setPaused(req.user.id, req.params.id, true);
+  if (!r) return wantsJson(req) ? res.status(404).json({ok: false}) : res.redirect(303, '/painel');
+  done(req, res, {ok: true}, `${r.name} foi pausado. Nenhuma IA consegue usá-lo até você religar.`);
+});
+app.post('/painel/dispositivos/:id/religar', requireUser, checkCsrf, (req, res) => {
+  const r = setPaused(req.user.id, req.params.id, false);
+  if (!r) return wantsJson(req) ? res.status(404).json({ok: false}) : res.redirect(303, '/painel');
+  done(req, res, {ok: true}, `${r.name} foi religado.`);
+});
+app.post('/painel/dispositivos/:id/tipo', requireUser, checkCsrf, (req, res) => {
+  const k = String(req.body.tipo || '');
+  if (KINDS.includes(k)) db.prepare('UPDATE devices SET kind=? WHERE id=? AND user_id=?').run(k, req.params.id, req.user.id);
+  done(req, res, {ok: KINDS.includes(k)}, null);
+});
 
 app.get('/painel/aprovacoes.json', requireUser, (req, res) => res.json(pendingApprovals(req.user.id)));
 app.post('/painel/aprovacoes/:id', requireUser, checkCsrf, (req, res) => {

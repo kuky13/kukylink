@@ -401,7 +401,7 @@ const ACTION_LABEL = {list_directory: 'listou uma pasta', read_file: 'leu um arq
   grep: 'buscou texto', write_file: 'escreveu um arquivo', edit_file: 'editou um arquivo', create_directory: 'criou uma pasta', move_path: 'moveu ou renomeou',
   delete_path: 'mandou para a lixeira', run_command: 'rodou um comando', comando_aprovado: 'você aprovou um comando', admin_aprovado: 'você liberou o modo admin',
   admin_recusado: 'você recusou o modo admin', admin_encerrado: 'modo admin encerrado', login: 'entrou na conta', token_criado: 'chave criada',
-  computador_pareado: 'computador conectado', permissoes_alteradas: 'permissões alteradas', comandos_liberados: 'você liberou os próximos comandos', computador_removido: 'computador removido', ia_conectada: 'IA conectada'};
+  computador_pareado: 'computador conectado', computador_pausado: 'computador pausado', computador_religado: 'computador religado', permissoes_alteradas: 'permissões alteradas', comandos_liberados: 'você liberou os próximos comandos', computador_removido: 'computador removido', ia_conectada: 'IA conectada'};
 
 export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}, plan}) {
   const u = {...user, csrf};

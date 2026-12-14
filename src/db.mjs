@@ -60,6 +60,8 @@ addCols('users', [['terms_at', 'INTEGER']]);
 // Connected devices: where each sign-in and computer was last seen (IP is shown masked, with the approximate city).
 addCols('sessions', [['ip', 'TEXT'], ['ua', 'TEXT'], ['last_seen', 'INTEGER']]);
 addCols('devices', [['last_ip', 'TEXT']]);
+// Paused in the dashboard: stays paired, but no AI can use it until the owner turns it back on.
+addCols('devices', [['paused', 'INTEGER NOT NULL DEFAULT 0'], ['kind', 'TEXT']]);
 // Date of the current terms/privacy text: accounts that accepted before it accept once more.
 export const TERMS_UPDATED = Date.UTC(2026, 11, 13, 11, 22);
 
