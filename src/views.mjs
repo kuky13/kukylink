@@ -403,16 +403,27 @@ const ACTION_LABEL = {list_directory: 'listou uma pasta', read_file: 'leu um arq
   admin_recusado: 'você recusou o modo admin', admin_encerrado: 'modo admin encerrado', login: 'entrou na conta', token_criado: 'chave criada',
   computador_pareado: 'computador conectado', computador_pausado: 'computador pausado', computador_religado: 'computador religado', permissoes_alteradas: 'permissões alteradas', comandos_liberados: 'você liberou os próximos comandos', computador_removido: 'computador removido', ia_conectada: 'IA conectada'};
 
-export function dashboard({user, csrf, devices, conns, tokens, activity, newToken, flash, sec = {}, plan}) {
+// Device kinds the owner can pick (the icon in the dashboard orbit).
+const KIND_LABEL = {notebook: 'Notebook', desktop: 'PC de mesa', phone: 'Celular', server: 'Servidor', cloud: 'Máquina na nuvem'};
+// Data for the animated dashboard, read by orbita.js. A JSON block never runs, so the CSP allows it; "<" is escaped so it can't close the tag.
+const jsonBlock = (id, v) => `<script type="application/json" id="${id}">${JSON.stringify(v).replace(/</g, '\\u003c')}</script>`;
+// The dashboard logo: a K while nothing is connected, the link mark once something is (orbita.js morphs it).
+const ORBIT_CORE = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="orb-lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset="1" stop-color="#ff5a00"/></linearGradient></defs><g fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><g class="kk"><path class="k1" d="M21 15v34" stroke="#f8e6c8"/><path class="k2" d="M43.5 15L28.5 30.5" stroke="url(#orb-lg)"/><path class="k3" d="M32.5 34.5L44 49" stroke="url(#orb-lg)"/></g><g class="lnk"><g class="la"><path d="M28.5 35.5l-5.2 5.2a7.2 7.2 0 0 1-10.2-10.2l7.4-7.4a7.2 7.2 0 0 1 10.2 0" stroke="#f8e6c8"/></g><g class="lb"><path d="M35.5 28.5l5.2-5.2a7.2 7.2 0 0 1 10.2 10.2l-7.4 7.4a7.2 7.2 0 0 1-10.2 0" stroke="url(#orb-lg)"/></g><path class="lm" d="M26 38l12-12" stroke="url(#orb-lg)"/></g></g></svg>`;
+
+export function dashboard({user, csrf, devices, devData = [], conns, tokens, activity, newToken, flash, sec = {}, plan}) {
   const u = {...user, csrf};
-  const dev = devices.map(d => `<li class="dev" id="dev-${d.id}"><div class="devhead"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'online' : 'offline'}"></span>
+  const kindOf = Object.fromEntries(devData.map(d => [d.id, d.kind]));
+  const anyPaused = devices.some(d => d.paused);
+  const dev = devices.map(d => `<li class="dev${d.paused ? ' paused' : ''}" id="dev-${d.id}" data-id="${d.id}"><div class="devhead"><span class="dot ${d.online && !d.paused ? 'on' : ''}" title="${d.paused ? 'pausado' : d.online ? 'online' : 'offline'}"></span>
     <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app v' + esc(d.agent.replace(/-node$/, '')) + (newer(agentVersion(), d.agent.replace(/-node$/, '')) ? ' <span class="badge">atualizando</span>' : '') : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
-    <div class="badges"><span class="badge">${d.online ? 'online' : 'visto ' + ago(d.last_seen)}</span>${d.place ? `<span class="badge" title="local aproximado pelo IP">📍 ${esc(d.place)}</span>` : ''}${d.workspace ? `<span class="badge">pasta: ${esc(d.workspace)}</span>` : ''}
+    <form method="post" action="/painel/dispositivos/${d.id}/${d.paused ? 'religar' : 'pausar'}" class="row pauserow">${csrfField(csrf)}<span class="muted small">${d.paused ? '<b>Pausado.</b> Nenhuma IA consegue usar este computador.' : 'A IA pode usar este computador.'}</span><button class="btn sm${d.paused ? '' : ' ghost'}">${d.paused ? 'Religar' : 'Pausar'}</button></form>
+    <div class="badges">${d.paused ? '<span class="badge warn">pausado</span>' : ''}<span class="badge">${d.online ? 'online' : 'visto ' + ago(d.last_seen)}</span>${d.place ? `<span class="badge" title="local aproximado pelo IP">📍 ${esc(d.place)}</span>` : ''}${d.workspace ? `<span class="badge">pasta: ${esc(d.workspace)}</span>` : ''}
     <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? (d.caps.approval === 'none' ? 'warn' : 'yes') : ''}">${!d.caps.commands ? 'sem comandos' : d.caps.approval === 'none' ? 'comandos sem aprovação' : 'comandos com aprovação'}</span>${adminBadge(d)}</div>
     ${d.trustUntil ? `<form method="post" action="/painel/dispositivos/${d.id}/comandos/encerrar" class="row">${csrfField(csrf)}<span class="muted small">Comandos liberados sem perguntar até ${new Date(d.trustUntil).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', year: d.trustUntil - Date.now() > 300 * 86400e3 ? 'numeric' : undefined, hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Voltar a pedir aprovação</button></form>` : ''}
     ${d.adminUntil && d.caps.admin !== 'always' ? `<form method="post" action="/painel/dispositivos/${d.id}/admin/encerrar" class="row">${csrfField(csrf)}<span class="muted small">Modo admin ativo até ${new Date(d.adminUntil).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Encerrar modo admin</button></form>` : ''}
     ${permsBlock(d, csrf)}
     <details><summary>Gerenciar</summary><form method="post" action="/painel/dispositivos/${d.id}/renomear" class="row">${csrfField(csrf)}<input name="nome" value="${esc(d.name)}" maxlength="60" required><button class="btn sm ghost">Renomear</button></form>
+    <form method="post" action="/painel/dispositivos/${d.id}/tipo" class="row">${csrfField(csrf)}<select name="tipo" aria-label="Tipo de aparelho">${Object.entries(KIND_LABEL).map(([k, l]) => `<option value="${k}"${kindOf[d.id] === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm ghost">Trocar tipo</button></form>
     <form method="post" action="/painel/dispositivos/${d.id}/remover" data-confirm="Remover ${esc(d.name)}? O app desse computador vai precisar ser pareado de novo.">${csrfField(csrf)}<button class="btn sm danger">Remover computador</button></form></details></li>`).join('');
   return layout({title: 'Painel', user: u, wide: true, body: `
 ${flash ? `<p class="flash">${esc(flash)}</p>` : ''}
@@ -420,8 +431,18 @@ ${!sec.mfa || !sec.recovery ? `<p class="nudge">🔒 <b>Proteja sua conta:</b> $
 <h1 class="pagetitle">Olá, ${esc(user.name.split(' ')[0])}</h1>
 ${plan ? planCard({...plan, uid: user.id}) : ''}
 <div class="cols">
-<section class="card"><div class="cardhead"><h2>Computadores ${HELP.computadores()}</h2><a class="btn sm" href="/parear">+ Adicionar</a></div>
-${devices.length ? `<ul class="devs" data-autorefresh>${dev}</ul>` : `<div class="empty"><p><b>Nenhum computador ainda.</b> Conecte o primeiro:</p>${installTabs()}</div>`}</section>
+<section class="card" id="computadores"><div class="cardhead"><h2>Computadores ${HELP.computadores()}</h2><span class="row tight"><button class="btn sm ghost" type="button" data-orbit-toggle hidden>Ver em lista</button><a class="btn sm" href="/parear" aria-label="Adicionar computador">+ Adicionar</a></span></div>
+${devices.length ? `<div class="allbar" aria-label="Todos os computadores"><span class="muted small" data-orbit-sum></span>
+  <form method="post" action="/painel/dispositivos/pausar-todos">${csrfField(csrf)}<button class="btn sm danger">Pausar todos</button></form>
+  ${anyPaused ? `<form method="post" action="/painel/dispositivos/religar-todos">${csrfField(csrf)}<button class="btn sm">Religar todos</button></form>` : ''}
+  <details class="allcfg"><summary class="btn sm ghost">Configurar todos</summary><div class="menu">
+    <form method="post" action="/painel/dispositivos/permissoes-todos">${csrfField(csrf)}<input type="hidden" name="preset" value="padrao"><button class="menuitem"><b>Padrão</b><span>Edição ligada, comandos e modo admin com aprovação</span></button></form>
+    <form method="post" action="/painel/dispositivos/permissoes-todos">${csrfField(csrf)}<input type="hidden" name="preset" value="leitura"><button class="menuitem"><b>Só leitura</b><span>A IA só lê. Sem edição, sem comandos, sem modo admin</span></button></form>
+    <form method="post" action="/painel/dispositivos/permissoes-todos" data-confirm="Liberar TUDO em todos os computadores? Qualquer IA da sua conta poderá ler, mudar e apagar arquivos e rodar comandos neles inteiros, sem pedir. Você recebe um aviso de segurança." data-confirm-ok="Liberar tudo">${csrfField(csrf)}<input type="hidden" name="preset" value="tudo"><button class="menuitem danger"><b>Tudo liberado</b><span>Sem pedir aprovação. Só se você confia nas IAs conectadas</span></button></form>
+  </div></details></div>
+<div class="orbit" data-orbit hidden><div class="sq"><div class="ring"></div><div class="core" aria-hidden="true">${ORBIT_CORE}</div></div><div class="tray"><span>Pausados e offline</span><em>Todos os computadores estão conectados.</em></div><svg class="wires" aria-hidden="true"></svg></div>
+<p class="orbtip" data-orbit-tip hidden>Toque para ver detalhes. Arraste para a linha de baixo para pausar e para o centro para religar.</p>
+<ul class="devs" data-autorefresh>${dev}</ul>${jsonBlock('devs-data', devData)}<script src="/static/orbita.js" defer></script>` : `<div class="empty"><p><b>Nenhum computador ainda.</b> Conecte o primeiro:</p>${installTabs()}</div>`}</section>
 <section class="card"><h2>Conectar sua IA ${HELP.conectar()}</h2>${connectBlock()}</section>
 </div>
 <div class="cols">

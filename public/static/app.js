@@ -46,7 +46,7 @@ document.addEventListener('submit', e => {
 addEventListener('pageshow', () => document.querySelectorAll('button.busy').forEach(b => { b.disabled = false; b.classList.remove('busy'); }));
 // Live online/offline dots on the dashboard.
 const list = document.querySelector('[data-autorefresh]');
-if (list) {
+if (list && !document.querySelector('[data-orbit]')) { // the orbit (orbita.js) refreshes itself without reloading
   let last = null;
   setInterval(async () => {
     try {

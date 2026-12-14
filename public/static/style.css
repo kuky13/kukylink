@@ -627,3 +627,75 @@ label.check input{flex:none;width:20px;height:20px;accent-color:var(--o)}
 @supports(-webkit-touch-callout:none){textarea,select,input:not([type=checkbox]):not([type=radio]){font-size:max(16px,1em)}}
 @media(max-width:700px){.qpop{bottom:calc(10px + env(safe-area-inset-bottom))}@supports(height:100dvh){.qpop{max-height:72dvh}}}
 .iosnote{background:#ff6a0014;border:1px solid #ff6a0055;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14.5px;line-height:1.5}
+/* painel órbita: computers circle the logo, chained to it; drag to the bottom line to pause (orbita.js) */
+.allbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-2px 0 6px}.allbar form{margin:0}.allbar [data-orbit-sum]{flex:1 1 100%;font-size:14px}
+.allcfg{position:relative}.allcfg>summary{list-style:none}.allcfg>summary::-webkit-details-marker{display:none}
+.allcfg[open]{flex:1 1 100%}.allcfg .menu{margin-top:8px;display:grid;gap:4px;padding:6px;background:var(--s1);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -14px #000;transform-origin:top left;animation:menuin .2s var(--ease)}
+@keyframes menuin{from{opacity:0;transform:scale(.96) translateY(-4px)}}
+.allcfg .menu form{margin:0}
+.menuitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:9px 12px;border:0;border-radius:10px;background:none;color:var(--t);font:inherit;text-align:left;cursor:pointer;transition:background .12s var(--ease)}
+.menuitem:hover,.menuitem:focus-visible{background:var(--s2)}.menuitem b{font-size:15px;font-weight:650}.menuitem span{font-size:14px;color:var(--m);line-height:1.35}
+.menuitem.danger b{color:var(--r)}
+.orbit{position:relative;width:100%;max-width:440px;margin:30px auto 0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.orbit[hidden]{display:none}
+.orbit .sq{position:absolute;left:0;top:0;width:100%;aspect-ratio:1;pointer-events:none}
+.orbit .ring{position:absolute;left:50%;top:50%;width:72%;height:72%;border:1px dashed #2a2530;border-radius:50%;transform:translate(-50%,-50%)}
+.orbit .wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
+.orbit .core{position:absolute;left:50%;top:50%;z-index:1;width:20%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:24%;box-shadow:0 0 40px #ff6a0033;transition:filter .8s ease,box-shadow .2s var(--ease)}
+.orbit .core svg{display:block;width:100%;height:100%}
+.orbit .core.hot{box-shadow:0 0 0 2px var(--o),0 0 50px #ff6a0066}
+.orbit .core .kk,.orbit .core .lnk,.orbit .core .la,.orbit .core .lb,.orbit .core .lm,.orbit .core .k1,.orbit .core .k2,.orbit .core .k3{transform-box:view-box;transform-origin:32px 32px}
+.orbit .core .kk{transition:opacity .6s cubic-bezier(.65,0,.35,1)}
+.orbit .core .lnk{opacity:0;transition:opacity .6s cubic-bezier(.65,0,.35,1) .15s}
+.orbit .core .k1,.orbit .core .k2,.orbit .core .k3{transition:transform .9s cubic-bezier(.65,0,.35,1)}
+.orbit .core.linked .kk{opacity:0}.orbit .core.linked .lnk{opacity:1}.orbit .core.linked{filter:drop-shadow(0 0 10px #ff6a0040)}
+.orbit .core.linked .k1{transform:translate(-4px,6px) rotate(45deg) scale(.7)}
+.orbit .core.linked .k2{transform:translate(4px,2px) rotate(45deg) scale(.7)}
+.orbit .core.linked .k3{transform:translate(4px,-2px) rotate(-45deg) scale(.7)}
+.orbit .core.linked.intro .la{animation:orb-ina 1.1s cubic-bezier(.65,0,.35,1) both}
+.orbit .core.linked.intro .lb{animation:orb-inb 1.1s cubic-bezier(.65,0,.35,1) both}
+.orbit .core.linked.intro .lm{animation:orb-inm 1.3s cubic-bezier(.65,0,.35,1) both}
+@keyframes orb-ina{0%{transform:translate(-10px,10px) rotate(-20deg);opacity:0}}
+@keyframes orb-inb{0%{transform:translate(10px,-10px) rotate(-20deg);opacity:0}}
+@keyframes orb-inm{0%,50%{opacity:0;transform:scale(.5)}}
+.orbit .core.linked.snap{filter:drop-shadow(0 0 14px #ff6a0080)}
+.orbit .core.linked.snap .la{animation:orb-snapa .9s cubic-bezier(.65,0,.35,1)}.orbit .core.linked.snap .lb{animation:orb-snapb .9s cubic-bezier(.65,0,.35,1)}
+@keyframes orb-snapa{45%{transform:translate(-2.5px,2.5px)}}@keyframes orb-snapb{45%{transform:translate(2.5px,-2.5px)}}
+.orbit .tray{position:absolute;left:0;right:0;border-top:1px solid var(--line);transition:background .2s var(--ease),border-radius .2s var(--ease)}
+.orbit .tray span{position:absolute;left:0;top:10px;font-size:14px;color:var(--m)}
+.orbit .tray em{position:absolute;inset:0;display:none;place-items:center;font-style:normal;font-size:14px;color:var(--m)}
+.orbit .tray.empty em{display:grid}
+.orbit .tray.hot{background:#ff6a000d;border-radius:16px}
+.odev{position:absolute;z-index:2;width:54px;height:54px;margin:-27px 0 0 -27px;padding:0;display:block;background:none;border:0;color:var(--t);cursor:grab;touch-action:none}
+.odev:focus-visible{outline:2px solid var(--c);outline-offset:4px;border-radius:16px}
+.odev.drag{cursor:grabbing;z-index:5}
+.odot{position:relative;width:54px;height:54px;display:grid;place-items:center;border-radius:16px;background:var(--s1);transition:transform .2s var(--ease),filter .2s ease-out}
+.odot .ill{width:42px;height:42px;overflow:visible}
+.ill .acc{fill:var(--o)}.ill .acc-s{stroke:var(--o)}.ill .eye{fill:var(--bg)}
+.odev.off .ill{color:#6b6473}.odev.off .ill .acc{fill:#6b6473}.odev.off .ill .acc-s{stroke:#6b6473}
+.odev.paused .odot:before{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:4px;background:linear-gradient(90deg,#ffb020 0 35%,transparent 35% 65%,#ffb020 65%);box-shadow:0 0 0 2px var(--s1)}
+.odev.old .odot:after{content:"";position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:#ffb020;box-shadow:0 0 0 2px var(--s1)}
+.onm{position:absolute;left:50%;top:50%;width:120px;font-size:14px;font-weight:550;line-height:1.15;text-align:center;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:transform .35s ease,opacity .26s ease-out}
+.odev.off .onm{color:var(--m);width:var(--slot,120px)}.odev.paused.old .odot:after{display:none}.odev.sel .onm{font-weight:700}
+.odev.sel .odot{box-shadow:0 0 0 2px var(--o)}
+.odev.press .odot{transform:scale(.9);transition-duration:.09s}
+.odev.drag .odot{transform:scale(1.1);filter:drop-shadow(0 10px 12px #000c)}
+.odev.tap .odot{animation:orb-pop .22s var(--ease)}@keyframes orb-pop{45%{transform:scale(1.18)}}
+.odev.land .odot{animation:orb-land .26s var(--ease)}@keyframes orb-land{35%{transform:scale(1.14,.86)}70%{transform:scale(.96,1.05)}}
+.odev.enter .odot,.odev.enter .onm{opacity:0;transform:scale(.6)}
+.odot .ok{position:absolute;right:-2px;bottom:2px;width:18px;height:18px;border-radius:50%;background:var(--g);display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg);animation:orb-okin .26s var(--ease) both}
+.odot .ok.bye{animation:orb-okout .2s ease-in both}.odot .ok svg{width:11px;height:11px}
+@keyframes orb-okin{from{transform:scale(0)}}@keyframes orb-okout{to{transform:scale(0);opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  .odev.on .ill .led{animation:orb-led 1.6s steps(2) infinite}.odev.on .ill .led.b{animation-delay:-.8s}
+  .odev.on .ill .live{animation:orb-live 2.4s ease-in-out infinite}
+  .odev.on .ill .cur{animation:orb-cur 1.1s steps(2) infinite}}
+@keyframes orb-led{50%{opacity:.2}}@keyframes orb-live{50%{opacity:.25}}@keyframes orb-cur{50%{opacity:0}}
+.orbtip{margin:6px 0 12px;text-align:center;font-size:14px;color:var(--m)}
+.devs.one{margin-top:4px}
+.devs .dev.ogrow{animation:orb-grow .22s var(--ease)}@keyframes orb-grow{from{opacity:0;transform:scale(.96) translateY(-6px)}}
+.pauserow{align-items:center;justify-content:space-between;margin:6px 0 2px}.pauserow span{flex:1 1 160px}
+.dev.paused{border-color:#6a4a10}
+.otoast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:12px;width:min(460px,calc(100% - 32px));padding:12px 14px 12px 16px;border-radius:14px;background:var(--s2);border:1px solid var(--line);box-shadow:0 14px 40px -12px #000;font-size:14.5px;transform:translate(-50%,160%);visibility:hidden;transition:transform .26s var(--ease),visibility 0s .26s}
+.otoast.show{transform:translate(-50%,0);visibility:visible;transition:transform .26s var(--ease)}
+.otoast.ok{border-color:#7ee26a66}.otoast.err{border-color:#ff5b5266}.otoast .btn{margin-left:auto;flex:none}

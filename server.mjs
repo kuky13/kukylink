@@ -431,7 +431,8 @@ const flash = (req, msg) => flashes.set(req.csrf, msg);
 app.get('/painel', requireUser, (req, res) => {
   const f = flashes.get(req.csrf); flashes.delete(req.csrf);
   const newToken = typeof f === 'object' ? f.token : null;
-  res.send(V.dashboard({user: req.user, csrf: req.csrf, ...dashData(req.user), sec: securityStatus(req.user.id), newToken, flash: typeof f === 'string' ? f : null}));
+  const dash = dashData(req.user);
+  res.send(V.dashboard({user: req.user, csrf: req.csrf, ...dash, devData: dash.devices.map(devJson), sec: securityStatus(req.user.id), newToken, flash: typeof f === 'string' ? f : null}));
 });
 // What kind of device it is, for the icon: chosen by the owner, else guessed from the system and the name.
 const KINDS = ['notebook', 'desktop', 'phone', 'server', 'cloud'];
