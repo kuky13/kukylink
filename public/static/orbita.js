@@ -202,7 +202,8 @@ box.addEventListener('pointermove', e => {
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return;
   drag.moved = true; drag.d.el.classList.remove('press'); drag.d.el.classList.add('drag');
   const r = box.getBoundingClientRect();
-  place(drag.d, {x: e.clientX - r.left + drag.ox, y: e.clientY - r.top + drag.oy});
+  const give = (v, max) => v < 0 ? v * .35 : v > max ? max + (v - max) * .35 : v; // past the edge it resists, and springs back on release
+  place(drag.d, {x: give(e.clientX - r.left + drag.ox, r.width), y: give(e.clientY - r.top + drag.oy, r.height)});
   const z = zone(drag.d); core.classList.toggle('hot', z === 'in' && !inHub(drag.d)); tray.classList.toggle('hot', z === 'out' && inHub(drag.d));
 });
 function endDrag(e) {

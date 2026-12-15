@@ -4,6 +4,16 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.22.0 · 14/12/2026 · **importante**
+### Site mais vivo e mais claro
+- Ao aprovar ou recusar um comando no painel, o aviso vira um check e diz o que aconteceu; se o envio falhar, você fica sabendo
+- Janelas de confirmação abrem a partir do botão que você tocou e fecham suavemente
+- Trocar de sistema na página de instalação mostra a seleção andando até o novo; no Guia, o índice marca onde você está
+- Pagamento confirmado termina com um check, e o botão de copiar o Pix ficou grande
+- Nos planos, só o mais popular chama atenção, e a lista longa do Free abre em **Ver tudo**
+- Botões de salvar confirmam com "Salvo"
+Para quem usa: nada muda no app nem no funcionamento; quem prefere menos movimento no aparelho continua sem animações.
+
 ## 3.21.0 · 14/12/2026 · **importante**
 ### Pausar computadores e painel em órbita
 - Novo botão **Pausar**: o computador continua conectado à conta, mas nenhuma IA consegue usar até você religar. Religar leva um clique

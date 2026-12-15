@@ -1,6 +1,6 @@
 // Pages of the automatic billing (Mercado Pago): the confirmation before paying, the Pix QR page, "Meus pagamentos", the thank-you
 // page after the hosted checkout, and the dashboard banners.
-import {layout, esc, csrfField, copy, date} from './views.mjs';
+import {layout, esc, csrfField, copy, date, DONE_CHECK} from './views.mjs';
 import {PLANS, brl} from './plans.mjs';
 import {checkoutUrlOk} from './gateway-mercadopago.mjs';
 
@@ -44,7 +44,7 @@ ${late ? `<p>Esse Pix expirou sem pagamento. Gere outro, leva um segundo.</p><fo
 ${b.status === 'pending' && !b.qr_payload && CHECKOUT(b.checkout_url) ? `<p>O pagamento continua na página segura do Mercado Pago, onde você informa o cartão e autoriza a assinatura.</p>
 <p><a class="btn" href="${esc(b.checkout_url)}" rel="noopener noreferrer">Ir para o pagamento</a></p><p class="muted small waitnote">Esperando o Pix… 💛</p>` : ''}
 ${b.status === 'overdue' && b.sub_id ? `<p>A cobrança desta assinatura não passou. O Mercado Pago pode tentar de novo nos próximos dias: confira o limite e os dados do cartão. Se preferir, pague um período por Pix.</p><a class="btn" href="/planos">Ver planos</a>` : ''}
-${b.status === 'paid' ? `<p class="alert ok">Pix recebido em ${esc(date(b.paid_at))}. Seu plano está liberado! Obrigada por apoiar o Kukylink 🧡</p>
+${b.status === 'paid' ? `<div class="pairdone">${DONE_CHECK}<p class="alert ok">Pix recebido em ${esc(date(b.paid_at))}. Seu plano está liberado! Obrigada por apoiar o Kukylink 🧡</p></div>
 <a class="btn" href="/painel">Ir para o painel</a>${NF}` : ''}
 ${b.status === 'erro' ? '<p class="alert">Seu Pix chegou, mas não deu para liberar esse plano (por exemplo, as licenças acabaram). A equipe já foi avisada e vai devolver o valor inteiro.</p>' : ''}
 ${b.status === 'refunded' ? '<p>Esse pagamento foi devolvido.</p>' : ''}

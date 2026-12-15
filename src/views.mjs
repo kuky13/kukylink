@@ -351,7 +351,7 @@ export function consentPage({user, csrf, client, params, redirectHost}) {
 <ul class="ticks"><li>Ver quais computadores estão online</li><li>Ler e procurar arquivos nas pastas compartilhadas</li><li>Criar, editar, mover e mandar arquivos para a lixeira, onde a edição estiver ligada</li></ul>
 <p class="muted">Retorno para: <code>${esc(redirectHost)}</code>. Você pode revogar quando quiser no painel.</p>
 <form method="post" action="/oauth/authorize" class="actions">${csrfField(csrf)}${hidden}
-<button class="btn" name="decision" value="allow">Permitir</button><button class="btn ghost" name="decision" value="deny">Cancelar</button></form></section>`});
+<button class="btn lg" name="decision" value="allow">Permitir</button><button class="btn lg ghost" name="decision" value="deny">Cancelar</button></form></section>`});
 }
 
 function connectBlock() {
@@ -463,14 +463,16 @@ ${cafeCard(true)}
 <form method="post" action="/painel/conta/apagar" class="form inline-form" data-confirm="Apagar sua conta Kukylink para sempre? Isso não pode ser desfeito.">${csrfField(csrf)}${sec.hasPassword === false ? '<label>Digite APAGAR para confirmar<input name="confirmar" required autocomplete="off"></label>' : '<label>Sua senha, para confirmar<input type="password" name="senha" required autocomplete="current-password"></label>'}<button class="btn danger">Apagar minha conta para sempre</button></form></section>`});
 }
 
+// Drawn check for the end of a flow that the server has confirmed.
+export const DONE_CHECK = '<svg class="drawcheck" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7.5 7.5L37 19"/></svg>';
 export function pairPage({user, csrf, code = '', pending, error, done}) {
   return layout({title: 'Adicionar computador', user: {...user, csrf}, body: `<section class="card narrow"><h1>Adicionar computador ${HELP.parear()}</h1>
-${done ? `<div class="pairdone"><svg class="drawcheck" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7.5 7.5L37 19"/></svg><p class="flash">Pronto! <b>${esc(done)}</b> foi conectado com acesso total. Volte ao terminal: ele conecta sozinho em alguns segundos.</p></div><a class="btn" href="/painel#computadores">Ver no painel</a>` : `
+${done ? `<div class="pairdone">${DONE_CHECK}<p class="flash">Pronto! <b>${esc(done)}</b> foi conectado com acesso total. Volte ao terminal: ele conecta sozinho em alguns segundos.</p></div><a class="btn" href="/painel#computadores">Ver no painel</a>` : `
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}
 ${pending ? `<p>Confirme se este é o seu computador:</p><div class="pairbox"><b>${esc(pending.name)}</b><span class="muted">${esc(pending.os || '')}</span><span class="code">${esc(pending.user_code)}</span></div>
 <p class="muted">Só aprove se o mesmo código aparece agora no computador na sua frente.</p>
 <p class="nudge small">Ao aprovar, este computador entra na conta e a IA que roda nele (Muse, Codex, um agente na VM) ganha <b>acesso total</b> à conta: todos os computadores, arquivos e comandos, sem pedir aprovação. Dá para cortar a qualquer momento removendo o computador no painel.</p>
-<form method="post" action="/parear" class="actions">${csrfField(csrf)}<input type="hidden" name="codigo" value="${esc(pending.user_code)}"><button class="btn" name="acao" value="aprovar">Aprovar</button><button class="btn ghost" name="acao" value="recusar">Recusar</button></form>`
+<form method="post" action="/parear" class="actions">${csrfField(csrf)}<input type="hidden" name="codigo" value="${esc(pending.user_code)}"><button class="btn lg" name="acao" value="aprovar">Aprovar</button><button class="btn lg ghost" name="acao" value="recusar">Recusar</button></form>`
   : `<ol><li>No computador, rode o comando de instalação (veja <a href="/baixar">Conectar computador</a>).</li><li>Ele mostra um código como <code>ABCD-2345</code>.</li><li>Digite o código aqui:</li></ol>
 <form method="get" action="/parear" class="row"><input name="codigo" value="${esc(code)}" placeholder="ABCD-2345" maxlength="9" required autocomplete="off" class="codeinput" autofocus><button class="btn">Continuar</button></form>`}`}</section>`});
 }
@@ -609,7 +611,7 @@ ${sent ? '<p class="flash">Mensagem enviada. Respondemos pelo e-mail informado.<
 <label>E-mail para resposta<input name="email" type="email" required maxlength="120" value="${esc(user?.email || '')}"></label>
 <label>Mensagem<textarea name="mensagem" required minlength="10" maxlength="4000" rows="6"></textarea></label>
 <label class="hp" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
-<button class="btn">Enviar</button></form>
+<button class="btn send">Enviar</button></form>
 <p class="muted">Prefere e-mail? Use o formulário acima. English is fine. Status do serviço: <a href="/status">/status</a>.</p></section>
 ${cafeCard(true)}`});
 }

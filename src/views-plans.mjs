@@ -1,5 +1,5 @@
 // Plans: pricing page, the Pix order page, the "Seu plano" card in the dashboard and the admin page for payments.
-import {layout, esc, csrfField, date, copy, adminTabs} from './views.mjs';
+import {layout, esc, csrfField, date, copy, adminTabs, DONE_CHECK} from './views.mjs';
 import {PLANS, LIMITS, INFINITO_TOTAL, brl, savings, nextReset, myOrders} from './plans.mjs';
 import {enabled as autoPay} from './gateway-mercadopago.mjs';
 
@@ -9,6 +9,8 @@ const KIND = {free: 'Free', admin: 'Administrador', infinito: 'Infinito', ...Obj
 const STATUS = {pending: 'aguardando o Pix', claimed: 'conferindo o pagamento', paid: 'pago', canceled: 'cancelado', refunded: 'devolvido'};
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const li = items => `<ul class="feats">${items.map(i => `<li>${CHECK}<span>${i}</span></li>`).join('')}</ul>`;
+// Long lists show what matters first; the rest is one tap away.
+const liShort = (items, n = 4) => li(items.slice(0, n)) + (items.length > n ? `<details class="morefeats"><summary>Ver tudo</summary>${li(items.slice(n))}</details>` : '');
 
 function buy(user, csrf, plan, label, cls = '') {
   if (!user) return `<a class="btn ${cls}" href="/criar-conta?voltar=${encodeURIComponent('/planos?plano=' + plan)}">${label}</a>`;
@@ -31,7 +33,7 @@ ${t ? `<p class="myplan">Seu plano agora: <b>${esc(KIND[t.kind] || 'Pro')}</b>${
 ${error ? `<p class="alert">${esc(error)}</p>` : ''}${chosen && user && PLANS[chosen] ? `<p class="alert ok">Você escolheu o plano <b>${esc(PLANS[chosen].name)}</b>. Toque em <b>Assinar</b> nele para continuar.</p>` : ''}</section>
 <div class="plangrid">
 <article class="plan free"><h3>Free</h3><p class="price">R$ 0</p><p class="muted small">para sempre</p>
-${li([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês (cada ação da IA conta 1: ler um arquivo, listar uma pasta, mover um arquivo)`, `Até ${F.gb} GB de tráfego por mês`, 'Todos os recursos do app', 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
+${liShort([`Até <b>${F.devices} aparelhos</b> conectados`, `<b>${n(F.calls)} chamadas</b> de ferramentas por mês (cada ação da IA conta 1: ler um arquivo, listar uma pasta, mover um arquivo)`, `Até ${F.gb} GB de tráfego por mês`, 'Todos os recursos do app', 'Aviso no chat ao chegar em 80%', 'Renova todo dia 1º às 00:00 (UTC)'])}
 ${mine('free') ? '<span class="btn ghost disabled">Seu plano</span>' : user ? '' : '<a class="btn ghost" href="/criar-conta">Começar grátis</a>'}</article>
 <div class="pro"><div class="prohead"><h2>Pro</h2>${li(['<b>Chamadas sem limite</b> para uso normal', `Até ${P.devices} aparelhos`, `<span class="withq">Tudo do Free, mas sem limites <details class="qhelp"><summary aria-label="O que muda do Free para o Pro?">?</summary><div class="qpop">
 <div class="qtop"><b>O que muda do Free para o Pro</b><button type="button" class="qclose" aria-label="Fechar">×</button></div>
@@ -79,7 +81,7 @@ ${o.status === 'pending' ? `<ol class="paysteps"><li>Abra o app do seu banco →
 <form method="post" action="/planos/pedido/${o.id}/paguei">${csrfField(csrf)}<button class="btn">Já paguei</button></form>
 ${o.plan === 'infinito' ? '<p class="muted small">Sua licença fica reservada por 24 horas enquanto o pagamento não chega.</p>' : ''}` : ''}
 ${o.status === 'claimed' ? '<p>Recebemos o seu aviso. Assim que o Pix aparecer na conta, o plano é liberado e você recebe uma mensagem. Normalmente leva poucas horas.</p>' : ''}
-${o.status === 'paid' ? `<p>Plano liberado em ${esc(date(o.paid_at))}. Obrigado por apoiar o Kukylink! 🧡</p><a class="btn" href="/painel">Ir para o painel</a>` : ''}
+${o.status === 'paid' ? `<div class="pairdone">${DONE_CHECK}<p class="alert ok">Plano liberado em ${esc(date(o.paid_at))}. Obrigado por apoiar o Kukylink! 🧡</p></div><a class="btn" href="/painel">Ir para o painel</a>` : ''}
 ${open ? `<form method="post" action="/planos/pedido/${o.id}/cancelar" data-confirm-title="Cancelar este pedido?" data-confirm="Se você já pagou, não cancele: fale com o Suporte." data-confirm-ok="Cancelar pedido">${csrfField(csrf)}<button class="btn sm ghost">Cancelar pedido</button></form>` : ''}
 <p class="muted small">${autoPay() ? '' : 'Não existe cobrança automática. '}Desistiu? Até 7 dias depois do pagamento devolvemos tudo: peça no <a href="/suporte">Suporte</a>.</p></section>`});
 }
