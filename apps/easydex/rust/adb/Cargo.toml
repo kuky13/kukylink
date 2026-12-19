@@ -1,0 +1,22 @@
+[package]
+name = "easydex-adb"
+description = "ADB client: wireless pairing, TLS transport and stream multiplexing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustls.workspace = true
+ring.workspace = true
+rcgen.workspace = true
+curve25519-dalek.workspace = true
+zeroize.workspace = true
+
+[features]
+# A device-side peer for tests. Never enabled in the app.
+fake = []
+
+[[test]]
+name = "transport"
+required-features = ["fake"]

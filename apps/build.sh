@@ -43,6 +43,8 @@ fi
 
 if has android; then
   "${LOW[@]}" cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 26 -o "$APPS/android/app/src/main/jniLibs" build --release -p kl-ffi
+  # EasyDex (DeX desktop on Galaxy phones): 64-bit ARM only, its own Rust workspace.
+  (cd "$APPS/easydex/rust" && CARGO_TARGET_DIR="$CARGO_TARGET_DIR/easydex" CARGO_PROFILE_RELEASE_LTO=fat "${LOW[@]}" cargo ndk -t arm64-v8a -P 30 -o "$APPS/android/app/src/main/jniLibs" build --release --locked -p easydex-ffi)
   (cd "$APPS/android" && "${LOW[@]}" "$HOME/.local/opt/gradle-8.11.1/bin/gradle" --no-daemon -q :app:assembleRelease)
   cp "$APPS/android/app/build/outputs/apk/release/app-release.apk" "$DIST/kukylink-android-$VER.apk"
 fi

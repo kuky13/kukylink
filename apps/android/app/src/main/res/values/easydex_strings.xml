@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">EasyDex</string>
+    <string name="stop">Parar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="back">Voltar</string>
+    <string name="next">Continuar</string>
+    <string name="save">Salvar</string>
+    <string name="share">Compartilhar</string>
+    <string name="more">Mais opções</string>
+    <string name="open_settings">Abrir configurações</string>
+    <string name="open_wifi">Abrir Wi-Fi</string>
+
+    <string name="level_ok">Pronto</string>
+    <string name="level_warn">Atenção</string>
+    <string name="level_bad">Problema</string>
+    <string name="level_pending">Ainda não</string>
+
+    <string name="channel_desk">Área de trabalho aberta</string>
+    <string name="channel_pair">Pareamento</string>
+    <string name="channel_alert">Avisos de temperatura</string>
+
+    <string name="home_title">Como você quer usar?</string>
+    <string name="home_sub">Dá para trocar quando quiser.</string>
+    <string name="home_running">Área de trabalho</string>
+    <string name="home_open">Abrir área de trabalho</string>
+    <string name="home_show">Voltar para a tela</string>
+    <string name="preset_phone">Celular</string>
+    <string name="preset_phone_detail">Ícones grandes, para o dedo</string>
+    <string name="preset_balanced">Equilibrado</string>
+    <string name="preset_balanced_detail">Serve para quase tudo</string>
+    <string name="preset_monitor">Monitor</string>
+    <string name="preset_monitor_detail">Formato 16:9, mais espaço</string>
+    <string name="preset_performance">Performance</string>
+    <string name="preset_performance_detail">Menos calor e bateria</string>
+    <string name="preset_custom">Criar um modo</string>
+    <string name="preset_custom_detail">Escolha tamanho, quadros e qualidade, e salve com um nome</string>
+    <string name="preset_edit">Toque de novo para mudar</string>
+
+    <string name="state_connecting">Conectando ao seu celular…</string>
+    <string name="state_starting">Criando a tela…</string>
+    <string name="state_active">Funcionando</string>
+    <string name="state_reconnecting">A conexão caiu. Tentando de novo…</string>
+    <string name="state_stopping">Parando e devolvendo tudo como estava…</string>
+
+    <string name="failed_title">Não deu para abrir</string>
+    <string name="error_not_authorized">O celular não reconhece mais este app. É preciso parear de novo.</string>
+    <string name="error_no_port">Não achei a Depuração sem fio. Ligue nas Opções do desenvolvedor. Se o Android perguntar se pode usar nesta rede, permita só se confiar nela.</string>
+    <string name="error_no_wifi">Conecte o celular a uma rede Wi-Fi. A internet não é usada, mas o Android exige a rede.</string>
+    <string name="error_pair_timeout">Esperei 10 minutos e o código não apareceu. Toque em Cancelar e comece de novo quando quiser.</string>
+    <string name="error_wrong_code">O código não confere. Feche a janela do código, abra de novo e digite o novo.</string>
+    <string name="error_heat">O celular esquentou demais e eu parei para protegê-lo. Espere esfriar e tente o modo Performance.</string>
+    <string name="error_lost">A conexão com o celular caiu. Tente abrir de novo.</string>
+    <string name="error_protocol">O sistema recusou a tela nova. Veja o diagnóstico em Mais opções.</string>
+    <string name="error_internal">Algo deu errado dentro do app. Veja o diagnóstico em Mais opções.</string>
+
+
+    <string name="setup_title">Vamos preparar seu celular</string>
+    <string name="setup_sub">É só na primeira vez. Eu abro cada tela e percebo sozinho quando o passo ficou pronto.</string>
+    <string name="setup_done_sub">Agora é só escolher um modo e abrir.</string>
+    <string name="step_notify">Permitir notificações</string>
+    <string name="step_notify_detail">Você vai digitar o código de pareamento na notificação.</string>
+    <string name="step_notify_do">Permitir</string>
+    <string name="step_developer">Ligar as Opções do desenvolvedor</string>
+    <string name="step_developer_detail">Toque em Informações do software e depois 7 vezes em Número de compilação.</string>
+    <string name="step_developer_do">Abrir Sobre o telefone</string>
+    <string name="step_wifi">Conectar ao Wi-Fi</string>
+    <string name="step_wifi_detail">O Android só libera o pareamento com o Wi-Fi conectado.</string>
+    <string name="step_debug">Ligar a Depuração sem fio</string>
+    <string name="step_debug_detail">Use apenas em uma rede de confiança, como a da sua casa.</string>
+    <string name="step_debug_do">Abrir Opções do desenvolvedor</string>
+    <string name="step_pair">Parear</string>
+    <string name="step_pair_detail">Toque no nome Depuração sem fio, depois em Parear o dispositivo com um código. Digite o código na notificação do EasyDex, sem fechar a janela.</string>
+    <string name="step_pair_do">Começar a parear</string>
+
+    <string name="pair_title">Parear com este celular</string>
+    <string name="pair_search">Abra Depuração sem fio e toque em Parear o dispositivo com um código.</string>
+    <string name="pair_code">Digite aqui o código de 6 números que está na tela. Não feche a janela do código.</string>
+    <string name="pair_hint">Código de 6 números</string>
+    <string name="pair_reply">Digitar código</string>
+    <string name="pair_working">Conferindo o código…</string>
+    <string name="pair_failed">O código não deu certo. Feche a janela do código e abra de novo.</string>
+    <string name="pair_failed_title">Não pareou</string>
+    <string name="pair_done">Tudo pronto!</string>
+    <string name="pair_done_text">Seu celular está pareado. Toque para continuar.</string>
+    <string name="pair_again">Parear de novo</string>
+
+    <string name="viewer_menu">Abrir menu do EasyDex</string>
+    <string name="viewer_back">Continuar usando</string>
+    <string name="viewer_leave">Sair e deixar aberto</string>
+    <string name="viewer_stats">%1$d ms · %2$d fps</string>
+    <string name="viewer_still">imagem parada</string>
+    <string name="viewer_to_trackpad">Usar como trackpad</string>
+    <string name="viewer_to_direct">Usar toque direto</string>
+    <string name="viewer_close_recents">Fechar recentes</string>
+    <string name="viewer_other_side">Mudar a alça de lado</string>
+    <string name="viewer_no_video">Não consegui mostrar a imagem. A área de trabalho continua aberta. Pare e abra de novo.</string>
+
+    <string name="heat_title">O celular está quente</string>
+    <string name="heat_text">O modo Performance esquenta menos. Trocar reabre a área de trabalho.</string>
+    <string name="heat_action">Usar Performance</string>
+
+    <string name="custom_new">Criar um modo</string>
+    <string name="custom_edit">Mudar este modo</string>
+    <string name="custom_sub">Números de dpi maiores deixam tudo maior na tela.</string>
+    <string name="custom_name">Nome</string>
+    <string name="custom_name_default">Meu modo %1$d</string>
+    <string name="custom_fit">Usar o tamanho desta tela</string>
+    <string name="delete">Apagar este modo</string>
+    <string name="custom_width">Largura</string>
+    <string name="custom_height">Altura</string>
+    <string name="custom_dpi">Tamanho das coisas (dpi)</string>
+    <string name="custom_fps">Quadros por segundo</string>
+    <string name="custom_rate">Qualidade (Mbps)</string>
+    <string name="custom_invalid">Use de 480 a 4096 na largura e na altura, e de 100 a 640 no dpi.</string>
+
+    <string name="pending_title">Falta devolver uma configuração</string>
+    <string name="pending_detail">Vou tentar de novo na próxima vez que o app abrir.</string>
+    <string name="diagnostics">Diagnóstico</string>
+    <string name="diagnostics_sub">Serve para pedir ajuda. Endereços, e-mails e números de série ficam escondidos. Nada é enviado sem você compartilhar.</string>
+    <string name="forget_title">Esquecer pareamento</string>
+    <string name="forget_detail">Apaga a chave deste app. Para tirar também do lado do Android, remova easydex em Depuração sem fio.</string>
+    <string name="forget">Esquecer</string>
+    <string name="forget_confirm">Sim, esquecer</string>
+    <string name="licences">Licenças</string>
+    <string name="licences_sub">O EasyDex é livre, com licença MIT, e usa o trabalho destes projetos.</string>
+    <string name="independent">App independente, sem ligação com a Samsung e sem aprovação dela. Samsung e Samsung DeX são marcas da Samsung.</string>
+    <string name="old_app_title">O Kukydesk ainda está instalado</string>
+    <string name="old_app_detail">É este mesmo app, com o nome antigo. Nele, pare a área de trabalho e toque em Esquecer pareamento. Depois desinstale e remova kukydesk em Depuração sem fio.</string>
+    <string name="error_old_app">O Kukydesk, nome antigo deste app, está com uma área de trabalho aberta. Pare lá e tente de novo.</string>
+    <string name="credit" translatable="false">Inspired by the idea behind sam1am/localdex. This is an independent implementation written in Kotlin and Rust. It contains no localdex code and is not affiliated with or endorsed by its author or by Samsung.</string>
+
+    <string name="support_tested">Seu celular é o modelo testado</string>
+    <string name="support_tested_detail">Galaxy S23 com Android 17.</string>
+    <string name="support_likely">Deve funcionar, mas não foi testado</string>
+    <string name="support_likely_detail">Seu Galaxy tem o DeX e um sistema recente. Se abrir, conte para a gente.</string>
+    <string name="support_no_dex">Não encontrei o DeX</string>
+    <string name="support_no_dex_detail">Nem todo Galaxy tem, e às vezes eu não consigo ver. Você pode tentar, mas talvez não abra.</string>
+    <string name="support_old">Sistema antigo para o EasyDex</string>
+    <string name="support_old_detail">É preciso o One UI 8 ou mais novo. Você pode tentar, mas provavelmente não vai abrir.</string>
+    <string name="support_not_galaxy">Este aparelho não é Samsung Galaxy</string>
+    <string name="support_not_galaxy_detail">O EasyDex mostra o DeX, que só existe em aparelhos Galaxy.</string>
+    <string name="support_no_screen">Sem suporte a segunda tela</string>
+    <string name="support_no_screen_detail">O sistema deste aparelho não abre apps em outra tela.</string>
+
+    <string name="help">Como funciona</string>
+    <string name="help_detail">O que o app faz, gestos, problemas comuns e como desfazer tudo</string>
+    <string name="phones">Aparelhos compatíveis</string>
+    <string name="phones_detail">Veja se o seu celular serve</string>
+    <string name="phones_this">Seu aparelho:</string>
+    <string name="privacy">Política de Privacidade</string>
+    <string name="privacy_detail">O que fica guardado e para que serve cada permissão</string>
+    <string name="terms">Termos de Uso</string>
+    <string name="terms_detail">Riscos, garantia e marcas</string>
+    <string name="diagnostics_detail">Texto para pedir ajuda</string>
+    <string name="licences_detail">Projetos que o EasyDex usa</string>
+
+    <string name="options">Opções</string>
+    <string name="options_detail">Trackpad, rolagem, alça, economia e mais</string>
+    <string name="options_sub">As mudanças valem na próxima vez que você abrir a área de trabalho.</string>
+    <string name="options_touch">Toque</string>
+    <string name="options_screen">Tela</string>
+    <string name="options_system">Sistema</string>
+    <string name="restore_defaults">Restaurar padrão</string>
+    <string name="yes">Sim</string>
+    <string name="no">Não</string>
+    <string name="slow">Lenta</string>
+    <string name="normal">Normal</string>
+    <string name="fast">Rápida</string>
+    <string name="left">Esquerda</string>
+    <string name="right">Direita</string>
+    <string name="faint">Fraca</string>
+    <string name="strong">Forte</string>
+    <string name="never">Nunca</string>
+    <string name="minutes_10">10 min</string>
+    <string name="minutes_30">30 min</string>
+    <string name="opt_touch">Como o dedo funciona</string>
+    <string name="opt_touch_detail">No toque direto, o clique sai onde você toca. No trackpad, o dedo move uma seta.</string>
+    <string name="opt_touch_direct">Toque direto</string>
+    <string name="opt_touch_pad">Trackpad</string>
+    <string name="opt_pointer">Velocidade da seta</string>
+    <string name="opt_pointer_detail">Quanto a seta anda quando você move o dedo.</string>
+    <string name="opt_scroll">Velocidade da rolagem</string>
+    <string name="opt_scroll_detail">Quanto a página anda ao arrastar dois dedos.</string>
+    <string name="opt_invert">Inverter a rolagem</string>
+    <string name="opt_invert_detail">A página anda para o lado contrário dos dedos.</string>
+    <string name="opt_side">Lado da alça</string>
+    <string name="opt_side_detail">Em que beirada fica a alça que abre o menu.</string>
+    <string name="opt_opacity">Visibilidade da alça</string>
+    <string name="opt_opacity_detail">Fraca atrapalha menos, forte é mais fácil de achar.</string>
+    <string name="opt_stats">Mostrar atraso e quadros</string>
+    <string name="opt_stats_detail">Números pequenos ao lado da alça, para ver se está fluido.</string>
+    <string name="opt_awake">Manter a tela acesa</string>
+    <string name="opt_awake_detail">O celular não apaga a tela enquanto você usa a área de trabalho.</string>
+    <string name="opt_idle">Parar sozinho</string>
+    <string name="opt_idle_detail">Se você sair e esquecer aberto, para depois desse tempo e economiza bateria.</string>
+    <string name="opt_h265">Vídeo H.265</string>
+    <string name="opt_h265_detail">Imagem um pouco melhor com a mesma qualidade escolhida. Se der problema, desligue.</string>
+</resources>

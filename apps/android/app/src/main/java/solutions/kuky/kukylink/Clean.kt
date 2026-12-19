@@ -54,7 +54,7 @@ fun ScopeBar() {
 fun SettingsScreen(openTerminal:()->Unit) {
     val ctx = LocalContext.current
     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 20.dp)) {
-        Title("Configurações", "Kukylink 0.3.1")
+        Title("Configurações", "Kukylink ${BuildConfig.VERSION_NAME}")
         Card {
             PermRow("Tema escuro", "Aplicar em todas as abas", K.dark) {
                 K.dark = it
@@ -62,6 +62,7 @@ fun SettingsScreen(openTerminal:()->Unit) {
             }
         }
         UpdatePanel()
+        DexCard()
         AdvancedSettings(openTerminal)
         Card {
             Text("Próxima análise", color = K.text, fontWeight = FontWeight.Bold)
@@ -159,4 +160,23 @@ private fun PhotoPreview(path:String) {
         }
     }
     image?.let { Image(it,"Prévia da foto", Modifier.fillMaxWidth().height(158.dp).clickable {openFile(ctx,path)}) }
+}
+
+/** EasyDex: shown only on phones where the DeX desktop can open (Galaxy, Android 11+, 64-bit ARM, DeX present). */
+@Composable
+fun DexCard() {
+    val ctx = LocalContext.current
+    val phone = remember { if (android.os.Build.VERSION.SDK_INT >= 30) solutions.kuky.easydex.core.Checks.phone(ctx) else null }
+    val arm64 = remember { "arm64-v8a" in android.os.Build.SUPPORTED_ABIS }
+    val support = phone?.support ?: return
+    if (!arm64 || support == solutions.kuky.easydex.core.Support.NOT_GALAXY || support == solutions.kuky.easydex.core.Support.NO_SECOND_SCREEN) return
+    Card {
+        Text("Área de trabalho (EasyDex)", color = K.text, fontWeight = FontWeight.Bold)
+        Text(when (support) {
+            solutions.kuky.easydex.core.Support.TESTED -> "Seu celular é o modelo testado. Abre a área de trabalho do DeX na própria tela, sem monitor e sem cabo."
+            solutions.kuky.easydex.core.Support.LIKELY -> "Seu Galaxy tem o DeX. Abre a área de trabalho na própria tela, sem monitor e sem cabo. Ainda em teste neste modelo."
+            else -> "Seu Galaxy pode não ter o DeX ou ter um sistema antigo. Você pode tentar, mas talvez não funcione."
+        }, color = K.text2)
+        Btn("Abrir EasyDex", true, Modifier.fillMaxWidth()) { ctx.startActivity(android.content.Intent(ctx, solutions.kuky.easydex.DexActivity::class.java)) }
+    }
 }

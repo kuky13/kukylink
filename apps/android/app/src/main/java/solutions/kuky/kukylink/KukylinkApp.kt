@@ -11,6 +11,8 @@ class KukylinkApp : Application() {
     override fun onCreate() {
         super.onCreate()
         cleanupInstalledUpdate(this)
+        // EasyDex: a new process means no desktop is running, so put back any settings a killed one left behind.
+        if (Build.VERSION.SDK_INT >= 30) runCatching { solutions.kuky.easydex.core.SystemSettings.restore(this) }
         val data = File(filesDir, "agente").apply { mkdirs() }
         Core.init(data.path, Environment.getExternalStorageDirectory().path, Build.MODEL ?: "Android")
         val nm = getSystemService(NotificationManager::class.java)

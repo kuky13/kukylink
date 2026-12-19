@@ -1,0 +1,18 @@
+# What may go into the apps. No copyleft: see CONTRIBUTING.md.
+[graph]
+targets = ["aarch64-linux-android", "x86_64-pc-windows-msvc"]
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "ISC", "BSD-3-Clause", "Unicode-3.0"]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]

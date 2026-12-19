@@ -12,6 +12,17 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- EasyDex -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Granted over ADB after pairing, to turn wireless debugging on by itself. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+
+    <queries>
+        <package android:name="com.sec.android.app.desktoplauncher" />
+        <package android:name="solutions.kuky.desk" />
+        <package android:name="solutions.kuky.easydex" />
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
 
     <application
         android:name=".KukylinkApp"
@@ -31,6 +42,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- EasyDex: the Samsung DeX desktop on the phone's own screen (compatible Galaxy phones). -->
+        <activity android:name="solutions.kuky.easydex.DexActivity" android:exported="false" android:launchMode="singleTask"
+            android:label="EasyDex" android:theme="@style/App" android:windowSoftInputMode="adjustResize" />
+        <activity android:name="solutions.kuky.easydex.viewer.ViewerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="false" android:launchMode="singleTask" android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape" android:theme="@style/Viewer" tools:ignore="DiscouragedApi" />
+        <service android:name="solutions.kuky.easydex.session.DeskService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the desktop the user opened running, and waits for the pairing code while the user is in Settings" />
+        </service>
+        <service android:name="solutions.kuky.easydex.session.DeskTile" android:exported="true" android:icon="@drawable/ic_desk"
+            android:label="EasyDex" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <receiver android:name="solutions.kuky.easydex.core.Cleanup" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- "Sempre ligado": keeps the agent answering with the screen off. -->
         <service

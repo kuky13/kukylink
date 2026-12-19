@@ -1,0 +1,16 @@
+[package]
+name = "easydex-ffi"
+description = "JNI bridge: the only part of the Rust code Kotlin sees"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "easydex"
+crate-type = ["cdylib"]
+
+[dependencies]
+easydex-adb.workspace = true
+easydex-core.workspace = true
+jni.workspace = true

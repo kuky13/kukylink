@@ -48,7 +48,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true; aidl = true }
+    buildFeatures { compose = true; aidl = true; buildConfig = true }
     packaging { jniLibs { useLegacyPackaging = false } }
 }
 
@@ -62,4 +62,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    // EasyDex (phone desktop on compatible Galaxy phones)
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 }

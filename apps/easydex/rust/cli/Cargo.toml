@@ -1,0 +1,10 @@
+[package]
+name = "easydex-cli"
+description = "Developer tool to exercise the ADB layer from a computer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+easydex-adb.workspace = true

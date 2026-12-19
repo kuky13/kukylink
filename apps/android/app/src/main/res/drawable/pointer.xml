@@ -1,0 +1,6 @@
+<!-- The tip is at the origin, because the viewer puts the origin where the click lands. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="26dp" android:viewportWidth="20" android:viewportHeight="26">
+    <path android:fillColor="#140f0a" android:strokeColor="#f8e6c8" android:strokeWidth="1.5" android:strokeLineJoin="round"
+        android:pathData="M1,1L1,20L6,15.5L9.5,23.5L13,22L9.5,14.2L16.5,14.2z" />
+</vector>

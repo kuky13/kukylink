@@ -16,6 +16,25 @@ pub(super) fn setup(ui: &Rc<Ui>) {
             std::thread::sleep(Duration::from_secs(2));
         }
     });
+    ui.w.set_admin(is_admin());
+    let u = ui.clone();
+    ui.w.on_restart_admin(move || {
+        // PowerShell's RunAs shows the Windows confirmation (UAC); this copy closes once the elevated one starts.
+        let Ok(exe) = std::env::current_exe() else { return u.toast("Não foi possível achar o app") };
+        let Some(root) = std::env::var_os("SystemRoot") else { return u.toast("Não foi possível pedir permissão") };
+        let ps = PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        let quoted = exe.display().to_string().replace('\'', "''");
+        let mut process = std::process::Command::new(ps);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            process.creation_flags(0x0800_0000);
+        }
+        match process.args(["-NoProfile", "-Command", &format!("try {{ Start-Process -FilePath '{quoted}' -Verb RunAs -ErrorAction Stop; exit 0 }} catch {{ exit 1 }}")]).status() {
+            Ok(s) if s.success() => { let _ = slint::quit_event_loop(); }
+            _ => u.toast("Permissão de administrador não concedida"),
+        }
+    });
     let u = ui.clone();
     ui.w.on_terminal(move || {
         let folder = u.st.borrow().dir.clone();
@@ -70,4 +89,15 @@ pub(super) fn setup(ui: &Rc<Ui>) {
             });
         });
     });
+}
+
+/// True when the process runs elevated (High integrity level, SID S-1-16-12288).
+fn is_admin() -> bool {
+    let mut process = std::process::Command::new("whoami");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        process.creation_flags(0x0800_0000);
+    }
+    process.arg("/groups").output().map(|o| String::from_utf8_lossy(&o.stdout).contains("S-1-16-12288")).unwrap_or(false)
 }
