@@ -437,7 +437,7 @@ export component AppWindow inherits Window {
                         Rectangle {}
                         if root.windows: Text {text: root.notice; color: Theme.text2; wrap: word-wrap;}
                         HorizontalLayout { spacing: 8px; alignment: start;
-                            Text { text: "Kukylink  0.3.0"; color: Theme.text3; vertical-alignment: center; }
+                            Text { text: "Kukylink  0.3.1"; color: Theme.text3; vertical-alignment: center; }
                             if root.windows: Button {text: root.available == "" ? "Verificar atualização" : "Instalar " + root.available; primary: true; enabled: !root.checking; clicked => {root.update-app();}}
                         }
                     }

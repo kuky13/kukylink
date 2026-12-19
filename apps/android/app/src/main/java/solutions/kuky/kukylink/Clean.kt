@@ -54,7 +54,7 @@ fun ScopeBar() {
 fun SettingsScreen(openTerminal:()->Unit) {
     val ctx = LocalContext.current
     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 20.dp)) {
-        Title("Configurações", "Kukylink 0.3.0")
+        Title("Configurações", "Kukylink 0.3.1")
         Card {
             PermRow("Tema escuro", "Aplicar em todas as abas", K.dark) {
                 K.dark = it
