@@ -1,0 +1,210 @@
+//! Kukylink apps core. Everything the apps do lives here; the UIs (Slint on Windows/Linux, Compose on Android) only draw.
+//!
+//! - [`fsops`]  listing, sorting, rename, new folder, copy/move/trash primitives, restore, open with the system app
+//! - [`search`] instant name search over an in-memory index
+//! - [`ops`]    background queue for copy, move and trash, with progress and cancel
+//! - [`agent`]  the embedded Kukylink agent (pairing, long-poll, approvals, activity with undo, pause, permissions)
+//! - [`App`]    ties them together; [`App::call`] is the JSON entry point used by the Android bridge
+pub mod agent;
+pub mod fsops;
+pub mod ops;
+pub mod search;
+
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+pub use agent::Agent;
+pub use fsops::{Category, Entry, Sort};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Clone)]
+pub struct App {
+    pub agent: Agent,
+    pub ops: ops::Queue,
+    pub index: search::Index,
+    pub home: PathBuf,
+}
+
+impl App {
+    /// `data_dir` keeps the agent files (config.json, activity). `home` is where browsing starts and the non-shared trash lives.
+    pub fn new(data_dir: PathBuf, home: PathBuf, device_name: &str, os_label: &str) -> App {
+        let agent = Agent::new(data_dir, device_name, os_label);
+        let (a2, h2) = (agent.clone(), home.clone());
+        let trash_for: Arc<dyn Fn(&Path) -> PathBuf + Send + Sync> = Arc::new(move |p: &Path| fsops::trash_root_for(p, a2.workspace_path().as_deref(), &h2));
+        App { agent, ops: ops::Queue::new(trash_for), index: search::Index::new(), home }
+    }
+
+    /// Marks the items the AI touched.
+    pub fn mark_ai(&self, v: &mut [Entry]) {
+        let ai = self.agent.ai_paths();
+        if ai.is_empty() {
+            return;
+        }
+        for e in v.iter_mut() {
+            e.ai = ai.contains(&e.path);
+        }
+    }
+
+    pub fn list(&self, dir: &Path, sort: Sort, desc: bool, hidden: bool) -> Result<Vec<Entry>, String> {
+        let mut v = fsops::list_dir(dir, sort, desc, hidden)?;
+        self.mark_ai(&mut v);
+        Ok(v)
+    }
+
+    pub fn search(&self, q: &str, category: Option<Category>, limit: usize) -> Vec<Entry> {
+        let mut v = self.index.query(q, category, limit);
+        self.mark_ai(&mut v);
+        v
+    }
+
+    /// The trash folders shown in "Lixeira": the shared folder's (where the AI's deletions go) and the home one.
+    pub fn trashes(&self) -> Vec<PathBuf> {
+        let mut v = vec![];
+        if let Some(w) = self.agent.workspace_path() {
+            v.push(w.join(kukylink::policy::TRASH));
+        }
+        let h = self.home.join(kukylink::policy::TRASH);
+        if !v.contains(&h) {
+            v.push(h);
+        }
+        v
+    }
+
+    /// JSON entry point: `method` plus an object of arguments, returns `{"ok": true, ...}` or `{"ok": false, "error": "..."}`.
+    /// The Android app calls this through JNI; the desktop app uses the Rust API directly.
+    pub fn call(&self, method: &str, a: &Value) -> Value {
+        match self.call_inner(method, a) {
+            Ok(v) => {
+                let mut o = json!({"ok": true});
+                if let Value::Object(m) = v {
+                    o.as_object_mut().unwrap().extend(m);
+                } else if !v.is_null() {
+                    o["result"] = v;
+                }
+                o
+            }
+            Err(e) => json!({"ok": false, "error": e}),
+        }
+    }
+
+    fn call_inner(&self, method: &str, a: &Value) -> Result<Value, String> {
+        let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("");
+        let pth = |k: &str| -> Result<PathBuf, String> {
+            let v = s(k);
+            if v.is_empty() { Err(format!("falta {k}")) } else { Ok(PathBuf::from(v)) }
+        };
+        let paths = |k: &str| -> Vec<PathBuf> { a.get(k).and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).map(PathBuf::from).collect()).unwrap_or_default() };
+        match method {
+            "version" => Ok(json!({"version": VERSION, "agent": kukylink::VERSION})),
+            "list" => {
+                let dir = pth("path")?;
+                let v = self.list(&dir, Sort::from_key(s("sort")), a["desc"] == json!(true), a["hidden"] == json!(true))?;
+                Ok(json!({"path": dir, "entries": entries_json(&v)}))
+            }
+            "search" => {
+                let cat = Category::from_key(s("category"));
+                let limit = a["limit"].as_u64().unwrap_or(300) as usize;
+                Ok(json!({"entries": entries_json(&self.search(s("q"), cat, limit)), "indexed": self.index.count(), "building": self.index.building()}))
+            }
+            "index" => {
+                let roots = paths("roots");
+                self.index.rebuild(if roots.is_empty() { vec![self.home.clone()] } else { roots });
+                Ok(Value::Null)
+            }
+            "mkdir" => Ok(json!({"path": fsops::new_folder(&pth("path")?, s("name"))?})),
+            "rename" => Ok(json!({"path": fsops::rename(&pth("path")?, s("name"))?})),
+            "copy" | "move" | "trash" => {
+                let kind = match method { "copy" => ops::OpKind::Copy, "move" => ops::OpKind::Move, _ => ops::OpKind::Trash };
+                let srcs = paths("paths");
+                if srcs.is_empty() {
+                    return Err("nada selecionado".into());
+                }
+                let dest = if kind == ops::OpKind::Trash { None } else { Some(pth("dest")?) };
+                Ok(json!({"op": self.ops.submit(kind, srcs, dest)}))
+            }
+            "ops" => Ok(json!({"ops": self.ops.list().iter().map(op_json).collect::<Vec<_>>()})),
+            "cancel_op" => {
+                self.ops.cancel(a["op"].as_u64().unwrap_or(0));
+                Ok(Value::Null)
+            }
+            "trash_list" => Ok(json!({"items": fsops::list_trash(&self.trashes()).iter().map(|t| {
+                let mut e = entry_json(&t.entry);
+                e["original"] = json!(t.original);
+                e
+            }).collect::<Vec<_>>()})),
+            "restore" => Ok(json!({"path": fsops::restore(&pth("path")?)?})),
+            "purge" => fsops::purge(&pth("path")?).map(|_| Value::Null),
+            "status" => Ok(status_json(&self.agent.status())),
+            "set_server" => self.agent.set_server(s("url")).map(|_| Value::Null),
+            "set_workspace" => self.agent.set_workspace(&pth("path")?).map(|_| Value::Null),
+            "set_permission" => self.agent.set_permission(s("key"), s("value")).map(|_| Value::Null),
+            "pair_start" => {
+                let p = self.agent.pair_start()?;
+                Ok(json!({"code": p.code, "url": p.url}))
+            }
+            "pair_cancel" => {
+                self.agent.pair_cancel();
+                Ok(Value::Null)
+            }
+            "unpair" => {
+                self.agent.unpair();
+                Ok(Value::Null)
+            }
+            "start" => {
+                self.agent.start();
+                Ok(Value::Null)
+            }
+            "stop" => {
+                self.agent.stop();
+                Ok(Value::Null)
+            }
+            "pause" => {
+                self.agent.pause(a["minutes"].as_u64().unwrap_or(60));
+                Ok(Value::Null)
+            }
+            "approvals" => Ok(json!({"approvals": self.agent.approvals().iter().map(|x| json!({"id": x.id, "command": x.command, "cwd": x.cwd, "created": x.created})).collect::<Vec<_>>()})),
+            "decide" => {
+                if self.agent.decide(s("id"), a["approve"] == json!(true)) { Ok(Value::Null) } else { Err("pedido não encontrado (já expirou?)".into()) }
+            }
+            "activity" => Ok(json!({"activity": self.agent.activity().iter().map(|x| json!({"id": x.id, "at": x.at, "action": x.action, "summary": x.summary,
+                "ok": x.ok, "path": x.path, "can_undo": x.undo.is_some() && !x.undone, "undone": x.undone})).collect::<Vec<_>>()})),
+            "undo" => Ok(json!({"message": self.agent.undo(a["id"].as_u64().unwrap_or(0))?})),
+            // Runs one AI tool here, with the same rules as a call from the account (tests and the "testar" button).
+            "tool" => {
+                let ws = self.agent.workspace()?;
+                Ok(self.agent.execute(&ws, s("action"), a.get("args").unwrap_or(&json!({})), ""))
+            }
+            "open" => fsops::open_system(&pth("path")?).map(|_| Value::Null),
+            m => Err(format!("método desconhecido: {m}")),
+        }
+    }
+}
+
+pub fn entry_json(e: &Entry) -> Value {
+    json!({"name": e.name, "path": e.path, "dir": e.is_dir, "size": e.size, "size_text": if e.is_dir { String::new() } else { fsops::human(e.size) },
+        "modified": e.modified, "category": e.category.key(), "ai": e.ai})
+}
+
+pub fn entries_json(v: &[Entry]) -> Vec<Value> {
+    v.iter().map(entry_json).collect()
+}
+
+pub fn op_json(o: &ops::OpStatus) -> Value {
+    let (state, error) = match &o.state {
+        ops::OpState::Queued => ("fila", None),
+        ops::OpState::Running => ("rodando", None),
+        ops::OpState::Done => ("pronto", None),
+        ops::OpState::Failed(e) => ("erro", Some(e.clone())),
+        ops::OpState::Cancelled => ("cancelado", None),
+    };
+    json!({"id": o.id, "label": o.label, "done": o.done, "total": o.total, "state": state, "error": error})
+}
+
+pub fn status_json(s: &agent::Status) -> Value {
+    json!({"paired": s.paired, "name": s.name, "server": s.server, "running": s.running, "connected": s.connected, "error": s.error,
+        "workspace": s.workspace, "paused_until": s.paused_until, "allow_write": s.allow_write, "allow_commands": s.allow_commands,
+        "approval": s.approval, "admin": s.admin, "web_control": s.web_control,
+        "pairing": s.pairing.as_ref().map(|p| json!({"code": p.code, "url": p.url, "status": p.status}))})
+}

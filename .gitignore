@@ -12,3 +12,5 @@ test/__pycache__/
 kukylink.key
 
 /agent-rs/target/
+
+/apps/target/

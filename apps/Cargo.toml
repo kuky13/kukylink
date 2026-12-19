@@ -1,0 +1,20 @@
+# Kukylink native apps: one shared Rust core, thin UIs per platform.
+#   core       file manager logic + the embedded Kukylink agent (reuses ../agent-rs)
+#   desktop    Windows and Linux app (Slint)
+#   installer  per-user Windows installer that carries the desktop app
+#   ffi        JNI library for the Android app (Kotlin + Compose)
+[workspace]
+resolver = "2"
+members = ["core", "desktop", "installer", "ffi"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 4
+panic = "unwind"
+strip = true

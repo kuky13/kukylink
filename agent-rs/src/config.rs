@@ -28,7 +28,10 @@ pub struct Paths {
 
 impl Paths {
     pub fn get() -> Paths {
-        let dir = env("HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".kukylink"));
+        Paths::at(env("HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".kukylink")))
+    }
+    /// Files kept in any folder (the desktop and Android apps keep their own copy of the agent's files).
+    pub fn at(dir: PathBuf) -> Paths {
         Paths {
             conf: dir.join("config.json"),
             state: dir.join("state.json"),

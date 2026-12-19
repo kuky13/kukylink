@@ -1,0 +1,10 @@
+[package]
+name = "kl-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Kukylink apps core: file manager operations, name search, operation queue and the embedded agent"
+
+[dependencies]
+kukylink = { path = "../../agent-rs" }
+serde_json = "1"

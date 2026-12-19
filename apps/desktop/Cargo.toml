@@ -1,0 +1,6 @@
+[package]
+name = "kl-desktop"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

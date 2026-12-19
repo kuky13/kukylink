@@ -143,7 +143,7 @@ pub fn run(p: &Paths) -> i32 {
 }
 
 /// Saves what the website chose (or the server's receipt for a change made here). Re-reads the file so nothing else is lost.
-fn apply_settings(p: &Paths, settings: Option<&Value>, at: Option<&Value>, ack: Option<&Value>) {
+pub fn apply_settings(p: &Paths, settings: Option<&Value>, at: Option<&Value>, ack: Option<&Value>) {
     let Some(Value::Object(m)) = crate::config::read_json(&p.conf) else { return };
     let mut c = Conf(m);
     if let Some(ack) = ack {
