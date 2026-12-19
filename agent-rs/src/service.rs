@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use crate::config::{env, home, log, read_pid, set_state, Paths};
+use crate::config::{env, home, log, read_pid, Paths};
+#[cfg(unix)]
+use crate::config::set_state;
 
 pub fn no_service() -> bool {
     env("NO_SERVICE").is_some()
