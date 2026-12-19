@@ -444,7 +444,7 @@ const osFamily = d => /android/i.test(d.os || '') ? 'and' : /darwin|mac/i.test(d
 // Live data for the animated dashboard (also the signature the page polls to notice changes).
 app.get('/painel/dispositivos.json', requireUser, (req, res) => res.json(dashData(req.user).devices.map(devJson)));
 const devJson = d => {
-  const v = String(d.agent || '').replace(/-node$/, '');
+  const v = String(d.agent || '').replace(/-(node|rust)$/, '');
   return {id: d.id, name: d.name, kind: guessKind(d), os: osFamily(d), online: d.online, paused: !!d.paused, version: v || null,
     old: !!v && newer(agentVersion(), v), folder: d.workspace || null, seen: d.last_seen || null,
     write: !!d.caps?.write, commands: !!d.caps?.commands, approval: d.caps?.approval || null, admin: d.caps?.admin || 'off'};
@@ -467,7 +467,7 @@ app.post('/painel/dispositivos/permissoes-todos', requireUser, checkCsrf, (req, 
   if (!perms) return done(req, res, {ok: false}, null);
   const done_ = [], skipped = [];
   for (const d of db.prepare('SELECT id, name, agent FROM devices WHERE user_id=?').all(req.user.id)) {
-    const ver = String(d.agent || '').replace(/-node$/, '');
+    const ver = String(d.agent || '').replace(/-(node|rust)$/, '');
     if (!ver || newer(PERMS_MIN_AGENT, ver)) { skipped.push(d.name); continue; }
     db.prepare('UPDATE devices SET settings=?, settings_at=? WHERE id=?').run(JSON.stringify(perms), now(), d.id);
     audit(req.user.id, d.id, 'permissoes_alteradas', PERM_TEXT(perms), 'ok');
@@ -511,7 +511,7 @@ const PERM_TEXT = p => [p.write ? 'edição ligada' : 'só leitura', !p.commands
 app.post('/painel/dispositivos/:id/permissoes', requireUser, checkCsrf, (req, res) => {
   const d = db.prepare('SELECT id, name, agent FROM devices WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
   if (!d) return res.redirect(303, '/painel');
-  const ver = String(d.agent || '').replace(/-node$/, '');
+  const ver = String(d.agent || '').replace(/-(node|rust)$/, '');
   if (!ver || newer(PERMS_MIN_AGENT, ver)) { flash(req, `O app de ${d.name} ainda é antigo para mudar permissões pelo site. Ele se atualiza sozinho em alguns minutos; tente de novo depois.`); return res.redirect(303, '/painel'); }
   const b = req.body, on = v => v === 'on' || v === '1' || v === 'sim';
   const perms = b.preset === 'tudo' ? PERMS_ALL : b.preset === 'padrao' ? PERMS_DEFAULT

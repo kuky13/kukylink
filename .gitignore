@@ -10,3 +10,5 @@ test/__pycache__/
 !deploy/demo-data/**/.env
 .dev/
 kukylink.key
+
+/agent-rs/target/

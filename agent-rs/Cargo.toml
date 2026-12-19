@@ -1,0 +1,42 @@
+[package]
+name = "kukylink"
+version = "3.22.0"
+edition = "2021"
+description = "Kukylink native agent: connects one folder of this computer to your Kukylink account so AIs can use it"
+license = "MIT"
+repository = "https://github.com/kuky13/kukylink"
+publish = false
+
+build = "build.rs"
+
+[lib]
+name = "kukylink"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kukylink"
+path = "src/main.rs"
+
+# Few, small dependencies. No async runtime: the agent is one blocked long-poll plus a small pool of job threads,
+# which keeps RAM and idle CPU near zero. TLS is rustls with the ring provider and bundled Mozilla roots (no OpenSSL,
+# no system certificate store needed, same behaviour on every platform).
+[dependencies]
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+serde_json = "1"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
+base64 = "0.22"
+sha2 = { version = "0.10", default-features = false }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+debug = 1

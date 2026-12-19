@@ -377,7 +377,7 @@ const adminBadge = d => d.caps.admin === 'always' ? '<span class="badge warn">ad
 // "Permissões" block of a computer card: presets plus each switch. Needs agent 3.10+ (it applies what the site saves).
 const seg = (name, cur, opts) => `<div class="seg">${opts.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
 function permsBlock(d, csrf) {
-  const c = d.caps || {}, ver = (d.agent || '').replace(/-node$/, '');
+  const c = d.caps || {}, ver = (d.agent || '').replace(/-(node|rust)$/, '');
   if (!d.online && !c.admin) return '';
   if (!ver || newer('3.10.0', ver)) return `<p class="muted small">Para mudar permissões por aqui, o app deste computador precisa da versão 3.10 (atualiza sozinho).</p>`;
   const all = c.write && c.commands && c.approval === 'none' && c.admin === 'always';
@@ -415,7 +415,7 @@ export function dashboard({user, csrf, devices, devData = [], conns, tokens, act
   const kindOf = Object.fromEntries(devData.map(d => [d.id, d.kind]));
   const anyPaused = devices.some(d => d.paused);
   const dev = devices.map(d => `<li class="dev${d.paused ? ' paused' : ''}" id="dev-${d.id}" data-id="${d.id}"><div class="devhead"><span class="dot ${d.online && !d.paused ? 'on' : ''}" title="${d.paused ? 'pausado' : d.online ? 'online' : 'offline'}"></span>
-    <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app v' + esc(d.agent.replace(/-node$/, '')) + (newer(agentVersion(), d.agent.replace(/-node$/, '')) ? ' <span class="badge">atualizando</span>' : '') : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
+    <b>${esc(d.name)}</b><span class="muted">${esc(d.os || '')}${d.agent ? ' · app v' + esc(d.agent.replace(/-(node|rust)$/, '')) + (d.agent.endsWith('-rust') ? ' nativo' : '') + (newer(agentVersion(), d.agent.replace(/-(node|rust)$/, '')) ? ' <span class="badge">atualizando</span>' : '') : ''}${d.legacy ? ' · agente antigo' : ''}</span></div>
     <form method="post" action="/painel/dispositivos/${d.id}/${d.paused ? 'religar' : 'pausar'}" class="row pauserow">${csrfField(csrf)}<span class="muted small">${d.paused ? '<b>Pausado.</b> Nenhuma IA consegue usar este computador.' : 'A IA pode usar este computador.'}</span><button class="btn sm${d.paused ? '' : ' ghost'}">${d.paused ? 'Religar' : 'Pausar'}</button></form>
     <div class="badges">${d.paused ? '<span class="badge warn">pausado</span>' : ''}<span class="badge">${d.online ? 'online' : 'visto ' + ago(d.last_seen)}</span>${d.place ? `<span class="badge" title="local aproximado pelo IP">📍 ${esc(d.place)}</span>` : ''}${d.workspace ? `<span class="badge">pasta: ${esc(d.workspace)}</span>` : ''}
     <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? (d.caps.approval === 'none' ? 'warn' : 'yes') : ''}">${!d.caps.commands ? 'sem comandos' : d.caps.approval === 'none' ? 'comandos sem aprovação' : 'comandos com aprovação'}</span>${adminBadge(d)}</div>

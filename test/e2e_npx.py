@@ -13,7 +13,9 @@ ws = pathlib.Path(tempfile.mkdtemp(prefix='kl-pasta-'))
 (ws / 'chaves').mkdir()
 (ws / 'chaves' / 'id_ed25519').write_text('SENHA_SECRETA chave\n')
 env = {**os.environ, 'KUKYLINK_HOME': str(home), 'KUKYLINK_NO_SERVICE': '1', 'KUKYLINK_NO_BROWSER': '1', 'NO_COLOR': '1'}
-NPX = ['npx', '-y', '--allow-remote=all', f'{BASE}/kukylink.tgz?t={int(time.time())}']
+# KUKYLINK_AGENT_BIN runs the same test against another agent build (the native Rust one) instead of the npx agent.
+AGENT_BIN = os.environ.get('KUKYLINK_AGENT_BIN')
+NPX = [AGENT_BIN] if AGENT_BIN else ['npx', '-y', '--allow-remote=all', f'{BASE}/kukylink.tgz?t={int(time.time())}']
 
 
 def drippy(*args, timeout=60):
@@ -43,7 +45,7 @@ s, _, page = req(BASE, adm, 'POST', '/parear', {'_csrf': csrf_of(page), 'codigo'
 check('aprovado no site', 'foi conectado' in page, page[:200])
 rest = p.communicate(timeout=60)[0]
 check('npx termina dizendo Conectado', 'Conectado!' in rest, rest)
-check('instalou cópia permanente', (home / 'app' / 'kukylink.mjs').exists())
+check('instalou cópia permanente', (home / 'bin' / 'kukylink').exists() if AGENT_BIN else (home / 'app' / 'kukylink.mjs').exists())
 st = drippy('status')
 check('status mostra conectado', 'Conectado' in st, st)
 
