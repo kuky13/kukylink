@@ -6,6 +6,8 @@
 //! - [`agent`]  the embedded Kukylink agent (pairing, long-poll, approvals, activity with undo, pause, permissions)
 //! - [`App`]    ties them together; [`App::call`] is the JSON entry point used by the Android bridge
 pub mod agent;
+pub mod clean;
+pub mod releases;
 pub mod fsops;
 pub mod ops;
 pub mod search;
@@ -25,6 +27,7 @@ pub struct App {
     pub ops: ops::Queue,
     pub index: search::Index,
     pub home: PathBuf,
+    pub clean: clean::Cleaner,
 }
 
 impl App {
@@ -33,7 +36,7 @@ impl App {
         let agent = Agent::new(data_dir, device_name, os_label);
         let (a2, h2) = (agent.clone(), home.clone());
         let trash_for: Arc<dyn Fn(&Path) -> PathBuf + Send + Sync> = Arc::new(move |p: &Path| fsops::trash_root_for(p, a2.workspace_path().as_deref(), &h2));
-        App { agent, ops: ops::Queue::new(trash_for), index: search::Index::new(), home }
+        App { clean: Default::default(), agent, ops: ops::Queue::new(trash_for), index: search::Index::new(), home }
     }
 
     /// Marks the items the AI touched.
@@ -97,6 +100,8 @@ impl App {
         };
         let paths = |k: &str| -> Vec<PathBuf> { a.get(k).and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).map(PathBuf::from).collect()).unwrap_or_default() };
         match method {
+            "clean" => self.clean.call(&self.home, a),
+            "app_update" => releases::check(&self.agent.paths.dir.join("updates"), s("expected")),
             "version" => Ok(json!({"version": VERSION, "agent": kukylink::VERSION})),
             "list" => {
                 let dir = pth("path")?;

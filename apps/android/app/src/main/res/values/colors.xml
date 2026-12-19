@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="accent">#ea580c</color>
+    <color name="logo_bg">#151219</color>
 </resources>

@@ -10,6 +10,7 @@ import java.io.File
 class KukylinkApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        cleanupInstalledUpdate(this)
         val data = File(filesDir, "agente").apply { mkdirs() }
         Core.init(data.path, Environment.getExternalStorageDirectory().path, Build.MODEL ?: "Android")
         val nm = getSystemService(NotificationManager::class.java)

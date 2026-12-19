@@ -2083,6 +2083,7 @@ checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "image-webp",
  "moxcms",
  "num-traits",
  "png",
@@ -2279,16 +2280,20 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kl-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
+ "ed25519-dalek",
  "kukylink",
  "serde_json",
+ "sha2",
+ "ureq",
 ]
 
 [[package]]
 name = "kl-desktop"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
+ "image",
  "kl-core",
  "kukylink",
  "png",
@@ -2299,7 +2304,7 @@ dependencies = [
 
 [[package]]
 name = "kl-ffi"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "jni 0.21.1",
  "kl-core",
@@ -2309,11 +2314,11 @@ dependencies = [
 
 [[package]]
 name = "kl-installer"
-version = "0.1.0"
+version = "0.3.0"
 
 [[package]]
 name = "kukylink"
-version = "3.22.0"
+version = "3.23.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",

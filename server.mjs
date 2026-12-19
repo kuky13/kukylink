@@ -2,10 +2,10 @@ import express from 'express';
 import {VERSION, agentVersion, newer} from './src/version.mjs';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {fileURLToPath} from 'node:url';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync, statSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {createGunzip} from 'node:zlib';
-import {randomInt} from 'node:crypto';
+import {randomInt, createHash} from 'node:crypto';
 import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, cleanup} from './src/db.mjs';
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
 import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
@@ -811,12 +811,30 @@ app.post('/admin/planos/encerrar', requireUser, requireAdmin, checkCsrf, (req, r
 });
 
 // ---------- admin ----------
+// Apps in test (APK, Windows installer): only admins download them, from a data folder outside git.
+const APPS_DIR = process.env.KUKYLINK_APPS_DIR || (RS_DIR ? RS_DIR.replace(/kukylink-rs$/, 'apps-teste') : '');
+const APP_FILE = /^kukylink-[a-z0-9_-]+(\.[0-9]+){0,3}\.(apk|exe|zip)$/;
+const appSums = new Map();
+function testApps() {
+  if (!APPS_DIR) return [];
+  let names = []; try { names = readdirSync(APPS_DIR).filter(n => APP_FILE.test(n)).sort(); } catch { return []; }
+  return names.map(name => {
+    const st = statSync(APPS_DIR + '/' + name), key = name + ':' + st.mtimeMs + ':' + st.size;
+    if (!appSums.has(key)) appSums.set(key, createHash('sha256').update(readFileSync(APPS_DIR + '/' + name)).digest('hex'));
+    return {name, size: st.size, date: st.mtimeMs, sha256: appSums.get(key)};
+  });
+}
+app.get('/admin/apps/:file', requireUser, requireAdmin, (req, res) => {
+  if (!APPS_DIR || !APP_FILE.test(req.params.file)) return res.sendStatus(404);
+  audit(req.user.id, null, 'app_teste_baixado', req.params.file, 'ok');
+  res.download(req.params.file, req.params.file, {root: APPS_DIR, dotfiles: 'deny', headers: {'Cache-Control': 'private, no-store'}}, e => { if (e && !res.headersSent) res.sendStatus(404); });
+});
 app.get('/admin', requireUser, requireAdmin, (req, res) => {
   const f = flashes.get(req.csrf); flashes.delete(req.csrf);
   res.send(V.adminPage({user: req.user, csrf: req.csrf, stats: stats(), mode: SIGNUP, newInvite: typeof f === 'object' ? f.invite : null,
     users: db.prepare('SELECT u.*, (SELECT count(*) FROM devices d WHERE d.user_id=u.id) devices FROM users u ORDER BY created_at').all(),
     invites: db.prepare('SELECT * FROM invites WHERE uses_left>0 ORDER BY created_at DESC').all(),
-    support: db.prepare('SELECT * FROM support ORDER BY done, ts DESC LIMIT 100').all()}));
+    support: db.prepare('SELECT * FROM support ORDER BY done, ts DESC LIMIT 100').all(), apps: testApps()}));
 });
 app.post('/admin/convites', requireUser, requireAdmin, checkCsrf, (req, res) => {
   const code = userCode(), uses = Math.min(Math.max(parseInt(req.body.usos) || 1, 1), 100);

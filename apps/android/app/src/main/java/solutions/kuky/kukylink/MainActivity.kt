@@ -1,5 +1,13 @@
 package solutions.kuky.kukylink
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -52,41 +60,61 @@ import java.util.Locale
 
 // Clean and simple: white, one orange accent, almost no borders, big search on top, touch targets >= 44 dp.
 object K {
-    val bg = Color(0xFFFFFFFF)
-    val side = Color(0xFFFAFAF9)
-    val text = Color(0xFF1C1917)
-    val text2 = Color(0xFF57534E)
-    val text3 = Color(0xFF78716C)
-    val fill = Color(0xFFF5F5F4)
-    val fill2 = Color(0xFFE7E5E4)
-    val accent = Color(0xFFEA580C)
-    val accentText = Color(0xFFC2410C)
-    val tint = Color(0xFFFFF7ED)
-    val ok = Color(0xFF16A34A)
+    var dark by mutableStateOf(false)
+    var scope by mutableStateOf("todos")
+    val bg get() = if (dark) Color(0xFF171619) else Color(0xFFFFFFFF)
+    val side get() = if (dark) Color(0xFF242327) else Color(0xFFFAFAF9)
+    val text get() = if (dark) Color(0xFFFCFAF9) else Color(0xFF1C1917)
+    val text2 get() = if (dark) Color(0xFFD6D3D1) else Color(0xFF57534E)
+    val text3 get() = if (dark) Color(0xFFA8A29E) else Color(0xFF78716C)
+    val fill get() = if (dark) Color(0xFF302E32) else Color(0xFFF5F5F4)
+    val fill2 get() = if (dark) Color(0xFF49464C) else Color(0xFFE7E5E4)
+    val accent get() = if (dark) Color(0xFFEA580C) else Color(0xFFEA580C)
+    val accentText get() = if (dark) Color(0xFFFFAB76) else Color(0xFFC2410C)
+    val tint get() = if (dark) Color(0xFF482C21) else Color(0xFFFFF7ED)
+    val ok get() = if (dark) Color(0xFF4ADE80) else Color(0xFF16A34A)
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        setContent { MaterialTheme(colorScheme = lightColorScheme(primary = K.accent, background = K.bg, surface = K.bg)) { Root() } }
+        val prefs = getSharedPreferences("kukylink", MODE_PRIVATE)
+        K.dark = prefs.getBoolean("dark", (resources.configuration.uiMode and 48) == 32)
+        K.scope = prefs.getString("scope", "todos") ?: "todos"
+        enableEdgeToEdge()
+        setContent {
+            val dark = K.dark
+            SideEffect {
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+                if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+            }
+            val palette = if (K.dark) darkColorScheme(primary = K.accentText, background = K.bg, surface = K.side)
+                else lightColorScheme(primary = K.accentText, background = K.bg, surface = K.side)
+            MaterialTheme(colorScheme = palette) { Root() }
+        }
     }
 }
 
-fun hasAllFiles(): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else true
+fun hasAllFiles(ctx: android.content.Context): Boolean =
+    if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+    else ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Root() {
     var tab by rememberSaveable { mutableStateOf(0) }
     var status by remember { mutableStateOf(JSONObject()) }
     var approvals by remember { mutableStateOf(listOf<JSONObject>()) }
-    var allFiles by remember { mutableStateOf(hasAllFiles()) }
     val ctx = LocalContext.current
+    var allFiles by remember { mutableStateOf(hasAllFiles(ctx)) }
     LaunchedEffect(Unit) {
         while (true) {
             status = Core.call("status")
             approvals = Core.call("approvals").optJSONArray("approvals").objects()
-            val now = hasAllFiles()
+            val now = hasAllFiles(ctx)
             if (now && !allFiles) {
                 // Access just granted: shared folder default and the name index.
                 val home = Environment.getExternalStorageDirectory().path
@@ -98,31 +126,49 @@ fun Root() {
         }
     }
     LaunchedEffect(Unit) {
-        if (hasAllFiles()) {
+        if (hasAllFiles(ctx)) {
             val home = Environment.getExternalStorageDirectory().path
             if (Core.call("status").optString("workspace").isEmpty()) Core.call("set_workspace", mapOf("path" to "$home/Kukylink"))
             Core.call("index", mapOf("roots" to listOf(home)))
         }
     }
-    Scaffold(
-        containerColor = K.bg,
-        bottomBar = {
-            NavigationBar(containerColor = K.side, tonalElevation = 0.dp) {
-                listOf("Arquivos", "IA", "Lixeira").forEachIndexed { i, label ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                        icon = { Dot(if (i == 1) (if (status.optBoolean("connected")) K.ok else K.text3) else if (tab == i) K.accent else K.fill2) },
-                        label = { Text(label + if (i == 1 && approvals.isNotEmpty()) " (${approvals.size})" else "", fontSize = 13.sp) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = K.tint, selectedTextColor = K.accentText, unselectedTextColor = K.text2))
+    var terminalDir by rememberSaveable { mutableStateOf<String?>(null) }
+    val defaultDir = if (allFiles) Environment.getExternalStorageDirectory().path else ctx.filesDir.path
+    val savedTabs = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    Column(Modifier.fillMaxSize().background(K.bg).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding()) {
+        val terminal = terminalDir
+        if (terminal != null) {
+            Box(Modifier.weight(1f).navigationBarsPadding()) {
+                TerminalScreen(terminal) { terminalDir = null }
+            }
+        } else {
+        Box(Modifier.weight(1f).fillMaxWidth().background(Brush.verticalGradient(listOf(K.bg,K.side.copy(alpha=.35f),K.bg)))) {
+            savedTabs.SaveableStateProvider(tab) {
+            when (tab) {
+                0 -> if (allFiles) FilesScreen { terminalDir = it } else AccessScreen(ctx)
+                1 -> AiScreen(status, approvals)
+                2 -> TrashScreen()
+                3 -> if (allFiles) CleanScreen() else AccessScreen(ctx)
+                else -> SettingsScreen { terminalDir = defaultDir }
+            }
+            }
+        }
+        if (!WindowInsets.isImeVisible) {
+            Row(Modifier.fillMaxWidth().background(K.side).navigationBarsPadding().selectableGroup().padding(horizontal = 4.dp, vertical = 3.dp)) {
+                listOf("Arquivos", "IA", "Lixeira", "Limpar", "Ajustes").forEachIndexed { i, label ->
+                    val active = tab == i
+                    Column(Modifier.weight(1f).heightIn(min=54.dp).clip(RoundedCornerShape(16.dp))
+                        .background(if (active) K.tint else Color.Transparent)
+                        .selectable(active, role = Role.Tab, onClick = {tab=i}),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        NavGlyph(i, active)
+                        Text(if (i==1 && approvals.isNotEmpty()) "IA (${approvals.size})" else label,
+                            color=if(active) K.accentText else K.text2, fontSize=11.sp, lineHeight=15.sp,
+                            fontWeight=if(active) FontWeight.Bold else FontWeight.Medium, maxLines=1)
+                    }
                 }
             }
         }
-    ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize().background(K.bg)) {
-            when (tab) {
-                0 -> if (allFiles) FilesScreen() else AccessScreen(ctx)
-                1 -> AiScreen(status, approvals)
-                else -> TrashScreen()
-            }
         }
     }
 }
@@ -140,8 +186,8 @@ fun Title(t: String, sub: String = "") {
 
 @Composable
 fun Btn(label: String, primary: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-        .background(if (!enabled) K.fill else if (primary) K.accent else K.fill)
+    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+        .background(if (!enabled) K.fill else if (primary) Color(0xFFCA4809) else K.fill)
         .clickable(enabled = enabled) { onClick() }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
         Text(label, color = if (!enabled) K.text3 else if (primary) Color.White else K.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
     }
@@ -149,15 +195,19 @@ fun Btn(label: String, primary: Boolean = false, modifier: Modifier = Modifier, 
 
 @Composable
 fun Card(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(K.side).padding(18.dp),
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(24.dp)).background(K.side.copy(alpha = .86f)).border(1.dp, K.fill2, RoundedCornerShape(24.dp)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
 }
 
 @Composable
 fun SearchBox(value: String, onChange: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(52.dp).clip(RoundedCornerShape(14.dp)).background(K.fill)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(48.dp).clip(RoundedCornerShape(27.dp)).background(K.side).border(1.dp, K.fill2, RoundedCornerShape(27.dp))
         .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("⌕", fontSize = 20.sp, color = K.text3)
+        androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+            val u=size.width/20
+            drawCircle(K.text2,6*u,androidx.compose.ui.geometry.Offset(8*u,8*u),style=androidx.compose.ui.graphics.drawscope.Stroke(2*u))
+            drawLine(K.text2,androidx.compose.ui.geometry.Offset(13*u,13*u),androidx.compose.ui.geometry.Offset(18*u,18*u),2*u)
+        }
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text("Buscar em todos os arquivos", color = K.text3, fontSize = 16.sp)
@@ -194,15 +244,15 @@ fun openFile(ctx: android.content.Context, path: String) {
 @Composable
 fun FileRow(e: JSONObject, selected: Boolean, sub: String = "", onClick: () -> Unit, onLong: () -> Unit, trailing: @Composable () -> Unit = {}) {
     val dir = e.optBoolean("dir")
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp))
         .background(if (selected) K.tint else Color.Transparent)
         .combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(if (dir) K.tint else K.fill), contentAlignment = Alignment.Center) {
-            if (dir) Box(Modifier.size(22.dp, 17.dp).clip(RoundedCornerShape(3.dp)).background(K.accent))
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (dir) K.tint else K.fill), contentAlignment = Alignment.Center) {
+            if (dir) FolderGlyph()
             else Text(e.optString("name").substringAfterLast('.', "").uppercase().take(4).ifEmpty { "ARQ" }, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = K.text2)
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.optString("name"), fontSize = 15.sp, color = K.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -215,12 +265,13 @@ fun FileRow(e: JSONObject, selected: Boolean, sub: String = "", onClick: () -> U
             val meta = listOf(e.optString("size_text"), fmtDate(e.optLong("modified"))).filter { it.isNotEmpty() }.joinToString("  ·  ")
             Text(if (sub.isNotEmpty()) "$meta  ·  $sub" else meta, fontSize = 12.sp, color = K.text3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (dir && !selected) Text("›", color=K.text3, fontSize=22.sp)
         trailing()
     }
 }
 
 @Composable
-fun FilesScreen() {
+fun FilesScreen(onTerminal:(String)->Unit) {
     val ctx = LocalContext.current
     val home = remember { Environment.getExternalStorageDirectory().path }
     var dir by rememberSaveable { mutableStateOf(home) }
@@ -278,7 +329,16 @@ fun FilesScreen() {
             else if (dir == home) "Armazenamento interno" else File(dir).name
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             if (!searching && dir != home) Text("‹", fontSize = 30.sp, color = K.text2, modifier = Modifier.padding(start = 8.dp).size(48.dp).clickable { dir = File(dir).parent ?: home }.wrapContentSize())
-            Title(title, info)
+            Column(Modifier.weight(1f).padding(start=if(dir==home || searching) 18.dp else 0.dp, end=6.dp, top=8.dp,bottom=8.dp)) {
+                Text(title, color=K.text, fontSize=19.sp, lineHeight=23.sp, fontWeight=FontWeight.Bold, maxLines=2, overflow=TextOverflow.Ellipsis)
+                Text(info, color=K.text2, fontSize=12.sp, lineHeight=16.sp, maxLines=1)
+            }
+            if (!searching && selected.isEmpty() && clip.isEmpty()) {
+                Row(Modifier.padding(end=12.dp), horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    HeaderAction("Terminal", ">_") { onTerminal(dir) }
+                    HeaderAction("Nova pasta", "+") { dialog="mkdir" }
+                }
+            }
         }
         if (selected.isNotEmpty()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,8 +354,6 @@ fun FilesScreen() {
                 }
                 Btn("Cancelar") { clip = emptyList() }
             }
-        } else if (!searching) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Btn("Nova pasta") { dialog = "mkdir" } }
         }
         for (o in ops) {
             val total = o.optLong("total"); val done = o.optLong("done")
@@ -306,7 +364,9 @@ fun FilesScreen() {
             }
         }
         if (entries.isEmpty()) Text(if (searching) "Nada encontrado com esse nome." else "Pasta vazia.", color = K.text3, modifier = Modifier.padding(24.dp))
-        LazyColumn(Modifier.weight(1f)) {
+        val fileList = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(dir,cat,query) {fileList.scrollToItem(0)}
+        LazyColumn(Modifier.weight(1f),state=fileList, contentPadding=PaddingValues(bottom=8.dp)) {
             items(entries, key = { it.optString("path") }) { e ->
                 val p = e.optString("path")
                 FileRow(e, p in selected, sub = if (searching) File(p).parent?.removePrefix(home)?.ifEmpty { "/" } ?: "" else "",
@@ -341,6 +401,7 @@ fun FilesScreen() {
 
 @Composable
 fun AccessScreen(ctx: android.content.Context) {
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
     var tree by remember { mutableStateOf(Prefs.safTree(ctx)) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -350,7 +411,7 @@ fun AccessScreen(ctx: android.content.Context) {
     }
     if (tree != null) { SafScreen(Uri.parse(tree)) { Prefs.setSafTree(ctx, null); tree = null }; return }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 24.dp)) {
-        Title("Permitir acesso aos arquivos", "O Kukylink precisa ver seus arquivos para listar, buscar e organizar. Nada sai do celular sem você conectar a IA.")
+        Title("Permitir acesso aos arquivos", "O Kukylink precisa ver seus arquivos para listar, buscar e organizar. A análise de cópias é local.")
         Card {
             Text("Recomendado: acesso a todos os arquivos", fontWeight = FontWeight.Bold, color = K.text)
             Text("Abre a tela do Android \"Acesso a todos os arquivos\". Ligue a chave do Kukylink e volte.", color = K.text2, fontSize = 14.sp)
@@ -359,12 +420,12 @@ fun AccessScreen(ctx: android.content.Context) {
                 if (Build.VERSION.SDK_INT >= 30) {
                     try { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg)) }
                     catch (e: ActivityNotFoundException) { ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
-                } else ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+                } else permissions.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
             }
         }
         Card {
             Text("Prefere dar só uma pasta?", fontWeight = FontWeight.Bold, color = K.text)
-            Text("Escolha uma pasta pelo seletor do Android. Você navega e abre os arquivos dela; a busca e a IA precisam do acesso completo.", color = K.text2, fontSize = 14.sp)
+            Text("Escolha uma pasta pelo seletor do Android. Você navega e abre os arquivos dela; a busca, a limpeza e a IA precisam do acesso completo.", color = K.text2, fontSize = 14.sp)
             Btn("Escolher uma pasta", modifier = Modifier.fillMaxWidth()) { picker.launch(null) }
         }
     }
@@ -539,5 +600,24 @@ fun TrashScreen() {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun HeaderAction(label:String, glyph:String, click:()->Unit) {
+    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(if(glyph=="+") K.tint else K.fill)
+        .semantics { contentDescription = label }.clickable(role=Role.Button,onClick=click),contentAlignment=Alignment.Center) {
+        Text(glyph,color=if(glyph=="+") K.accentText else K.text,fontFamily=FontFamily.Monospace,
+            fontSize=if(glyph=="+") 26.sp else 16.sp,fontWeight=FontWeight.Bold)
+    }
+}
+
+@Composable
+fun FolderGlyph() {
+    androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+        val u=size.width/24
+        drawRoundRect(K.accentText,androidx.compose.ui.geometry.Offset(u,3*u),androidx.compose.ui.geometry.Size(10*u,8*u),androidx.compose.ui.geometry.CornerRadius(2*u))
+        drawRoundRect(K.accentText,androidx.compose.ui.geometry.Offset(u,5*u),androidx.compose.ui.geometry.Size(22*u,15*u),androidx.compose.ui.geometry.CornerRadius(3*u))
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFAD66),Color(0xFFEA580C))),androidx.compose.ui.geometry.Offset(u,8*u),androidx.compose.ui.geometry.Size(22*u,13*u),androidx.compose.ui.geometry.CornerRadius(3*u))
     }
 }

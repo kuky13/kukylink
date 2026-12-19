@@ -154,3 +154,15 @@ Linux (x86_64): `chmod +x kukylink-linux-x86_64-0.1.0 && ./kukylink-linux-x86_64
 - Linux: falta AppImage e .deb; o binário depende da `libfontconfig.so.1` do sistema.
 - Fila de operações: sem pausar/retomar e sem perguntar em conflito de nome (cria "nome (2)").
 - Aprovação local: comandos esperam até 100 s pela resposta na tela; o servidor desiste antes se o tempo da ferramenta for menor.
+
+## Canal de atualização dos aplicativos 0.3.0
+
+O núcleo em Rust e o Gradle devem indicar a mesma versão. Incremente também o versionCode para cada lançamento Android. O arquivo apps/assets/update.pub contém somente os 32 bytes da chave pública de verificação. O app verifica a assinatura Ed25519 do campo payload de channel.json antes de avaliar a versão do produto kukylink-gui. A URL é fixa e o nome do arquivo deriva da versão numérica. O cliente limita o download a 100 MiB e confere comprimento e SHA-256. Não publique dois binários diferentes com a mesma versão.
+
+Para o Windows, disponibilize x86_64-w64-mingw32-windres e cpp no PATH para incorporar apps/assets/kukylink.ico. A imagem de origem é public/static/icon.svg. Os sete tamanhos do ICO são 16, 24, 32, 48, 64, 128 e 256 px. O Android usa o mesmo desenho em forma de vetor adaptativo.
+
+- Compile com as credenciais locais de assinatura do APK e o comando `bash apps/build.sh tests windows android`. A primeira configuração do Android precisa baixar os artefatos públicos dev.rikka.shizuku 13.1.5.
+- Valide a assinatura do APK e compare o certificado à versão anterior. Confira se o executável do ZIP é idêntico ao incluído no instalador.
+- `node apps/channel.mjs` prepara dist/app-channel sem publicar. A chave privada de assinatura fica fora do Git. A assinatura não substitui Authenticode.
+- No servidor de distribuição, `bash deploy/publicar-apps.sh` publica o APK, o instalador, o ZIP e por último o índice assinado. As duas árvores do servidor usam links para o mesmo diretório público dedicado, sem chaves e sem arquivos de configuração.
+- Teste com `cd apps && cargo run -p kl-core --example check_channel --release`. O exemplo simula uma instalação antiga e verifica o instalador sem executá-lo. Para uma nova chave pública, planeje primeiro a migração dos clientes anteriores.

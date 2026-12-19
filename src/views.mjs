@@ -512,10 +512,15 @@ ${installTabs()}
 ${cafeCard(true)}`});
 }
 
-export function adminPage({user, csrf, users, invites, stats, newInvite, mode, support = []}) {
+export function adminPage({user, csrf, users, invites, stats, newInvite, mode, support = [], apps = []}) {
   return layout({title: 'Admin', user: {...user, csrf}, wide: true, body: `${adminTabs('admin')}<h1 class="pagetitle">Administração</h1>
 <p class="muted small">Site v${VERSION} · app dos computadores v${agentVersion()} · atualização automática pelo GitHub</p>
 <div class="tiles"><div class="tile"><span>Usuários</span><b>${stats.users}</b></div><div class="tile"><span>Computadores</span><b>${stats.devices}</b></div><div class="tile"><span>Online agora</span><b>${stats.online}</b></div><div class="tile"><span>Ações (24h)</span><b>${stats.actions24}</b></div></div>
+${apps.length ? `<section class="card"><h2>Apps em teste</h2>
+<p class="muted">Só administradores veem e baixam. Ainda não foram testados em aparelho real: instale, teste e conte o que achou no Discord.</p>
+<table><tr><th>Arquivo</th><th>Tamanho</th><th>SHA-256</th><th></th></tr>${apps.map(a => `<tr><td>${esc(a.name)}</td><td>${(a.size / 1048576).toFixed(1).replace('.', ',')} MB</td><td><code class="small">${esc(a.sha256.slice(0, 16))}...</code></td><td><a class="btn sm" href="/admin/apps/${encodeURIComponent(a.name)}" download>Baixar</a></td></tr>`).join('')}</table>
+<ul class="muted small"><li><b>Android:</b> abra o APK e permita instalar de fonte desconhecida. No app, ligue "Acesso a todos os arquivos" e, na aba IA, toque em Gerar código.</li>
+<li><b>Windows:</b> abra o instalador. Se aparecer "O Windows protegeu o computador", clique em Mais informações e Executar assim mesmo (ainda sem assinatura).</li></ul></section>` : ''}
 <div class="cols"><section class="card"><h2>Convites</h2><p class="muted">Cadastro: <b>${mode === 'open' ? 'aberto' : 'só com convite'}</b>.</p>
 ${newInvite ? `<div class="secret"><p>Link de convite:</p>${copy(BASE + '/criar-conta?convite=' + newInvite)}</div>` : ''}
 <form method="post" action="/admin/convites" class="row">${csrfField(csrf)}<input name="nota" placeholder="Para quem? (opcional)" maxlength="60"><input name="usos" type="number" min="1" max="100" value="1" title="Usos" class="num"><button class="btn sm">Gerar convite</button></form>

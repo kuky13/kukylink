@@ -8,6 +8,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 slint::include_modules!();
+mod clean;
+mod platform;
 
 use kl_core::{fsops, App, Category, Entry, Sort};
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -279,6 +281,7 @@ impl Ui {
 
     /// Runs every 400 ms: agent status, approvals, activity, operations, toast.
     fn tick(&self) {
+        if self.w.get_view() == "limpar" || self.w.get_busy() { self.clean("status",0); }
         let app = self.st.borrow().app.clone();
         let s = app.agent.status();
         self.w.set_paired(s.paired);
@@ -421,6 +424,8 @@ fn main() {
     }));
     let ui = Rc::new(Ui { w: w.clone_strong(), st: st.clone() });
     w.set_nav(ModelRc::new(VecModel::from(places(&app))));
+    clean::setup(&ui);
+    platform::setup(&ui);
     ui.go(start);
     ui.tick();
 
@@ -699,6 +704,7 @@ fn main() {
 /// Fills the screens with a sample state for the PNG capture (no network needed).
 fn demo_for_capture(ui: &Ui, tela: &str) {
     match tela {
+        "limpar" | "ajustes" => { ui.w.set_view(tela.into()); if tela=="limpar" { ui.clean("scan",0); while ui.w.get_busy() { std::thread::sleep(Duration::from_millis(10)); ui.clean("status",0); } } },
         "ia" => ui.w.set_view("ia".into()),
         "lixeira" => {
             ui.st.borrow_mut().mode = Mode::Trash;

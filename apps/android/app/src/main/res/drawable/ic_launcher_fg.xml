@@ -1,9 +1,15 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Folder with a link mark, white on the orange background. 108dp canvas, safe zone 66dp. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M34,40 Q34,36 38,36 L50,36 L54,40 L70,40 Q74,40 74,44 L74,68 Q74,72 70,72 L38,72 Q34,72 34,68 Z" />
-    <path android:fillColor="#EA580C"
-        android:pathData="M46,52 L52,52 L52,56 L46,56 Z M56,52 L62,52 L62,56 L56,56 Z M50,53 L58,53 L58,55 L50,55 Z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="92" android:viewportHeight="92">
+    <group android:translateX="14" android:translateY="14">
+        <path android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M28.5 35.5l-5.2 5.2a7.2 7.2 0 0 1-10.2-10.2l7.4-7.4a7.2 7.2 0 0 1 10.2 0" android:strokeColor="#F8E6C8" />
+        <path android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M35.5 28.5l5.2-5.2a7.2 7.2 0 0 1 10.2 10.2l-7.4 7.4a7.2 7.2 0 0 1-10.2 0">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:startX="33" android:startY="22" android:endX="52" android:endY="42" android:startColor="#FF8A1F" android:endColor="#FF5A00" />
+            </aapt:attr>
+        </path>
+        <path android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M26 38l12-12">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:startX="26" android:startY="22" android:endX="38" android:endY="42" android:startColor="#FF8A1F" android:endColor="#FF5A00" />
+            </aapt:attr>
+        </path>
+    </group>
 </vector>

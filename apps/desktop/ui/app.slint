@@ -7,18 +7,23 @@ export struct NavItem { label: string, path: string, kind: string }
 export struct ActRow { id: int, time: string, text: string, ok: bool, can-undo: bool, undone: bool }
 export struct OpRow { label: string, progress: float, state: string }
 
+export struct CopyRow { idx:int, file:string, keep:string, size:string, chosen:bool, photo:bool }
 global Theme {
-    out property <color> bg: #ffffff;
-    out property <color> side: #fafaf9;
-    out property <color> text: #1c1917;
-    out property <color> text2: #57534e;
-    out property <color> text3: #78716c;
-    out property <color> fill: #f5f5f4;
-    out property <color> fill2: #e7e5e4;
+    in-out property <bool> dark;
+    out property <color> glass: dark ? #312f34ca : #ffffffcf;
+    out property <color> edge: dark ? #ffffff26 : #e9ddd4;
+
+    out property <color> bg: dark ? #19181b : #ffffff;
+    out property <color> side: dark ? #222126 : #fafaf9;
+    out property <color> text: dark ? #fcfaf9 : #1c1917;
+    out property <color> text2: dark ? #dad6d3 : #57534e;
+    out property <color> text3: dark ? #b8b2ae : #78716c;
+    out property <color> fill: dark ? #333137 : #f5f5f4;
+    out property <color> fill2: dark ? #49464c : #e7e5e4;
     out property <color> accent: #ea580c;
-    out property <color> accent-text: #c2410c;
-    out property <color> tint: #fff7ed;
-    out property <color> ok: #16a34a;
+    out property <color> accent-text: dark ? #ffab76 : #c2410c;
+    out property <color> tint: dark ? #482c21 : #fff7ed;
+    out property <color> ok: dark ? #4ade80 : #16a34a;
 }
 
 component Button inherits Rectangle {
@@ -29,8 +34,8 @@ component Button inherits Rectangle {
     callback clicked;
     height: 40px;
     min-width: label.preferred-width + 2 * pad;
-    border-radius: 10px;
-    background: !enabled ? Theme.fill : primary ? (ta.has-hover ? Theme.accent-text : Theme.accent) : (ta.has-hover ? Theme.fill2 : Theme.fill);
+    border-radius: 16px;
+    background: !enabled ? Theme.fill : primary ? (ta.has-hover ? #b84109 : #cf4b09) : (ta.has-hover ? Theme.fill2 : Theme.fill);
     label := Text {
         text: root.text;
         color: !enabled ? Theme.text3 : primary ? white : Theme.text;
@@ -80,7 +85,7 @@ component Toggle inherits Rectangle {
         y: 3px;
         width: 20px;
         height: 20px;
-        border-radius: 10px;
+        border-radius: 16px;
         background: white;
         animate x { duration: 120ms; }
     }
@@ -119,10 +124,10 @@ component SearchBar inherits Rectangle {
     callback accepted(string);
     public function focus-input() { input.focus(); }
     height: 48px;
-    border-radius: 12px;
-    background: Theme.fill;
-    border-width: input.has-focus ? 2px : 0px;
-    border-color: Theme.accent;
+    border-radius: 24px;
+    background: Theme.glass;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.edge;
     HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;
@@ -168,8 +173,8 @@ component NavRow inherits Rectangle {
     in property <bool> active;
     callback clicked;
     height: 40px;
-    border-radius: 10px;
-    background: active ? Theme.fill2 : ta.has-hover ? Theme.fill : transparent;
+    border-radius: 16px;
+    background: active ? Theme.tint : ta.has-hover ? Theme.fill : transparent;
     HorizontalLayout {
         padding-left: 12px;
         spacing: 10px;
@@ -192,7 +197,7 @@ component FileItem inherits Rectangle {
     callback restore;
     callback purge;
     height: 56px;
-    border-radius: 10px;
+    border-radius: 16px;
     background: entry.selected ? Theme.tint : ta.has-hover ? Theme.side : transparent;
     ta := TouchArea {
         pointer-event(e) => {
@@ -215,7 +220,7 @@ component FileItem inherits Rectangle {
                 if entry.ai: Rectangle {
                     height: 20px;
                     width: b.preferred-width + 14px;
-                    border-radius: 10px;
+                    border-radius: 16px;
                     background: Theme.tint;
                     b := Text { text: "editado pela IA"; color: Theme.accent-text; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
                 }
@@ -241,9 +246,34 @@ component Card inherits Rectangle {
 
 export component AppWindow inherits Window {
     title: "Kukylink";
+    icon: @image-url("../../assets/logo.png");
+    in-out property <bool> dark <=> Theme.dark;
+    in-out property <string> scope: "todos";
+    in-out property <string> question;
+    in property <string> reply;
+    in property <string> summary;
+    in property <string> amount;
+    in property <int> picked;
+    in property <int> revision: -1;
+    in property <bool> busy;
+    in property <bool> scanning;
+    in property <image> preview;
+    in-out property <bool> showing;
+    callback preview-photo(string);
+    in property <bool> review;
+    in property <[CopyRow]> copies;
+    property <bool> special: view == "limpar" || view == "ajustes";
+    in property <bool> windows;
+    in property <bool> checking;
+    in property <string> notice;
+    in property <string> available;
+    callback terminal();
+    callback update-app();
+    callback save-prefs();
+    callback clean(string,int);
     preferred-width: 1280px;
     preferred-height: 800px;
-    min-width: 900px;
+    min-width: 1100px;
     min-height: 560px;
     background: Theme.bg;
     default-font-size: 14px;
@@ -312,6 +342,7 @@ export component AppWindow inherits Window {
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(e) => {
+            if root.special { return reject; }
             if (e.modifiers.control && (e.text == "k" || e.text == "K")) { search.focus-input(); return accept; }
             if (e.modifiers.control && (e.text == "c")) { root.do-copy(); return accept; }
             if (e.modifiers.control && (e.text == "x")) { root.do-cut(); return accept; }
@@ -323,10 +354,11 @@ export component AppWindow inherits Window {
         }
 
         HorizontalLayout {
+            x: 0; y: 0; width: 100%; height: 100%;
             // ---------- left: places ----------
             Rectangle {
                 width: 236px;
-                background: Theme.side;
+                background: @linear-gradient(160deg, Theme.tint, Theme.side 45%, Theme.side);
                 VerticalLayout {
                     padding: 16px;
                     padding-top: 20px;
@@ -335,17 +367,18 @@ export component AppWindow inherits Window {
                         padding-left: 12px;
                         padding-bottom: 16px;
                         spacing: 8px;
-                        Rectangle { width: 22px; height: 22px; border-radius: 7px; background: Theme.accent;
-                            Text { text: "k"; color: white; font-size: 15px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } }
+                        Image { width: 30px; height: 30px; source: @image-url("../../assets/logo.png"); }
                         Text { text: "kukylink"; color: Theme.text; font-size: 18px; font-weight: 700; vertical-alignment: center; }
                     }
+                    NavRow { label: "Limpeza inteligente"; kind: "ai"; active: root.view == "limpar"; clicked => { root.view = "limpar"; } }
+                    NavRow { label: "Configurações"; kind: "disk"; active: root.view == "ajustes"; clicked => { root.view = "ajustes"; } }
+                    places := ScrollView { VerticalLayout { width: places.visible-width; alignment: start;
                     for n in root.nav: NavRow {
                         label: n.label;
                         kind: n.kind;
                         active: (n.kind == "trash" && root.view == "lixeira") || (n.kind != "trash" && root.view == "arquivos" && n.path == root.current-path && root.search-text == "");
                         clicked => { root.navigate(n.path); }
-                    }
-                    Rectangle { }
+                    } } }
                     Rectangle {
                         height: 56px;
                         border-radius: 12px;
@@ -366,9 +399,106 @@ export component AppWindow inherits Window {
                 }
             }
 
+            if root.special: Rectangle {
+                width: root.width - 544px;
+                background: @linear-gradient(145deg, Theme.tint, Theme.bg 60%, Theme.side);
+                VerticalLayout {
+                    padding: 26px;
+                    spacing: 14px;
+                    Text { text: root.view == "ajustes" ? "Configurações" : root.review ? "Revisar seleção" : "Limpeza inteligente"; color: Theme.text; font-size: 28px; font-weight: 800; }
+                    if root.view == "ajustes": Rectangle {
+                        height: 86px; background: Theme.glass; border-radius: 22px; border-width: 1px; border-color: Theme.edge;
+                        HorizontalLayout { padding: 20px;
+                            VerticalLayout {
+                                Text { text: "Tema escuro"; font-size: 17px; color: Theme.text; font-weight: 700; }
+                                Text { text: "Aplicar em todas as telas do Kukylink"; color: Theme.text2; }
+                            }
+                            VerticalLayout { alignment: center; Toggle { checked: root.dark; toggled(v) => { root.dark = v; root.save-prefs(); } } }
+                        }
+                    }
+                    if !root.review || root.view == "ajustes": Rectangle {
+                        height: 124px; border-radius: 22px; background: Theme.glass; border-color: Theme.edge; border-width: 1px;
+                        VerticalLayout { padding: 18px; spacing: 12px;
+                            Text { text: "Próxima análise  /  Pasta pessoal"; color: Theme.text; font-weight: 700; font-size: 16px; }
+                            HorizontalLayout { spacing: 6px; alignment: start;
+                                for choice in [{key:"todos",label:"Tudo"},{key:"imagens",label:"Fotos"},{key:"videos",label:"Vídeos"},{key:"documentos",label:"Documentos"}]: Chip {
+                                    text: choice.label; active: root.scope == choice.key;
+                                    clicked => { root.scope = choice.key; root.save-prefs(); }
+                                }
+                                if root.view == "limpar": Button { primary: true; text: root.scanning ? "Cancelar" : "Analisar"; enabled: !root.busy || root.scanning; clicked => { root.showing = false; root.clean(root.scanning ? "cancel" : "scan",0); } }
+                            }
+                        }
+                    }
+                    if root.view == "ajustes": VerticalLayout {
+                        spacing: 12px;
+                        Text { text: "Privacidade"; color: Theme.text; font-size: 18px; font-weight: 700; }
+                        Text { text: "A análise local ignora pastas ocultas e do sistema. A Drippy só recebe a pergunta e o resumo numérico quando você toca em Enviar. As permissões do agente pareado são independentes."; color: Theme.text2; wrap: word-wrap; }
+                        HorizontalLayout { alignment: start; Button { text: "Permissões do agente"; clicked => { root.view = "ia"; } } }
+                        Rectangle {}
+                        if root.windows: Text {text: root.notice; color: Theme.text2; wrap: word-wrap;}
+                        HorizontalLayout { spacing: 8px; alignment: start;
+                            Text { text: "Kukylink  0.3.0"; color: Theme.text3; vertical-alignment: center; }
+                            if root.windows: Button {text: root.available == "" ? "Verificar atualização" : "Instalar " + root.available; primary: true; enabled: !root.checking; clicked => {root.update-app();}}
+                        }
+                    }
+                    if root.view == "limpar": VerticalLayout {
+                        spacing: 10px;
+                        Text { text: root.review ? "Confira os caminhos. O espaço só será liberado ao esvaziar a lixeira." : root.summary == "" ? "Encontre cópias idênticas, mesmo com nomes diferentes. Uma cópia de cada grupo fica protegida." : root.summary; wrap: word-wrap; color: Theme.text2; font-size: 15px; }
+                        if !root.review && root.copies.length > 0: HorizontalLayout { alignment: start;
+                            LinkButton { text: "Selecionar tudo"; clicked => { root.clean("all",0); } }
+                            LinkButton { text: "Desmarcar"; clicked => { root.clean("none",0); } }
+                        }
+                        ListView {
+                            for row in root.copies: Rectangle {
+                                height: content.preferred-height + 12px;
+                                Rectangle {
+                                    height: parent.height - 8px; background: row.chosen ? Theme.tint : @linear-gradient(135deg, Theme.glass, Theme.side); border-radius: 16px; border-color: row.chosen ? Theme.accent : Theme.edge; border-width: 1px;
+                                    content := VerticalLayout {
+                                        padding: 14px; spacing: 5px;
+                                        HorizontalLayout { spacing: 12px;
+                                            Text { text: row.size; color: Theme.accent-text; font-weight: 700; vertical-alignment: center; }
+                                            if row.photo: LinkButton { text: "Ver foto"; clicked => { root.preview-photo(row.file); } }
+                                            if !root.review: LinkButton { text: "Trocar cópia"; clicked => { root.clean("swap",row.idx); } }
+                                            if !root.review: Chip { text: row.chosen ? "Selecionado" : "Selecionar"; active: row.chosen; clicked => { root.clean("toggle",row.idx); } }
+                                        }
+                                        Text { text: "Mover   " + row.file; wrap: char-wrap; color: Theme.text; }
+                                        Text { text: "Manter   " + row.keep; wrap: char-wrap; color: Theme.text2; }
+                                    }
+                                }
+                            }
+                        }
+                        if root.picked > 0: HorizontalLayout { spacing: 10px;
+                            if root.review: Button { text: "Voltar"; clicked => { root.clean("back",0); } }
+                            Button { enabled: !root.busy; primary: true; text: (root.review ? "Mover para a lixeira" : "Revisar") + "  ·  " + root.picked + "  /  " + root.amount; clicked => { root.clean(root.review ? "confirm" : "review",0); } }
+                        }
+                    }
+                }
+            }
+            if root.view == "limpar": Rectangle {
+                width: 308px; background: @linear-gradient(150deg, Theme.tint, Theme.side 32%, Theme.side);
+                VerticalLayout { padding: 20px; spacing: 14px;
+                    Rectangle {
+                        height: 78px; border-radius: 24px; background: @linear-gradient(135deg, Theme.glass, Theme.tint);
+                        border-color: Theme.edge; border-width: 1px;
+                        Rectangle { x: 16px; width: 44px; height: 44px; border-radius: 22px; background: @linear-gradient(150deg,#ffb05e,#ea580c 66%,#be4408);
+                            Path { width: 26px; height: 26px; viewbox-width: 24; viewbox-height: 24; fill: white;
+                                commands: "M10 2 Q11 12 21 13 Q11 14 10 24 Q9 14 0 13 Q9 12 10 2 M19 0 Q19 5 24 5 Q19 6 19 10 Q18 6 14 5 Q18 5 19 0"; }
+                        }
+                        Text { x: 74px; text: "Drippy"; font-size: 22px; font-weight: 800; color: Theme.accent-text; } }
+                    Text { text: "Só a pergunta e o resumo numérico vão ao servidor. Os arquivos e caminhos ficam aqui."; color: Theme.text2; wrap: word-wrap; }
+                    SearchBar { placeholder: "O que posso limpar?"; text <=> root.question; }
+                    Button { text: "Enviar à Drippy"; enabled: !root.busy && !root.review; clicked => { root.clean("ask",0); } }
+                    if root.showing: Image { source: root.preview; height: 184px; image-fit: contain; }
+                    if root.showing: LinkButton { text: "Fechar prévia"; clicked => { root.showing = false; } }
+                    answers := ScrollView {
+                        Text { width: answers.visible-width; text: root.reply; wrap: word-wrap; color: Theme.text; font-size: 15px; }
+                    }
+                }
+            }
             // ---------- center ----------
             Rectangle {
-                background: Theme.bg;
+                visible: !root.special; width: root.special ? 0px : root.width - 544px;
+                background: @linear-gradient(155deg, Theme.side, Theme.bg 35%, Theme.bg);
                 VerticalLayout {
                     padding: 20px;
                     padding-bottom: 12px;
@@ -398,10 +528,11 @@ export component AppWindow inherits Window {
                             Text { text: root.title-text; font-size: 20px; font-weight: 700; color: Theme.text; overflow: elide; }
                             Text { text: root.list-info; font-size: 12px; color: Theme.text3; overflow: elide; }
                         }
+                        if root.windows && root.view == "arquivos" && root.search-text == "": Button { text: ">_  Terminal"; clicked => {root.terminal();} }
                         Rectangle {
                             width: 140px;
                             height: 40px;
-                            border-radius: 10px;
+                            border-radius: 16px;
                             background: so.has-hover ? Theme.fill2 : Theme.fill;
                             Text { text: "Ordenar: " + (root.sort == "nome" ? "nome" : root.sort == "data" ? "data" : root.sort == "tamanho" ? "tamanho" : "tipo");
                                 font-size: 13px; color: Theme.text2; horizontal-alignment: center; vertical-alignment: center; }
@@ -502,7 +633,7 @@ export component AppWindow inherits Window {
                     // ---------- operations in progress ----------
                     for o in root.ops: Rectangle {
                         height: 44px;
-                        border-radius: 10px;
+                        border-radius: 16px;
                         background: Theme.side;
                         HorizontalLayout {
                             padding-left: 14px;
@@ -524,7 +655,7 @@ export component AppWindow inherits Window {
 
             // ---------- right: the AI ----------
             Rectangle {
-                width: 328px;
+                visible: root.view != "limpar"; width: root.view == "limpar" ? 0px : 308px;
                 background: Theme.side;
                 rsv := ScrollView {
                     VerticalLayout {
@@ -579,7 +710,7 @@ export component AppWindow inherits Window {
                         Text { text: "O que a IA fez"; font-size: 15px; font-weight: 700; color: Theme.text; }
                         if root.activity.length == 0: Text { text: "Nada ainda. Quando a IA usar seus arquivos, aparece aqui."; color: Theme.text3; font-size: 13px; wrap: word-wrap; }
                         for a in root.activity: Rectangle {
-                            border-radius: 10px;
+                            border-radius: 16px;
                             background: Theme.bg;
                             HorizontalLayout {
                                 padding: 10px;
@@ -613,7 +744,7 @@ export component AppWindow inherits Window {
                     Text { text: root.dialog == "rename" ? "Renomear" : root.dialog == "mkdir" ? "Nova pasta" : "Endereço do servidor"; font-size: 17px; font-weight: 700; color: Theme.text; }
                     Rectangle {
                         height: 44px;
-                        border-radius: 10px;
+                        border-radius: 16px;
                         background: Theme.fill;
                         di := TextInput {
                             x: 12px;
