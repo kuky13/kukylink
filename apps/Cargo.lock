@@ -2303,6 +2303,7 @@ version = "0.1.0"
 dependencies = [
  "jni 0.21.1",
  "kl-core",
+ "kukylink",
  "serde_json",
 ]
 
