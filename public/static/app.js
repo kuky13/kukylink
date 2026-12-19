@@ -66,6 +66,7 @@ const list = document.querySelector('[data-autorefresh]');
 if (list) {
   let last = null;
   setInterval(async () => {
+    if (document.hidden) return; // a hidden tab asks nothing; it catches up as soon as it is shown
     if (document.querySelector('[data-orbit].live')) return; // the orbit (orbita.js) is running and refreshes itself without reloading
     try {
       const r = await fetch('/painel/dispositivos.json', {cache: 'no-store'});
@@ -123,7 +124,8 @@ if (box) {
     setTimeout(() => card.classList.add('leaving'), 1300);
     setTimeout(() => { card.remove(); lastSig = ''; load(); }, 1500);
   });
-  load(); setInterval(load, 3000);
+  load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 }
 
 // Traffic monitor: sizes come from data attributes (the CSP forbids inline styles), live tiles poll JSON.
@@ -143,7 +145,7 @@ if (liveBox) {
       document.querySelectorAll('[data-live]').forEach(e => { const k = e.dataset.live; if (k in d && fmt[k]) e.textContent = fmt[k](d[k]); });
     } catch {}
   };
-  setInterval(tick, 3000);
+  setInterval(() => { if (!document.hidden) tick(); }, 3000);
 }
 
 // Admin → E-mail e SMS: keeps the WhatsApp QR code fresh while pairing.
