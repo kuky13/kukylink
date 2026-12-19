@@ -706,7 +706,8 @@ fn demo_for_capture(ui: &Ui, tela: &str) {
             ui.reload();
         }
         "busca" => {
-            ui.st.borrow_mut().app.index.build_now(&[ui.st.borrow().dir.clone()]);
+            let (app, dir) = (ui.st.borrow().app.clone(), ui.st.borrow().dir.clone());
+            app.index.build_now(&[dir]);
             ui.w.set_search_text("re".into());
             ui.w.invoke_search_edited("re".into());
         }
@@ -725,7 +726,8 @@ fn demo_for_capture(ui: &Ui, tela: &str) {
 }
 
 mod headless {
-    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType, Rgb8Pixel};
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+    use slint::Rgb8Pixel;
     use slint::platform::{Platform, WindowAdapter};
     use slint::PhysicalSize;
     use std::rc::Rc;
@@ -738,7 +740,7 @@ mod headless {
     }
 
     pub fn install(w: u32, h: u32) -> Rc<MinimalSoftwareWindow> {
-        let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffers);
+        let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
         win.set_size(PhysicalSize::new(w, h));
         slint::platform::set_platform(Box::new(Headless(win.clone()))).expect("plataforma");
         win
@@ -747,7 +749,7 @@ mod headless {
     pub fn save(win: &Rc<MinimalSoftwareWindow>, out: &str, w: u32, h: u32) {
         slint::platform::update_timers_and_animations();
         win.request_redraw();
-        let mut buf = vec![Rgb8Pixel::new(255, 255, 255); (w * h) as usize];
+        let mut buf = vec![Rgb8Pixel { r: 255, g: 255, b: 255 }; (w * h) as usize];
         win.draw_if_needed(|r| {
             r.render(&mut buf, w as usize);
         });

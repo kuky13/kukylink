@@ -117,7 +117,7 @@ component SearchBar inherits Rectangle {
     in property <string> placeholder;
     callback edited(string);
     callback accepted(string);
-    public function focus() { input.focus(); }
+    public function focus-input() { input.focus(); }
     height: 48px;
     border-radius: 12px;
     background: Theme.fill;
@@ -184,8 +184,8 @@ component NavRow inherits Rectangle {
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-component Row inherits Rectangle {
-    in property <FileRow> row;
+component FileItem inherits Rectangle {
+    in property <FileRow> entry;
     in property <bool> trash-mode;
     callback pressed(bool);
     callback open;
@@ -193,7 +193,7 @@ component Row inherits Rectangle {
     callback purge;
     height: 56px;
     border-radius: 10px;
-    background: row.selected ? Theme.tint : ta.has-hover ? Theme.side : transparent;
+    background: entry.selected ? Theme.tint : ta.has-hover ? Theme.side : transparent;
     ta := TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.pressed(e.modifiers.control); }
@@ -205,14 +205,14 @@ component Row inherits Rectangle {
         padding-right: 12px;
         spacing: 14px;
         alignment: stretch;
-        VerticalLayout { alignment: center; FileIcon { is-dir: row.is-dir; ext: row.ext; } }
+        VerticalLayout { alignment: center; FileIcon { is-dir: entry.is-dir; ext: entry.ext; } }
         VerticalLayout {
             alignment: center;
             spacing: 2px;
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: row.name; color: Theme.text; font-size: 14px; overflow: elide; vertical-alignment: center; }
-                if row.ai: Rectangle {
+                Text { text: entry.name; color: Theme.text; font-size: 14px; overflow: elide; vertical-alignment: center; }
+                if entry.ai: Rectangle {
                     height: 20px;
                     width: b.preferred-width + 14px;
                     border-radius: 10px;
@@ -220,10 +220,10 @@ component Row inherits Rectangle {
                     b := Text { text: "editado pela IA"; color: Theme.accent-text; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
-            if row.sub != "": Text { text: row.sub; color: Theme.text3; font-size: 12px; overflow: elide; }
+            if entry.sub != "": Text { text: entry.sub; color: Theme.text3; font-size: 12px; overflow: elide; }
         }
-        Text { text: row.size; color: Theme.text3; font-size: 13px; width: 84px; horizontal-alignment: right; vertical-alignment: center; }
-        Text { text: row.date; color: Theme.text3; font-size: 13px; width: 120px; horizontal-alignment: right; vertical-alignment: center; }
+        Text { text: entry.size; color: Theme.text3; font-size: 13px; width: 84px; horizontal-alignment: right; vertical-alignment: center; }
+        Text { text: entry.date; color: Theme.text3; font-size: 13px; width: 120px; horizontal-alignment: right; vertical-alignment: center; }
         if trash-mode: HorizontalLayout {
             spacing: 6px;
             padding-top: 12px;
@@ -307,12 +307,12 @@ export component AppWindow inherits Window {
     callback use-current-as-workspace();
     callback unpair();
 
-    public function focus-search() { search.focus(); }
+    public function focus-search() { search.focus-input(); }
 
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(e) => {
-            if (e.modifiers.control && (e.text == "k" || e.text == "K")) { search.focus(); return accept; }
+            if (e.modifiers.control && (e.text == "k" || e.text == "K")) { search.focus-input(); return accept; }
             if (e.modifiers.control && (e.text == "c")) { root.do-copy(); return accept; }
             if (e.modifiers.control && (e.text == "x")) { root.do-cut(); return accept; }
             if (e.modifiers.control && (e.text == "v")) { root.do-paste(); return accept; }
@@ -390,40 +390,40 @@ export component AppWindow inherits Window {
                         Rectangle { }
                     }
                     if root.view != "ia": HorizontalLayout {
-                        spacing: 8px;
-                        height: 40px;
-                        if root.view == "arquivos" && root.search-text == "" && root.category == "": Button { text: "‹"; pad: 12px; clicked => { root.go-up(); } }
+                        spacing: 10px;
+                        if root.view == "arquivos" && root.search-text == "" && root.category == "": Button { text: "‹"; pad: 14px; clicked => { root.go-up(); } }
                         VerticalLayout {
                             alignment: center;
+                            horizontal-stretch: 1;
                             Text { text: root.title-text; font-size: 20px; font-weight: 700; color: Theme.text; overflow: elide; }
                             Text { text: root.list-info; font-size: 12px; color: Theme.text3; overflow: elide; }
                         }
-                        if root.view == "arquivos": HorizontalLayout {
-                            spacing: 6px;
-                            alignment: end;
-                            Button { text: "Nova pasta"; clicked => { root.dialog-text = ""; root.dialog = "mkdir"; } }
-                            Button { text: "Copiar"; enabled: root.selected-count > 0; clicked => { root.do-copy(); } }
-                            Button { text: "Recortar"; enabled: root.selected-count > 0; clicked => { root.do-cut(); } }
-                            Button { text: root.clipboard-count > 0 ? "Colar (" + root.clipboard-count + ")" : "Colar"; enabled: root.clipboard-count > 0; clicked => { root.do-paste(); } }
-                            Button { text: "Renomear"; enabled: root.selected-count == 1; clicked => { root.dialog = "rename"; } }
-                            Button { text: "Lixeira"; enabled: root.selected-count > 0; clicked => { root.do-trash(); } }
-                        }
                         Rectangle {
-                            width: 132px;
+                            width: 140px;
                             height: 40px;
                             border-radius: 10px;
-                            background: Theme.fill;
+                            background: so.has-hover ? Theme.fill2 : Theme.fill;
                             Text { text: "Ordenar: " + (root.sort == "nome" ? "nome" : root.sort == "data" ? "data" : root.sort == "tamanho" ? "tamanho" : "tipo");
                                 font-size: 13px; color: Theme.text2; horizontal-alignment: center; vertical-alignment: center; }
-                            TouchArea { mouse-cursor: pointer; clicked => {
+                            so := TouchArea { mouse-cursor: pointer; clicked => {
                                 root.set-sort(root.sort == "nome" ? "data" : root.sort == "data" ? "tamanho" : root.sort == "tamanho" ? "tipo" : "nome");
                             } }
                         }
                     }
+                    if root.view == "arquivos" && ((root.search-text == "" && root.category == "") || root.selected-count > 0): HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Button { text: "Nova pasta"; clicked => { root.dialog-text = ""; root.dialog = "mkdir"; } }
+                        Button { text: "Copiar"; enabled: root.selected-count > 0; clicked => { root.do-copy(); } }
+                        Button { text: "Recortar"; enabled: root.selected-count > 0; clicked => { root.do-cut(); } }
+                        Button { text: root.clipboard-count > 0 ? "Colar (" + root.clipboard-count + ")" : "Colar"; enabled: root.clipboard-count > 0; clicked => { root.do-paste(); } }
+                        Button { text: "Renomear"; enabled: root.selected-count == 1; clicked => { root.dialog = "rename"; } }
+                        Button { text: "Lixeira"; enabled: root.selected-count > 0; clicked => { root.do-trash(); } }
+                    }
                     if root.view != "ia": ListView {
                         vertical-stretch: 1;
-                        for f[i] in root.files: Row {
-                            row: f;
+                        for f[i] in root.files: FileItem {
+                            entry: f;
                             trash-mode: root.view == "lixeira";
                             pressed(ctrl) => { root.select-row(i, ctrl); keys.focus(); }
                             open => { root.open-row(i); }
@@ -437,9 +437,10 @@ export component AppWindow inherits Window {
                     }
 
                     // ---------- AI settings (center view) ----------
-                    if root.view == "ia": ScrollView {
+                    if root.view == "ia": iasv := ScrollView {
                         vertical-stretch: 1;
                         VerticalLayout {
+                            width: iasv.visible-width - 8px;
                             spacing: 16px;
                             alignment: start;
                             Text { text: "Kukylink: a IA neste computador"; font-size: 22px; font-weight: 700; color: Theme.text; }
@@ -525,8 +526,9 @@ export component AppWindow inherits Window {
             Rectangle {
                 width: 328px;
                 background: Theme.side;
-                ScrollView {
+                rsv := ScrollView {
                     VerticalLayout {
+                        width: rsv.visible-width;
                         padding: 20px;
                         spacing: 14px;
                         alignment: start;
