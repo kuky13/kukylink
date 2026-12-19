@@ -133,6 +133,7 @@ fun Root() {
         }
     }
     var terminalDir by rememberSaveable { mutableStateOf<String?>(null) }
+    var shizukuFiles by rememberSaveable { mutableStateOf(false) }
     val defaultDir = if (allFiles) Environment.getExternalStorageDirectory().path else ctx.filesDir.path
     val savedTabs = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize().background(K.bg).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding()) {
@@ -141,11 +142,13 @@ fun Root() {
             Box(Modifier.weight(1f).navigationBarsPadding()) {
                 TerminalScreen(terminal) { terminalDir = null }
             }
+        } else if (shizukuFiles) {
+            Box(Modifier.weight(1f).navigationBarsPadding()) { ShizukuFilesScreen { shizukuFiles = false } }
         } else {
         Box(Modifier.weight(1f).fillMaxWidth().background(Brush.verticalGradient(listOf(K.bg,K.side.copy(alpha=.35f),K.bg)))) {
             savedTabs.SaveableStateProvider(tab) {
             when (tab) {
-                0 -> if (allFiles) FilesScreen { terminalDir = it } else AccessScreen(ctx)
+                0 -> if (allFiles) FilesScreen(onShizuku = { shizukuFiles = true }) { terminalDir = it } else AccessScreen(ctx)
                 1 -> AiScreen(status, approvals)
                 2 -> TrashScreen()
                 3 -> if (allFiles) CleanScreen() else AccessScreen(ctx)
@@ -271,7 +274,7 @@ fun FileRow(e: JSONObject, selected: Boolean, sub: String = "", onClick: () -> U
 }
 
 @Composable
-fun FilesScreen(onTerminal:(String)->Unit) {
+fun FilesScreen(onShizuku:()->Unit = {}, onTerminal:(String)->Unit) {
     val ctx = LocalContext.current
     val home = remember { Environment.getExternalStorageDirectory().path }
     var dir by rememberSaveable { mutableStateOf(home) }
@@ -335,6 +338,7 @@ fun FilesScreen(onTerminal:(String)->Unit) {
             }
             if (!searching && selected.isEmpty() && clip.isEmpty()) {
                 Row(Modifier.padding(end=12.dp), horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    HeaderAction("Arquivos com Shizuku", "ADB") { onShizuku() }
                     HeaderAction("Terminal", ">_") { onTerminal(dir) }
                     HeaderAction("Nova pasta", "+") { dialog="mkdir" }
                 }
