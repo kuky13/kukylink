@@ -102,7 +102,13 @@ export function poll(device, body, res) {
       admin: ADMIN_MODES.includes(body.caps.admin) ? body.caps.admin : 'off'};
     if (typeof body.workspace === 'string') s.workspace = body.workspace.slice(0, 120);
     const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
-    db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent), last_ip=COALESCE(?,last_ip) WHERE id=?').run(now(), agent, res.req?.ip || null, device.id);
+    // last_seen only matters when the device is offline (presence itself is in memory): write it at most once a minute,
+    // or right away when the agent version or the IP changed. Each idle computer polls every 25 s.
+    const ip = res.req?.ip || null, w = s.written;
+    if (!w || now() - w.t > 60e3 || (agent && agent !== w.agent) || (ip && ip !== w.ip)) {
+      db.prepare('UPDATE devices SET last_seen=?, agent=COALESCE(?,agent), last_ip=COALESCE(?,last_ip) WHERE id=?').run(now(), agent, ip, device.id);
+      s.written = {t: now(), agent, ip};
+    }
     // Changed in the terminal: the computer's own choice becomes the saved one.
     if (body.settings_dirty === true && body.caps) {
       const at = now();

@@ -67,6 +67,8 @@ function issueTokens(clientId, userId, scope) {
 }
 
 // Resolves a Bearer token (OAuth access token or personal API token) to a user.
+// last_used is shown with minute precision: write it at most once a minute per key instead of on every request.
+const lastUsedWritten = new Map();
 export function bearerUser(req) {
   const m = /^Bearer\s+(\S{20,200})$/i.exec(req.get('authorization') || '');
   if (!m) return null;
@@ -75,7 +77,7 @@ export function bearerUser(req) {
     WHERE t.token=? AND t.kind='access' AND t.expires_at>? AND u.disabled=0 AND u.minor=0`).get(h, now());
   if (!row) {
     row = db.prepare('SELECT u.id, u.email, u.name, u.is_admin, t.id tid, t.full FROM api_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=? AND u.disabled=0 AND u.minor=0').get(h);
-    if (row) db.prepare('UPDATE api_tokens SET last_used=? WHERE id=?').run(now(), row.tid);
+    if (row && now() - (lastUsedWritten.get(row.tid) || 0) > 60e3) { lastUsedWritten.set(row.tid, now()); db.prepare('UPDATE api_tokens SET last_used=? WHERE id=?').run(now(), row.tid); }
   }
   return row ? {id: row.id, email: row.email, name: row.name, admin: !!row.is_admin, full: !!row.full} : null;
 }

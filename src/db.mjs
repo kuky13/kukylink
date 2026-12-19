@@ -2,8 +2,18 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual} from 'node:crypto';
 
 export const db = new DatabaseSync(process.env.DRIPPY_DB || '/var/lib/drippy-mcp/v2.sqlite');
+// Compiled statements are reused: the code calls db.prepare(sql) inline on every request, and compiling is most of the
+// cost of a small query. Bounded so that a query built with varying text can never grow it without limit.
+{
+  const compile = db.prepare.bind(db), cache = new Map();
+  db.prepare = sql => {
+    let st = cache.get(sql);
+    if (!st) { if (cache.size >= 1000) cache.clear(); cache.set(sql, st = compile(sql)); }
+    return st;
+  };
+}
 db.exec(`
-PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000; PRAGMA secure_delete=ON;
+PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=3000; PRAGMA secure_delete=ON;
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL COLLATE NOCASE, name TEXT NOT NULL,
   pass TEXT NOT NULL, is_admin INTEGER NOT NULL DEFAULT 0, disabled INTEGER NOT NULL DEFAULT 0,
@@ -39,6 +49,10 @@ CREATE TABLE IF NOT EXISTS pairings(
 CREATE TABLE IF NOT EXISTS audit(
   ts INTEGER NOT NULL, user_id TEXT, device_id TEXT, action TEXT NOT NULL, detail TEXT, outcome TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS audit_user ON audit(user_id, ts);
+CREATE INDEX IF NOT EXISTS audit_ts ON audit(ts);
+CREATE INDEX IF NOT EXISTS devices_user ON devices(user_id, created_at);
+CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS support(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, user_id TEXT, name TEXT, email TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
 `);

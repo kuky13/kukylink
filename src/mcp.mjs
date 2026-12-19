@@ -84,6 +84,9 @@ const RUN_COMMAND = ['run_command', 'Run terminal command',
   {need: 'commands', destructive: true, open: true, timeout: 180_000}];
 
 const PATH_ARGS = ['path', 'from', 'to', 'cwd'];
+// Schemas with .describe() must be created once: zod keeps every described schema in a global registry that never shrinks,
+// so creating one inside buildServer (once per MCP request) leaked about 14 KB per request.
+const ADMIN_REASON = z.string().min(3).max(500).describe('What you need admin mode for, shown to the owner.');
 const ADMIN_ARG = z.boolean().default(false).describe('Admin mode: act on the whole computer instead of the shared folder (absolute paths allowed; terminal commands run without per-command approval). Needs start_admin_mode first unless the owner set admin mode to always.');
 
 // advanced=true adds run_command (personal clients at /mcp/avancado); the public /mcp exposes only file tools.
@@ -137,7 +140,7 @@ export function buildServer(user, {advanced = false} = {}) {
       title: 'Ask for admin mode',
       description: 'Ask the owner to let this AI work on the whole computer (outside the shared folder, commands without per-command approval) for 30 minutes. ' +
         'The owner is notified and approves in the Kukylink dashboard; this call waits up to 3 minutes for the answer. Explain in reason what you need to do.',
-      inputSchema: {device, reason: z.string().min(3).max(500).describe('What you need admin mode for, shown to the owner.')},
+      inputSchema: {device, reason: ADMIN_REASON},
       annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true}
     }, async ({device: ref, reason}) => {
       const p = pick(user, ref);
