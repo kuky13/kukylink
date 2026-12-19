@@ -1,5 +1,5 @@
 import {AI_ACTIONS} from './db.mjs';
-import {existsSync, statSync} from 'node:fs';
+import {existsSync, statSync, readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {fmtBytes, fmtBps, pct, getSetting} from './traffic.mjs';
 import {VERSION, agentVersion, newer} from './version.mjs';
@@ -11,6 +11,24 @@ const MCP_URL = BASE + '/mcp';
 const MCP_ADV = BASE + '/mcp/avancado';
 const CMD = 'npx -y --allow-remote=all ' + BASE + '/kukylink.tgz';
 const DL = fileURLToPath(new URL('../public/downloads/', import.meta.url));
+const APPS = fileURLToPath(new URL('../public/static/apps/', import.meta.url));
+let appsCache = {key: '', list: []};
+// Native apps published by deploy/publicar-apps.sh: the signed channel.json names the current version.
+function nativeApps() {
+  try {
+    const st = statSync(APPS + 'channel.json'), key = st.mtimeMs + ':' + st.size;
+    if (appsCache.key === key) return appsCache.list;
+    const {version} = JSON.parse(JSON.parse(readFileSync(APPS + 'channel.json', 'utf8')).payload);
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return [];
+    const list = [
+      [`kukylink-android-${version}.apk`, `Android (APK) · v${version}`, 'Android 8 ou mais novo'],
+      [`kukylink-setup-${version}.exe`, `Windows (instalador) · v${version}`, 'Windows 64 bits'],
+      [`kukylink-windows-portatil-${version}.zip`, `Windows portátil (.zip) · v${version}`, 'sem instalar: extraia e abra o app'],
+    ].filter(([f]) => existsSync(APPS + f)).map(([f, label, hint]) => ({f, label, hint, mb: (statSync(APPS + f).size / 1048576).toFixed(1).replace('.', ',')}));
+    appsCache = {key, list};
+    return list;
+  } catch { return []; }
+}
 
 const ago = t => {
   if (!t) return 'nunca';
@@ -491,11 +509,21 @@ function dlItem(file, label, hint) {
   const mb = (statSync(p).size / 1048576).toFixed(1);
   return `<a class="dl" href="/downloads/${file}"><b>${label}</b><span class="muted">${hint} · ${mb} MB</span></a>`;
 }
+function appsCard() {
+  const apps = nativeApps();
+  if (!apps.length) return '';
+  return `<h2 class="mt">Apps com janela (Android e Windows)</h2>
+<p class="muted">Gerenciador de arquivos com o Kukylink embutido, em fase de testes. Eles se atualizam sozinhos em Ajustes, Atualizações.</p>
+<div class="dls">${apps.map(a => `<a class="dl" href="/static/apps/${encodeURIComponent(a.f)}" download><b>${esc(a.label)}</b><span class="muted">${esc(a.hint)} · ${a.mb} MB</span></a>`).join('')}</div>
+<ul class="muted small"><li><b>Android:</b> abra o APK e permita instalar de fonte desconhecida. No app, ligue "Acesso a todos os arquivos" e, na aba IA, toque em Gerar código.</li>
+<li><b>Windows:</b> se aparecer "O Windows protegeu o computador", clique em Mais informações e Executar assim mesmo (o app ainda não tem assinatura da Microsoft).</li></ul>`;
+}
 export function downloadPage(user) {
   const cmd = CMD;
   return layout({title: 'Conectar computador', user, body: `<section class="card narrow wide-ish"><h1>Conectar computador ou celular</h1>
 <p class="muted">Passo 2 de 4: ${user ? 'instale o app e aprove o código' : 'primeiro <a href="/criar-conta">crie a sua conta</a>, depois instale o app e aprove o código'}. Em seguida você conecta a sua IA e escolhe a pasta, no <a href="/guia">Guia</a>. Leva uns 5 a 10 minutos na primeira vez.</p>
 ${installTabs()}
+${appsCard()}
 <details class="mt"><summary><b>Comandos úteis</b></summary><p class="muted small">Rode no mesmo terminal. Depois da instalação também funciona só <code>kukylink</code> no lugar do comando longo.</p><table>
 <tr><td><code>${esc(cmd)} status</code></td><td>está conectado?</td></tr>
 <tr><td><code>${esc(cmd)} pasta CAMINHO</code></td><td>trocar a pasta da IA</td></tr>
