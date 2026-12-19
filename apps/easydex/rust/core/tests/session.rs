@@ -159,6 +159,7 @@ fn start(dev: &FakeAdbd, server: &[u8]) -> Arc<Session> {
         codec: Default::default(),
         server: server.into(),
         sha256: hex.leak(),
+        pc: false,
     };
     Session::start(identity(), cfg, Arc::default()).unwrap()
 }

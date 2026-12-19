@@ -6,6 +6,8 @@ mod app;
 #[cfg(windows)]
 mod draw;
 #[cfg(windows)]
+mod extras;
+#[cfg(windows)]
 mod find;
 #[cfg(windows)]
 mod keys;

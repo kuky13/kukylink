@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPS="$ROOT/apps"
 DIST="$ROOT/dist/apps"
 VER="$(grep -m1 '^version' "$APPS/Cargo.toml" | cut -d'"' -f2)"
-export PATH="$HOME/.cargo/bin:$HOME/.local/opt/zig-linux-x86_64-0.13.0:$PATH"
+export PATH="$HOME/.cargo/bin:$HOME/.local/opt/zig-linux-x86_64-0.13.0:$HOME/.local/opt/win-tools/usr/bin:$PATH"  # win-tools: mingw windres for the icon
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/kl-apps-target}" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" CARGO_PROFILE_RELEASE_LTO=false
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-17.0.21.1+2}" ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}" GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.cache/kl-gradle}"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
@@ -30,6 +30,9 @@ if has linux; then
 fi
 
 if has windows; then
+  # EasyDex for Windows goes inside the app.
+  (cd "$APPS/easydex/rust" && CARGO_TARGET_DIR="$CARGO_TARGET_DIR/easydex-win" "${LOW[@]}" cargo zigbuild --release --locked --target x86_64-pc-windows-gnu -p easydex-pc)
+  export KL_EASYDEX="$CARGO_TARGET_DIR/easydex-win/x86_64-pc-windows-gnu/release/EasyDex.exe"
   "${LOW[@]}" cargo zigbuild --release --target x86_64-pc-windows-gnu -p kl-desktop
   APP_EXE="$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/kukylink-app.exe"
   KL_PAYLOAD="$APP_EXE" "${LOW[@]}" cargo zigbuild --release --target x86_64-pc-windows-gnu -p kl-installer

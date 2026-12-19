@@ -120,6 +120,7 @@ function validCpf(d) {
 app.get('/health', (_q, r) => r.json({service: 'kukylink', version: VERSION, agent: agentVersion(), status: 'ok'}));
 app.get('/', (req, res) => res.send(V.landing(req.user)));
 app.get('/baixar', (req, res) => res.send(V.downloadPage(req.user)));
+app.get('/apps', (req, res) => res.send(V.appsPage(req.user)));
 app.get('/seguranca', (req, res) => res.send(V.securityPage(req.user)));
 app.get(['/privacidade', '/privacy'], (req, res) => res.send(V.privacyPage(req.user)));
 app.get(['/termos', '/terms'], (req, res) => res.send(V.termsPage(req.user)));

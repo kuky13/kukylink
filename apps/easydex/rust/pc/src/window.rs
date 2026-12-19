@@ -137,6 +137,9 @@ unsafe fn open() -> Result<()> {
             pressed: RefCell::default(),
         }));
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, ui as *const Ui as isize);
+        // Copy on one side, paste on the other; files dropped here go to the phone.
+        let _ = windows::Win32::System::DataExchange::AddClipboardFormatListener(hwnd);
+        windows::Win32::UI::Shell::DragAcceptFiles(hwnd, true);
         let _ = ShowWindow(hwnd, SW_SHOW);
         let size = display(sw, sh);
         let worker = thread::spawn(move || app::work(&shared, &received, size));
@@ -185,7 +188,31 @@ impl Ui {
     unsafe fn handle(&self, msg: u32, wp: WPARAM, lp: LPARAM) -> bool {
         unsafe {
             match msg {
-                CHANGED => self.draw(),
+                CHANGED => {
+                    if let Some(text) = lock(&self.shared.clip_in).take() {
+                        crate::extras::set_clipboard_text(self.hwnd, &text);
+                    }
+                    if let Some(note) = lock(&self.shared.notice).take() {
+                        let title: Vec<u16> = format!("EasyDex · {note}").encode_utf16().chain(Some(0)).collect();
+                        let _ = SetWindowTextW(self.hwnd, PCWSTR(title.as_ptr()));
+                    }
+                    self.draw();
+                }
+                0x031D /* WM_CLIPBOARDUPDATE */ => {
+                    if self.desktop()
+                        && let Some(text) = crate::extras::clipboard_text(self.hwnd)
+                    {
+                        self.shared.clipboard(text);
+                    }
+                }
+                0x0233 /* WM_DROPFILES */ => {
+                    let files = crate::extras::dropped(windows::Win32::UI::Shell::HDROP(wp.0 as _));
+                    if self.desktop() && !files.is_empty() {
+                        self.shared.send_files(files);
+                    } else if !files.is_empty() {
+                        self.shared.say("Abra a área de trabalho antes de enviar arquivos".into());
+                    }
+                }
                 WM_PAINT => {
                     let mut paint = PAINTSTRUCT::default();
                     BeginPaint(self.hwnd, &mut paint);

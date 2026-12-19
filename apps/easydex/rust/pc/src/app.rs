@@ -25,7 +25,7 @@ use crate::{
     video::{self, Frame},
 };
 
-static SERVER: &[u8] = include_bytes!("../../../android/app/src/main/assets/scrcpy-server.bin");
+static SERVER: &[u8] = include_bytes!("../../../../android/app/src/main/assets/scrcpy-server.bin");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Screen {
@@ -58,6 +58,12 @@ pub struct Shared {
     session: Mutex<Option<Arc<Session>>>,
     pub log: Arc<Log>,
     quit: AtomicBool,
+    /// Text the phone copied, waiting for the window to put it on the PC clipboard.
+    pub clip_in: Mutex<Option<String>>,
+    /// Last text that went either way, so that a copy does not bounce back.
+    pub clip_last: Mutex<String>,
+    /// Short message for the title bar (file sent, sound off...).
+    pub notice: Mutex<Option<String>>,
     /// Tells the window to look again.
     changed: Box<dyn Fn() + Send + Sync>,
 }
@@ -74,6 +80,9 @@ impl Shared {
             session: Mutex::default(),
             log: Arc::default(),
             quit: AtomicBool::new(false),
+            clip_in: Mutex::default(),
+            clip_last: Mutex::default(),
+            notice: Mutex::default(),
             changed: Box::new(changed),
         })
     }
@@ -82,6 +91,37 @@ impl Shared {
         if let Some(s) = &*lock(&self.session) {
             s.send(c);
         }
+    }
+
+    /// PC clipboard changed: send it to the phone unless it came from there.
+    pub fn clipboard(&self, text: String) {
+        let mut last = lock(&self.clip_last);
+        if *last == text || text.is_empty() {
+            return;
+        }
+        if let Some(s) = &*lock(&self.session)
+            && s.set_clipboard(&text, false)
+        {
+            *last = text;
+        }
+    }
+
+    /// Files dropped on the window go to the phone's Download folder.
+    pub fn send_files(self: &Arc<Self>, paths: Vec<std::path::PathBuf>) {
+        let me = self.clone();
+        std::thread::spawn(move || {
+            for p in paths {
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let ok = std::fs::metadata(&p).is_ok_and(|m| m.len() as usize <= easydex_core::session::PUSH_MAX)
+                    && std::fs::read(&p).ok().is_some_and(|data| lock(&me.session).as_ref().is_some_and(|s| s.push_file(&name, data)));
+                me.say(if ok { format!("Enviando {name}…") } else { format!("Não deu para enviar {name} (até 512 MB)") });
+            }
+        });
+    }
+
+    pub fn say(&self, text: String) {
+        *lock(&self.notice) = Some(text);
+        (self.changed)();
     }
 
     pub fn quit(&self) {
@@ -264,6 +304,7 @@ fn connect(
         codec: Codec::H264,
         server: SERVER.to_vec(),
         sha256: scrcpy::SERVER_SHA256,
+        pc: true,
     };
     let session = match Session::start(id.clone(), cfg, s.log.clone()) {
         Ok(session) => session,
@@ -286,12 +327,23 @@ fn connect(
         Ok(f) => session.attach(Box::new(f)),
         Err(e) => s.log.add(&format!("no video thread: {e}")),
     }
+    match crate::extras::Player::start() {
+        Ok(p) => session.set_audio(Some(Box::new(p))),
+        Err(e) => s.log.add(&format!("no sound: {e}")),
+    }
     let end = loop {
         if s.quitting() {
             session.stop();
         }
-        if let Some(Event::Ended(code)) = session.poll(Duration::from_millis(200)) {
-            break code;
+        match session.poll(Duration::from_millis(200)) {
+            Some(Event::Ended(code)) => break code,
+            Some(Event::Clipboard(text)) => {
+                *lock(&s.clip_last) = text.clone();
+                *lock(&s.clip_in) = Some(text);
+                (s.changed)();
+            }
+            Some(Event::Pushed(name, ok)) => s.say(if ok { format!("{name} está em Download no celular") } else { format!("Falha ao enviar {name}") }),
+            _ => {}
         }
     };
     *lock(&s.session) = None;

@@ -54,6 +54,11 @@ pub fn jar_path(scid: u32) -> String {
 
 /// Only numbers and fixed text go in, so nothing needs shell quoting.
 pub fn command(scid: u32, d: Display, codec: Codec) -> String {
+    command_with(scid, d, codec, false)
+}
+
+/// With `pc`, the phone's sound comes as raw PCM (48 kHz, stereo, 16-bit) and the clipboard syncs by itself.
+pub fn command_with(scid: u32, d: Display, codec: Codec, pc: bool) -> String {
     let Display {
         width,
         height,
@@ -63,9 +68,10 @@ pub fn command(scid: u32, d: Display, codec: Codec) -> String {
     } = d;
     format!(
         "CLASSPATH={} app_process / com.genymobile.scrcpy.Server {VERSION} scid={scid:08x} log_level=info \
-         tunnel_forward=true audio=false control=true video_codec={} new_display={width}x{height}/{dpi} \
-         max_fps={fps} video_bit_rate={bitrate} display_ime_policy=local clipboard_autosync=false",
+         tunnel_forward=true audio={pc} {}control=true video_codec={} new_display={width}x{height}/{dpi} \
+         max_fps={fps} video_bit_rate={bitrate} display_ime_policy=local clipboard_autosync={pc}",
         jar_path(scid),
+        if pc { "audio_codec=raw " } else { "" },
         codec.name()
     )
 }
@@ -160,6 +166,55 @@ pub enum Control {
     },
     ResetVideo,
 }
+
+/// Larger texts are not sent: the server refuses control messages over 256 KiB.
+pub const CLIPBOARD_MAX: usize = 256 * 1024 - 14;
+
+/// Sets the phone's clipboard (scrcpy SET_CLIPBOARD), and pastes it when `paste`.
+pub fn set_clipboard(text: &str, paste: bool, out: &mut Vec<u8>) -> bool {
+    if text.len() > CLIPBOARD_MAX {
+        return false;
+    }
+    out.push(9);
+    out.extend_from_slice(&0u64.to_be_bytes());
+    out.push(paste as u8);
+    out.extend_from_slice(&(text.len() as u32).to_be_bytes());
+    out.extend_from_slice(text.as_bytes());
+    true
+}
+
+/// Messages the phone sends on the control socket. Only the clipboard matters here.
+#[derive(Debug, PartialEq, Eq)]
+pub enum DeviceMsg {
+    Clipboard(String),
+    /// Acknowledgement or another message: its whole length, to skip it.
+    Other,
+}
+
+/// Parses one message from the start of `buf`. `None` until it is complete.
+pub fn parse_device(buf: &[u8]) -> Option<io::Result<(DeviceMsg, usize)>> {
+    let bad = |m| Some(Err(io::Error::new(io::ErrorKind::InvalidData, m)));
+    match *buf.first()? {
+        0 => {
+            let len = u32::from_be_bytes(buf.get(1..5)?.try_into().unwrap()) as usize;
+            if len > 1 << 22 {
+                return bad("clipboard too large");
+            }
+            let text = buf.get(5..5 + len)?;
+            Some(Ok((DeviceMsg::Clipboard(String::from_utf8_lossy(text).into_owned()), 5 + len)))
+        }
+        1 => buf.get(..9).map(|_| Ok((DeviceMsg::Other, 9))),
+        2 => {
+            // UHID output: id u16, size u16, data
+            let len = u16::from_be_bytes(buf.get(3..5)?.try_into().unwrap()) as usize;
+            buf.get(..5 + len).map(|_| Ok((DeviceMsg::Other, 5 + len)))
+        }
+        _ => bad("unknown device message"),
+    }
+}
+
+/// Codec id of raw PCM in the audio stream preamble.
+pub const AUDIO_RAW: u32 = 0x0072_6177;
 
 impl Control {
     pub fn touch(action: u8, id: i64, x: f32, y: f32) -> Self {
@@ -296,6 +351,22 @@ mod tests {
         assert_eq!(parse_header(&h(0x4000_0000, 0, 30)).unwrap(), Packet::Frame { len: 30 });
         assert!(parse_header(&h(0, 0, u32::MAX)).is_err());
         assert!(parse_header(&h(0x8000_0000, 70000, 6)).is_err());
+    }
+
+    #[test]
+    fn clipboard_messages() {
+        let mut v = Vec::new();
+        assert!(set_clipboard("oi", true, &mut v));
+        assert_eq!(v, [9, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, b'o', b'i']);
+        let msg = [0, 0, 0, 0, 3, b'a', b'b', b'c', 1];
+        assert_eq!(parse_device(&msg[..4]).is_none(), true);
+        let (m, n) = parse_device(&msg).unwrap().unwrap();
+        assert_eq!((m, n), (DeviceMsg::Clipboard("abc".into()), 8));
+        assert!(parse_device(&[1, 0, 0]).is_none());
+        assert!(matches!(parse_device(&[7]), Some(Err(_))));
+        let c = command_with(1, Display { width: 800, height: 600, dpi: 160, fps: 30, bitrate: 2_000_000 }, Codec::H264, true);
+        assert!(c.contains(" audio=true audio_codec=raw control=true ") && c.ends_with("clipboard_autosync=true"));
+        assert!(command(1, Display { width: 800, height: 600, dpi: 160, fps: 30, bitrate: 2_000_000 }, Codec::H264).contains(" audio=false control=true "));
     }
 
     #[test]

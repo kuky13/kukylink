@@ -1,5 +1,7 @@
 use super::*;
 
+static EASYDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/easydex.exe"));
+
 pub(super) fn setup(ui: &Rc<Ui>) {
     ui.w.set_windows(cfg!(windows));
     if !cfg!(windows) {
@@ -17,6 +19,23 @@ pub(super) fn setup(ui: &Rc<Ui>) {
         }
     });
     ui.w.set_admin(is_admin());
+    ui.w.set_has_easydex(!EASYDEX.is_empty());
+    let u = ui.clone();
+    ui.w.on_easydex(move || {
+        // Written next to the app's data once per version, then started as its own program.
+        let dir = data_dir().join("easydex");
+        let exe = dir.join(format!("EasyDex-{}.exe", kl_core::VERSION));
+        let fresh = std::fs::metadata(&exe).is_ok_and(|m| m.len() == EASYDEX.len() as u64);
+        if !fresh {
+            let tmp = dir.join("EasyDex.tmp");
+            if std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&tmp, EASYDEX)).and_then(|()| std::fs::rename(&tmp, &exe)).is_err() {
+                return u.toast("Não foi possível preparar o EasyDex");
+            }
+        }
+        if std::process::Command::new(&exe).current_dir(&dir).spawn().is_err() {
+            u.toast("Não foi possível abrir o EasyDex");
+        }
+    });
     let u = ui.clone();
     ui.w.on_restart_admin(move || {
         // PowerShell's RunAs shows the Windows confirmation (UAC); this copy closes once the elevated one starts.

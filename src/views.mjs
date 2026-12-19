@@ -93,7 +93,7 @@ export function layout({title, user, body, wide = false}) {
 <footer class="shell foot${wide ? ' wide' : ''}"><div><a class="brand" href="/"><img src="/static/icon.svg" alt="" width="22" height="22">kuky<em>link</em></a>
 <p>Sua IA nos arquivos do seu computador e do seu celular. Grátis e de código aberto, feito pela <a href="https://kuky.solutions">Kuky Solutions</a>.</p>
 <p class="ver" title="versão do site e do app dos computadores">Versão ${VERSION}</p>${companyLine()}</div>
-<div><h4>Produto</h4><ul><li><a href="/baixar">Baixar app</a></li><li><a href="/painel">Painel</a></li><li><a href="/planos">Planos</a></li><li><a href="/status">Status</a></li><li><a href="https://github.com/kuky13/kukylink">Código aberto</a></li></ul></div>
+<div><h4>Produto</h4><ul><li><a href="/baixar">Baixar app</a></li><li><a href="/apps">Apps Android e Windows</a></li><li><a href="/painel">Painel</a></li><li><a href="/planos">Planos</a></li><li><a href="/status">Status</a></li><li><a href="https://github.com/kuky13/kukylink">Código aberto</a></li></ul></div>
 <div><h4>Ajuda</h4><ul><li><a href="/guia">Guia para iniciantes</a></li><li><a href="/suporte">Suporte</a></li><li><a href="/seguranca">Segurança</a></li><li><a href="/discord">Discord: suporte e comunidade</a></li><li><a href="/bugs">Relatar um bug</a></li><li><a href="/comunidade">Conheça a Drippy</a></li><li><a href="/novidades">Novidades</a></li><li><a href="/cafe">Pague um café</a></li></ul></div>
 <div><h4>Legal</h4><ul><li><a href="/privacidade">Privacidade</a></li><li><a href="/termos">Termos</a></li><li><a href="/cookies">Cookies</a></li><li><a href="/painel/dados">Seus dados</a></li></ul></div></footer>${cookieBar(user)}</body></html>`;
 }
@@ -513,7 +513,7 @@ function appsCard() {
   const apps = nativeApps();
   if (!apps.length) return '';
   return `<h2 class="mt">Apps com janela (Android e Windows)</h2>
-<p class="muted">Gerenciador de arquivos com o Kukylink embutido, em fase de testes. Eles se atualizam sozinhos em Ajustes, Atualizações.</p>
+<p class="muted">Gerenciador de arquivos com o Kukylink embutido, em fase de testes. Eles se atualizam sozinhos em Ajustes, Atualizações. <a href="/apps">Veja tudo o que os apps fazem</a>.</p>
 <div class="dls">${apps.map(a => `<a class="dl" href="/static/apps/${encodeURIComponent(a.f)}" download><b>${esc(a.label)}</b><span class="muted">${esc(a.hint)} · ${a.mb} MB</span></a>`).join('')}</div>
 <ul class="muted small"><li><b>Android:</b> abra o APK e permita instalar de fonte desconhecida. No app, ligue "Acesso a todos os arquivos" e, na aba IA, toque em Gerar código.</li>
 <li><b>Windows:</b> se aparecer "O Windows protegeu o computador", clique em Mais informações e Executar assim mesmo (o app ainda não tem assinatura da Microsoft).</li></ul>`;
@@ -538,6 +538,49 @@ ${appsCard()}
 <p class="muted small">Esse app ainda usa o nome Drippy e só lista e lê arquivos. Abra, clique em <b>Parear</b>, aprove no navegador e escolha a pasta.</p></details>
 </section>
 ${cafeCard(true)}`});
+}
+
+export function appsPage(user) {
+  const apps = nativeApps();
+  const ver = apps[0]?.label.match(/v([\d.]+)/)?.[1];
+  const li = items => `<ul class="ticks">${items.map(([b, t]) => `<li><b>${b}</b> ${t}</li>`).join('')}</ul>`;
+  return layout({title: 'Apps do Kukylink', user, body: `<section class="card narrow prose"><h1>Apps do Kukylink</h1>
+<p class="muted">Android e Windows${ver ? ` · versão ${esc(ver)}` : ''} · em fase de testes · baixe em <a href="/baixar">Baixar app</a>. Sem loja: o APK e o instalador vêm direto deste site.</p>
+<p>Um gerenciador de arquivos com o Kukylink embutido. Organize, busque e limpe seus arquivos e, quando quiser, deixe a sua IA trabalhar numa pasta escolhida por você, sempre com a sua aprovação.</p>
+<h2>Nos dois sistemas</h2>
+${li([
+  ['Gerenciador de arquivos.', 'Navegue, abra, copie, mova, renomeie e crie pastas. O que você apaga vai para a Lixeira do app e pode ser restaurado.'],
+  ['Busca rápida.', 'Procure pelo nome ou por categoria (fotos, vídeos, documentos e outras), com um índice que fica no próprio aparelho.'],
+  ['Limpar cópias.', 'Acha arquivos idênticos mesmo com nomes diferentes. Uma cópia de cada grupo fica protegida, você confere antes e o espaço só é liberado ao esvaziar a Lixeira. A análise é feita sem internet.'],
+  ['Pergunte à Drippy.', 'Opcional: envia só a sua pergunta e os totais por categoria, para receber uma sugestão do que vale limpar. Fotos e caminhos ficam no aparelho.'],
+  ['Sua IA conectada.', 'Na aba IA, gere um código, confirme no site e o aparelho aparece na sua conta. Você escolhe se a IA pode editar arquivos e rodar comandos, e pode exigir aprovação para cada comando.'],
+  ['Atualização assinada.', 'Em Ajustes, Atualizações, o app baixa a versão nova deste site e confere a assinatura digital antes de instalar.'],
+])}
+<h2>Só no Android</h2>
+${li([
+  ['Terminal com dois modos.', '<b>Normal</b>: o shell do Android com as permissões do app. <b>ADB (Shizuku)</b>: roda com a mesma permissão do ADB, e cada comando só roda depois que você confirma aquele comando exato. A IA nunca usa o modo ADB.'],
+  ['Arquivos com Shizuku.', 'Veja e organize pastas que apps comuns não abrem, como Android/data e Android/obb, com a permissão do ADB. Não é root: as pastas privadas de outros apps continuam fechadas. Apagar pede confirmação.'],
+  ['Sempre ligado.', 'Mantém a IA conectada com a tela desligada, com uma notificação fixa. Pedidos de aprovação chegam como notificação.'],
+  ['Tema escuro', 'em todas as abas.'],
+  ['Bloquear a tela.', 'Opcional: com a permissão de administrador do dispositivo, o app só pode bloquear a tela, nada além disso.'],
+  ['EasyDex.', 'Em celulares Galaxy com Samsung DeX, abre a área de trabalho do DeX na própria tela do celular, sem monitor e sem cabo, com trackpad ou toque direto, modos de tela prontos e cuidado com a temperatura. Só aparece nos aparelhos compatíveis (Android 11 ou mais novo). App independente, sem ligação com a Samsung.'],
+])}
+<h2>Só no Windows</h2>
+${li([
+  ['Terminal.', 'Abre o PowerShell na pasta em que você está.'],
+  ['Modo administrador.', 'Em Ajustes, reabre o app com permissão de administrador, para mexer em pastas do sistema. O Windows pede a sua confirmação.'],
+  ['EasyDex no PC.', 'Mostra o DeX do seu Galaxy numa janela ou em tela cheia (F11), com mouse e teclado, som do celular saindo no PC, copiar e colar nos dois sentidos e arrastar arquivos para a janela para enviar à pasta Download do celular. Pareia por QR code ou pelo código da Depuração sem fio; os dois precisam estar no mesmo Wi-Fi.'],
+  ['Versão portátil.', 'Um .zip que roda sem instalar.'],
+])}
+<h2>O que ainda não faz</h2>
+${li([
+  ['Controlar o PC pelo celular.', 'Está planejado para o EasyDex, com pareamento por código e aviso sempre visível enquanto alguém estiver conectado. Ainda não existe.'],
+  ['iPhone e Mac.', 'Planejados, ainda sem data.'],
+  ['Assinatura da Microsoft.', 'O instalador ainda não tem certificado pago, então o Windows mostra um aviso na primeira vez.'],
+])}
+<h2>Privacidade e segurança</h2>
+<p>Os arquivos ficam no aparelho. A IA só alcança a pasta que você liberou, com as permissões que você escolheu na aba IA, e cada comando pode exigir a sua aprovação. O EasyDex funciona só na sua rede local. Detalhes em <a href="/seguranca">Segurança</a> e na <a href="/privacidade">Política de privacidade</a>.</p>
+<p><a class="btn" href="/baixar">Baixar os apps</a></p></section>`});
 }
 
 export function adminPage({user, csrf, users, invites, stats, newInvite, mode, support = [], apps = []}) {

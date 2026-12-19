@@ -271,6 +271,8 @@ export component AppWindow inherits Window {
     callback terminal();
     callback update-app();
     callback restart-admin();
+    callback easydex();
+    in property <bool> has-easydex;
     callback save-prefs();
     callback clean(string,int);
     preferred-width: 1280px;
@@ -436,13 +438,16 @@ export component AppWindow inherits Window {
                         Text { text: "Privacidade"; color: Theme.text; font-size: 18px; font-weight: 700; }
                         Text { text: "A análise local ignora pastas ocultas e do sistema. A Drippy só recebe a pergunta e o resumo numérico quando você toca em Enviar. As permissões do agente pareado são independentes."; color: Theme.text2; wrap: word-wrap; }
                         HorizontalLayout { alignment: start; Button { text: "Permissões do agente"; clicked => { root.view = "ia"; } } }
+                        if root.has-easydex: Text { text: "EasyDex: o DeX do celular no PC"; color: Theme.text; font-size: 18px; font-weight: 700; }
+                        if root.has-easydex: Text { text: "Mostra a área de trabalho do Samsung DeX do seu Galaxy numa janela, com mouse, teclado, som, copiar e colar nos dois sentidos e arrastar arquivos para enviar ao celular. Os dois precisam estar no mesmo Wi-Fi; na primeira vez, pareie com o código da Depuração sem fio."; color: Theme.text2; wrap: word-wrap; }
+                        if root.has-easydex: HorizontalLayout { alignment: start; Button { text: "Abrir EasyDex"; primary: true; clicked => { root.easydex(); } } }
                         if root.windows: Text { text: "Modo administrador"; color: Theme.text; font-size: 18px; font-weight: 700; }
                         if root.windows: Text { text: root.admin ? "O Kukylink está rodando como administrador: o Terminal e as operações de arquivo podem mexer em pastas do sistema. Feche e abra o app normalmente para sair desse modo." : "Reabre o Kukylink com permissão de administrador, para mexer em pastas do sistema e abrir o Terminal como administrador. O Windows pede sua confirmação."; color: Theme.text2; wrap: word-wrap; }
                         if root.windows && !root.admin: HorizontalLayout { alignment: start; Button { text: "Reiniciar como administrador"; clicked => { root.restart-admin(); } } }
                         Rectangle {}
                         if root.windows: Text {text: root.notice; color: Theme.text2; wrap: word-wrap;}
                         HorizontalLayout { spacing: 8px; alignment: start;
-                            Text { text: "Kukylink  0.3.1"; color: Theme.text3; vertical-alignment: center; }
+                            Text { text: "Kukylink  0.4.0"; color: Theme.text3; vertical-alignment: center; }
                             if root.windows: Button {text: root.available == "" ? "Verificar atualização" : "Instalar " + root.available; primary: true; enabled: !root.checking; clicked => {root.update-app();}}
                         }
                     }

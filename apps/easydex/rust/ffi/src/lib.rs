@@ -189,6 +189,7 @@ pub extern "system" fn Java_solutions_kuky_easydex_core_Native_start<'l>(
             codec: if h265 != 0 { Codec::H265 } else { Codec::H264 },
             server: env.convert_byte_array(&server)?,
             sha256: scrcpy::SERVER_SHA256,
+            pc: false,
         };
         let session = Session::start(identity(env, &key)?, cfg, LOG.clone())?;
         let gestures = Mutex::new(Gestures::new(Scale {
@@ -227,6 +228,8 @@ pub extern "system" fn Java_solutions_kuky_easydex_core_Native_poll<'l>(
             Some(Event::Size(w, h)) => format!("size {w} {h}"),
             Some(Event::Ended(None)) => "ended".into(),
             Some(Event::Ended(Some(code))) => format!("ended {code}"),
+            // Only the PC viewer asks for these.
+            Some(Event::Clipboard(_) | Event::Pushed(..)) => return Ok(std::ptr::null_mut()),
         };
         Ok(env.new_string(text)?.into_raw())
     })
