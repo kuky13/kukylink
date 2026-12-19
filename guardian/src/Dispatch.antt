@@ -1,0 +1,23 @@
+-- Whether the server accepts a new job for a computer (src/hub.mjs dispatch and the MCP tool handler):
+-- the computer must exist in this account, not be paused, be online and have fewer than 10 jobs waiting.
+from Prim.Native.Nat use ℕ, ◌<◌
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from std.Path use ◌≡◌
+
+pub accepts : (own paused online : Bool) (queue : ℕ) → Bool
+accepts own paused online queue = cond own (cond paused false (cond online (ltb queue 10) false)) false
+
+-- An accepted job always went to an owned, unpaused, online computer with room in its queue.
+pub accepted_means : (own paused online : Bool) (queue : ℕ) → accepts own paused online queue ≡ true
+  → (own ≡ true) × (paused ≡ false) × (online ≡ true) × (queue < 10)
+unfolding accepts
+accepted_means own paused online queue h = (grind_qf, grind_qf, grind_qf, grind)
+
+pub paused_gets_nothing : (own online : Bool) (queue : ℕ) → accepts own true online queue ≡ false
+unfolding accepts
+paused_gets_nothing own online queue = grind_qf
+
+pub other_account_gets_nothing : (paused online : Bool) (queue : ℕ) → accepts false paused online queue ≡ false
+unfolding accepts
+other_account_gets_nothing paused online queue = grind_qf

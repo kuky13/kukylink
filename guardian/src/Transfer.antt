@@ -1,0 +1,34 @@
+-- Moving across disks (agent-rs/src/workspace.rs move_any, used by move_path and delete_path to the trash):
+-- copy everything, then remove the original only if the whole copy succeeded; otherwise remove the partial copy.
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+pub data Op : Type 0 where
+  copy : Op
+  remove_original : Op
+  remove_copy : Op
+
+pub move_cross : (copy_ok : Bool) → List Op
+move_cross true = copy ∷ remove_original ∷ []
+move_cross false = copy ∷ remove_copy ∷ []
+
+pub is_remove_original : Op → Bool
+is_remove_original copy = false
+is_remove_original remove_original = true
+is_remove_original remove_copy = false
+
+pub removes_original : List Op → Bool
+removes_original [] = false
+removes_original (o ∷ os) = cond (is_remove_original o) true (removes_original os)
+
+-- The original is removed only when the copy was confirmed...
+pub original_removed_only_after_confirmed_copy : (ok : Bool) → removes_original (move_cross ok) ≡ true → ok ≡ true
+unfolding removes_original move_cross is_remove_original
+original_removed_only_after_confirmed_copy true h = refl
+original_removed_only_after_confirmed_copy false h = absurd (grind_qf)
+
+-- ... and the original is kept, with the partial copy removed, when the copy fails.
+pub failed_copy_keeps_original : removes_original (move_cross false) ≡ false
+unfolding removes_original move_cross is_remove_original
+failed_copy_keeps_original = refl

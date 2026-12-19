@@ -1,0 +1,193 @@
+-- One command job that needs the owner's approval in the dashboard (src/hub.mjs: dispatch, decide, deliver,
+-- result, setPaused). The model follows the job from "awaiting approval" to the end.
+from Prim.Native.Nat use ℕ
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Path use refl, ◌≡◌
+
+pub data Status : Type 0 where
+  awaiting : Status
+  queued : Status
+  delivered : Status
+  finished : Status
+
+-- What can happen to a job. The number is the user (approve, refuse) or the computer (deliver, result, pause).
+pub data Ev : Type 0 where
+  approve : ℕ → Ev
+  refuse : ℕ → Ev
+  deliver : ℕ → Ev
+  result : ℕ → Ev
+  pause : ℕ → Ev
+
+pub record Job : Type 0 where
+  pub owner : ℕ
+  pub device : ℕ
+  pub status : Status
+
+unfoldable pub on_approve : Status → Status
+on_approve awaiting = queued
+on_approve queued = queued
+on_approve delivered = delivered
+on_approve finished = finished
+
+unfoldable pub on_refuse : Status → Status
+on_refuse awaiting = finished
+on_refuse queued = queued
+on_refuse delivered = delivered
+on_refuse finished = finished
+
+unfoldable pub on_deliver : Status → Status
+on_deliver awaiting = awaiting
+on_deliver queued = delivered
+on_deliver delivered = delivered
+on_deliver finished = finished
+
+unfoldable pub on_result : Status → Status
+on_result awaiting = awaiting
+on_result queued = queued
+on_result delivered = finished
+on_result finished = finished
+
+-- Only the owner decides; only the job's own computer receives it and answers it; pausing that computer ends it.
+unfoldable pub set : Job → Status → Job
+set j s = record j { status = s }
+
+unfoldable pub step : Job → Ev → Job
+step j (approve u) = cond (eqb u j.owner) (set j (on_approve j.status)) j
+step j (refuse u) = cond (eqb u j.owner) (set j (on_refuse j.status)) j
+step j (deliver d) = cond (eqb d j.device) (set j (on_deliver j.status)) j
+step j (result d) = cond (eqb d j.device) (set j (on_result j.status)) j
+step j (pause d) = cond (eqb d j.device) (set j finished) j
+
+unfoldable pub run : Job → List Ev → Job
+run j [] = j
+run j (e ∷ es) = run (step j e) es
+
+-- ===================== theorems =====================
+
+-- A finished job (done, refused, timed out or cancelled by a pause) stays finished: nothing authorizes it again.
+pub finished_stays : (j : Job) (e : Ev) → j.status ≡ finished → (step j e).status ≡ finished
+unfolding step set on_approve on_refuse on_deliver on_result
+finished_stays j (approve u) h = grind_qf
+finished_stays j (refuse u) h = grind_qf
+finished_stays j (deliver d) h = grind_qf
+finished_stays j (result d) h = grind_qf
+finished_stays j (pause d) h = grind_qf
+
+-- ... whatever happens after it.
+pub run_finished : (j : Job) (es : List Ev) → j.status ≡ finished → (run j es).status ≡ finished
+unfolding run
+run_finished j [] h = h
+run_finished j (e ∷ es) h = run_finished (step j e) es (finished_stays j e h)
+
+-- A decision is used once: after the job left "awaiting", no approval or refusal changes it again.
+pub approve_used_once : (j : Job) (v : ℕ) → j.status ≢ awaiting → (step j (approve v)).status ≡ j.status
+unfolding step set on_approve
+approve_used_once j v h = go j.status refl
+  where
+    go : (s : Status) → j.status ≡ s → (step j (approve v)).status ≡ j.status
+    go awaiting e = absurd (h e)
+    go queued e = grind_qf
+    go delivered e = grind_qf
+    go finished e = grind_qf
+
+pub refuse_used_once : (j : Job) (v : ℕ) → j.status ≢ awaiting → (step j (refuse v)).status ≡ j.status
+unfolding step set on_refuse
+refuse_used_once j v h = go j.status refl
+  where
+    go : (s : Status) → j.status ≡ s → (step j (refuse v)).status ≡ j.status
+    go awaiting e = absurd (h e)
+    go queued e = grind_qf
+    go delivered e = grind_qf
+    go finished e = grind_qf
+
+-- Isolation: another user's decision changes nothing; another computer can neither take, answer nor cancel the job.
+pub other_user_cannot_approve : (j : Job) (u : ℕ) → eqb u j.owner ≡ false → step j (approve u) ≡ j
+unfolding step
+other_user_cannot_approve j u h = rw h refl
+
+pub other_user_cannot_refuse : (j : Job) (u : ℕ) → eqb u j.owner ≡ false → step j (refuse u) ≡ j
+unfolding step
+other_user_cannot_refuse j u h = rw h refl
+
+pub other_device_cannot_take : (j : Job) (d : ℕ) → eqb d j.device ≡ false → step j (deliver d) ≡ j
+unfolding step
+other_device_cannot_take j d h = rw h refl
+
+pub other_device_cannot_answer : (j : Job) (d : ℕ) → eqb d j.device ≡ false → step j (result d) ≡ j
+unfolding step
+other_device_cannot_answer j d h = rw h refl
+
+pub other_device_cannot_cancel : (j : Job) (d : ℕ) → eqb d j.device ≡ false → step j (pause d) ≡ j
+unfolding step
+other_device_cannot_cancel j d h = rw h refl
+
+-- Pausing the job's computer ends the job, and nothing after the pause delivers it.
+pub pause_ends : (j : Job) (es : List Ev) → (run (step j (pause j.device)) es).status ≡ finished
+unfolding step set
+pause_ends j es = run_finished (step j (pause j.device)) es (grind_qf)
+
+-- Was there an approval by user o in this sequence?
+pub approves : ℕ → Ev → Bool
+approves o (approve u) = eqb u o
+approves o (refuse u) = false
+approves o (deliver d) = false
+approves o (result d) = false
+approves o (pause d) = false
+
+pub approved_by : ℕ → List Ev → Bool
+approved_by o [] = false
+approved_by o (e ∷ es) = cond (approves o e) true (approved_by o es)
+
+-- One event that is not the owner's approval keeps a waiting job waiting, or ends it; it never changes the owner.
+step_without_approval : (j : Job) (e : Ev) → j.status ≡ awaiting → approves j.owner e ≡ false
+  → (((step j e).status ≡ awaiting) ⊎ ((step j e).status ≡ finished)) × ((step j e).owner ≡ j.owner)
+unfolding step set approves on_approve on_refuse on_deliver on_result
+step_without_approval j (approve u) h a = go (eqb u j.owner) refl
+  where
+    go : (b : Bool) → eqb u j.owner ≡ b → (((step j (approve u)).status ≡ awaiting) ⊎ ((step j (approve u)).status ≡ finished)) × ((step j (approve u)).owner ≡ j.owner)
+    go true e = absurd (grind_qf)
+    go false e = (inl (rw e h), rw e refl)
+step_without_approval j (refuse u) h a = go (eqb u j.owner) refl
+  where
+    go : (b : Bool) → eqb u j.owner ≡ b → (((step j (refuse u)).status ≡ awaiting) ⊎ ((step j (refuse u)).status ≡ finished)) × ((step j (refuse u)).owner ≡ j.owner)
+    go true e = (inr (grind_qf), rw e refl)
+    go false e = (inl (rw e h), rw e refl)
+step_without_approval j (deliver d) h a = go (eqb d j.device) refl
+  where
+    go : (b : Bool) → eqb d j.device ≡ b → (((step j (deliver d)).status ≡ awaiting) ⊎ ((step j (deliver d)).status ≡ finished)) × ((step j (deliver d)).owner ≡ j.owner)
+    go true e = (inl (grind_qf), rw e refl)
+    go false e = (inl (rw e h), rw e refl)
+step_without_approval j (result d) h a = go (eqb d j.device) refl
+  where
+    go : (b : Bool) → eqb d j.device ≡ b → (((step j (result d)).status ≡ awaiting) ⊎ ((step j (result d)).status ≡ finished)) × ((step j (result d)).owner ≡ j.owner)
+    go true e = (inl (grind_qf), rw e refl)
+    go false e = (inl (rw e h), rw e refl)
+step_without_approval j (pause d) h a = go (eqb d j.device) refl
+  where
+    go : (b : Bool) → eqb d j.device ≡ b → (((step j (pause d)).status ≡ awaiting) ⊎ ((step j (pause d)).status ≡ finished)) × ((step j (pause d)).owner ≡ j.owner)
+    go true e = (inr (rw e refl), rw e refl)
+    go false e = (inl (rw e h), rw e refl)
+
+pub runs : Status → Bool
+runs awaiting = false
+runs queued = true
+runs delivered = true
+runs finished = false
+
+-- The central rule: a job that waits for approval reaches the computer (queued or delivered) only if its owner
+-- approved it somewhere in the sequence, whatever else happened (other users, other computers, refusals, pauses).
+pub no_run_without_owner_approval : (j : Job) (es : List Ev) → j.status ≡ awaiting → runs ((run j es).status) ≡ true → approved_by j.owner es ≡ true
+unfolding run approved_by runs
+no_run_without_owner_approval j [] h r = absurd (grind_qf)
+no_run_without_owner_approval j (e ∷ es) h r = go (λ k. no_run_without_owner_approval k es) (approves j.owner e) refl
+  where
+    go : ((k : Job) → k.status ≡ awaiting → runs ((run k es).status) ≡ true → approved_by k.owner es ≡ true)
+      → (b : Bool) → approves j.owner e ≡ b → approved_by j.owner (e ∷ es) ≡ true
+    go ih true a = rw a refl
+    go ih false a = elim (step_without_approval j e h a).0 [
+        inl w ↦ rw (a, ← (step_without_approval j e h a).1) (ih (step j e) w r)
+      | inr f ↦ let r2 : runs finished ≡ true = rw (run_finished (step j e) es f) at r in absurd (grind_qf)
+      ]

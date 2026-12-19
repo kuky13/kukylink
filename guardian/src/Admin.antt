@@ -1,0 +1,49 @@
+-- Admin mode: the AI works on the whole computer. The server decides (src/hub.mjs adminBlocked, requestAdmin) and the
+-- computer decides again (agent handle: an admin job on a computer with admin off is refused).
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.Logic use ◌≢◌
+from std.Path use refl, ◌≡◌
+
+pub data Mode : Type 0 where
+  off : Mode
+  ask : Mode
+  always : Mode
+
+-- su, until: the approved session of this computer (user and end); full: the local full-access key.
+pub server_allows : (m : Mode) (full : Bool) (su until now u : ℕ) → Bool
+server_allows off full su until now u = false
+server_allows always full su until now u = true
+server_allows ask full su until now u = cond full true (cond (eqb su u) (ltb now until) false)
+
+pub agent_allows : Mode → Bool
+agent_allows off = false
+agent_allows ask = true
+agent_allows always = true
+
+-- An admin job runs only if the server allows it AND the computer itself still allows admin.
+pub admin_runs : (server_mode agent_mode : Mode) (full : Bool) (su until now u : ℕ) → Bool
+admin_runs ms ma full su until now u = cond (server_allows ms full su until now u) (agent_allows ma) false
+
+pub off_never : (full : Bool) (su until now u : ℕ) → server_allows off full su until now u ≡ false
+unfolding server_allows
+off_never full su until now u = refl
+
+-- Turning admin off on the computer wins over anything the server believes.
+pub computer_off_never : (ms : Mode) (full : Bool) (su until now u : ℕ) → admin_runs ms off full su until now u ≡ false
+unfolding admin_runs agent_allows
+computer_off_never ms full su until now u = grind_qf
+
+-- In "ask" mode a normal key needs a live session approved for this very user.
+pub ask_needs_session : (su until now u : ℕ) → server_allows ask false su until now u ≡ true → (su ≡ u) × (now < until)
+unfolding server_allows
+ask_needs_session su until now u h = (grind, grind)
+
+pub session_expires : (su until now u : ℕ) → until ≤ now → server_allows ask false su until now u ≡ false
+unfolding server_allows
+session_expires su until now u h = grind
+
+pub session_is_personal : (su until now u : ℕ) → su ≢ u → server_allows ask false su until now u ≡ false
+unfolding server_allows
+session_is_personal su until now u h = grind

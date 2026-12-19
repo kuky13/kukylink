@@ -1,0 +1,34 @@
+-- "Approve this and the next ones" (src/hub.mjs trusted, endTrust; devices.trust_user and devices.trust_until),
+-- and when a command must wait for the owner in the dashboard (src/hub.mjs dispatch).
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, not, false, true
+from std.Logic use ◌≢◌
+from std.Path use ◌≡◌
+
+-- SQL: trust_user = u AND trust_until > now
+pub trusted : (now until owner u : ℕ) → Bool
+trusted now until owner u = cond (eqb owner u) (ltb now until) false
+
+-- An expired window authorizes nothing.
+pub expired_denies : (now until owner u : ℕ) → until ≤ now → trusted now until owner u ≡ false
+unfolding trusted
+expired_denies now until owner u h = grind
+
+-- A window opened by one user never authorizes another user's AI.
+pub other_user_denies : (now until owner u : ℕ) → owner ≢ u → trusted now until owner u ≡ false
+unfolding trusted
+other_user_denies now until owner u h = grind
+
+pub trusted_means : (now until owner u : ℕ) → trusted now until owner u ≡ true → (owner ≡ u) × (now < until)
+unfolding trusted
+trusted_means now until owner u h = (grind, grind)
+
+-- web: the computer asks the web dashboard (approval 'web'); full: the full-access key of the AI on a paired computer.
+pub must_ask : (web full : Bool) (now until owner u : ℕ) → Bool
+must_ask web full now until owner u = cond web (cond full false (not (trusted now until owner u))) false
+
+-- With the dashboard approval on and a normal key, an expired window means the command waits for the owner again.
+pub expired_asks_again : (now until owner u : ℕ) → until ≤ now → must_ask true false now until owner u ≡ true
+unfolding must_ask
+expired_asks_again now until owner u h = grind_qf (expired_denies now until owner u h)
