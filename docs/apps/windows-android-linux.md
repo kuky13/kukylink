@@ -7,6 +7,26 @@ Observação de método: a primeira versão foi escrita sem pesquisa na web. Em 
 
 ---
 
+## 0. Decisão do dono (19/12/2026): sem lojas, download direto do site
+
+Esta decisão vale acima do resto do documento. Nada de Play Store, Microsoft Store, Flathub ou App Store. O usuário baixa
+o APK, o .exe e o AppImage direto de mcp.kuky.solutions/baixar. O que muda:
+
+| Tema | Como fica |
+|---|---|
+| Android: arquivos | `MANAGE_EXTERNAL_STORAGE` sem declaração ao Google: o app abre a tela "Acesso a todos os arquivos" e o usuário liga. SAF continua como alternativa para quem prefere dar só uma pasta. |
+| Android: comandos | `run_command` pode existir no app (sem a política da Play), mas fica desligado por padrão e só roda dentro da pasta, como no desktop. |
+| Android: instalação | O navegador pede "permitir apps desta fonte" na primeira vez. APK assinado com chave própria (esquemas v2 e v3), a mesma em todas as versões; perder a chave impede atualizar. |
+| Android: atualização | O app lê o manifesto assinado (Ed25519, o mesmo esquema do agente Rust), baixa o APK novo, confere SHA-256 e assinatura e chama o `PackageInstaller` (permissão `REQUEST_INSTALL_PACKAGES`); o Android pede a confirmação do usuário. |
+| Android: verificação de desenvolvedor do Google | Desde 30/09/2026, no Brasil, Indonésia, Singapura e Tailândia, vale para apps de lojas participantes; a FAQ oficial diz que APK instalado direto ainda não entra nesta fase. Em 2027 passa a valer para todos os apps em aparelhos certificados. Recomendação: abrir agora a conta "Full distribution" no Android Developer Console (taxa única de US$ 25, verificação de identidade) e registrar o nome do pacote com a impressão SHA-256 da chave. Assim o APK do site continua instalando normalmente em 2027. Sem registro, só instala pelo "fluxo avançado" (modo desenvolvedor, espera de um dia) ou por ADB. |
+| Android: push | FCM não depende de distribuir pela Play, só do Google Play Services no aparelho; continua opcional. UnifiedPush e o modo "Sempre ligado" cobrem quem não tem. |
+| Windows | Instalador `.exe` por usuário (sem pedir administrador), x64 e ARM64. Sem assinatura o Windows mostra "O Windows protegeu o computador" (SmartScreen) até o arquivo ganhar reputação. Para reduzir isso: SignPath Foundation (grátis para projeto open source, assina no CI a partir do repositório público) ou certificado OV de uma CA. Azure Artifact Signing não atende o Brasil. Atualização pelo próprio app, com o mesmo manifesto assinado. |
+| Linux | AppImage (roda em qualquer distribuição) e `.deb`; mesmo atualizador assinado no AppImage. |
+| Apple | Mac: `.dmg` do site precisa de Developer ID e notarização (US$ 99/ano) para abrir sem alerta; sem isso o usuário tem que liberar em Ajustes. iPhone: fora da União Europeia não existe instalação fora da App Store; fica para depois. |
+| Página de download | Um cartão por sistema com botão, versão, tamanho e SHA-256; instruções curtas de instalação. Prévia: artefato "Kukylink apps: prévia". |
+
+Fontes: developer.android.com/developer-verification e a FAQ do mesmo guia (lidas em 19/12/2026).
+
 ## 1. Resumo das decisões
 
 | Tema | Decisão |
@@ -20,8 +40,8 @@ Observação de método: a primeira versão foi escrita sem pesquisa na web. Em 
 | WinUI 3 via windows-rs | Não. XAML não é autorável em Rust de forma suportada. Usar APIs Windows (toast, Credential Manager, Shell) via `windows-rs` dentro do app Slint. |
 | Protocolo | Compatível com v1. Adicionar v2 negociado: WebSocket (com queda para long-poll), job com id idempotente, progresso, cancelamento e transferência em blocos. |
 | Android em segundo plano | Dois modos: "Econômico" (FCM de alta prioridade acorda o app, padrão) e "Sempre ligado" (serviço em primeiro plano com WebSocket). UnifiedPush no build F-Droid. |
-| Windows | App na bandeja (sem serviço do Windows). MSIX na Microsoft Store (a Store assina) e instalador .exe assinado para download direto, com certificado OV/EV de uma CA ou, por ser open source, SignPath Foundation (ver 7.2). Azure Artifact Signing (ex-Trusted Signing) NÃO está disponível para o Brasil. x64 e ARM64 nativos. |
-| Linux | Flatpak como canal principal, AppImage e .deb/.rpm como complementos. systemd `--user` para o modo sem interface. |
+| Windows | (Ver seção 0: sem lojas, só .exe do site.) App na bandeja (sem serviço do Windows). MSIX na Microsoft Store (a Store assina) e instalador .exe assinado para download direto, com certificado OV/EV de uma CA ou, por ser open source, SignPath Foundation (ver 7.2). Azure Artifact Signing (ex-Trusted Signing) NÃO está disponível para o Brasil. x64 e ARM64 nativos. |
+| Linux | (Ver seção 0: AppImage e .deb do site.) Flatpak como canal principal, AppImage e .deb/.rpm como complementos. systemd `--user` para o modo sem interface. |
 | Segredos | Credential Manager (Windows), Secret Service (Linux), Android Keystore. Nunca o `config.json` em texto claro. |
 
 ---
