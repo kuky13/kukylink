@@ -102,7 +102,7 @@ export async function waitOnline(srv, name, ms = 20000) {
   const t0 = performance.now();
   while (performance.now() - t0 < ms) {
     const r = await callTool(srv, 'list_devices', {});
-    try { const list = JSON.parse(r.text); if (list.some?.(d => d.name === name && d.online)) return performance.now() - t0; } catch {
+    try { const list = JSON.parse(r.text); if (list.some?.(d => (d.nome ?? d.name) === name && d.online)) return performance.now() - t0; } catch {
       if (r.text.includes(name) && /online/i.test(r.text.split(name)[1]?.split('\n')[0] || '')) return performance.now() - t0;
     }
     await sleep(50);
