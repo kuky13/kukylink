@@ -4,6 +4,16 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.23.0 · 19/12/2026 · **importante**
+### App nativo, mais leve e sem Node.js
+- Novo app nativo do Kukylink para Linux, macOS e Windows: instala com uma linha, sem precisar do Node.js
+- Usa cerca de 4 MB de memória parado (antes, uns 67 MB), liga em menos de 0,1 s e lê arquivos grandes até 16 vezes mais rápido
+- Atualizações do app nativo só são aceitas com assinatura digital da Kukylink
+- Mover arquivos entre discos só apaga o original depois que a cópia está conferida
+- O site responde mais rápido e aguenta mais de duas vezes mais pedidos ao mesmo tempo
+- O painel para de consultar o servidor enquanto a aba está escondida
+Para quem usa: o app antigo (npx) continua funcionando e se atualiza normalmente; trocar para o nativo é opcional.
+
 ## 3.22.0 · 14/12/2026 · **importante**
 ### Site mais vivo e mais claro
 - Ao aprovar ou recusar um comando no painel, o aviso vira um check e diz o que aconteceu; se o envio falhar, você fica sabendo

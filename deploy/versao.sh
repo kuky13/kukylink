@@ -12,6 +12,7 @@ for p in ['package.json', 'client-node/package.json', 'claude-marketplace/plugin
     s = open(p).read(); s = re.sub(r'("version"\s*:\s*")[^"]+(")', lambda m: m.group(1) + v + m.group(2), s, count=1); open(p, 'w').write(s)
 for p in ['.claude-plugin/marketplace.json', 'claude-marketplace/.claude-plugin/marketplace.json']:
     s = open(p).read(); s = re.sub(r'("version"\s*:\s*")[^"]+(")', lambda m: m.group(1) + v + m.group(2), s); open(p, 'w').write(s)
+p = 'agent-rs/Cargo.toml'; s = open(p).read(); s, n = re.subn(r'(?m)^version = "[\d.]+"', f'version = "{v}"', s, count=1); assert n == 1; open(p, 'w').write(s)
 p = 'client-node/kukylink.mjs'; s = open(p).read()
 s, n = re.subn(r"const VERSION = '[\d.]+';", f"const VERSION = '{v}';", s, count=1); assert n == 1; open(p, 'w').write(s)
 PY

@@ -71,7 +71,8 @@ if (list) {
     try {
       const r = await fetch('/painel/dispositivos.json', {cache: 'no-store'});
       if (!r.ok) return;
-      const sig = JSON.stringify(await r.json());
+      // only what changes the page: last_seen moves on every poll and must not reload it
+      const sig = JSON.stringify((await r.json()).map(({seen, ...d}) => d));
       if (last !== null && sig !== last && !document.querySelector('details[open], input:focus')) location.reload();
       last = sig;
     } catch {}

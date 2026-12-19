@@ -118,6 +118,11 @@ ${copy(code, 'copiar')}
 // Install steps per system, shared by the home page, the download page and the empty dashboard.
 // app.js opens the tab of the visitor's own system.
 // pkg upgrade first: installing nodejs over old libraries breaks it ("libicui18n.so.NN not found").
+const NATIVE_SH = 'curl -fsSL ' + BASE + '/instalar.sh | sh';
+const NATIVE_PS = 'irm ' + BASE + '/instalar.ps1 | iex';
+const nativeBox = (cmd, where) => `<details class="safebox"><summary>Novo: app nativo, sem Node.js</summary>
+<p>Mais leve (uns 4 MB de memória) e não precisa instalar o Node.js. ${where} e cole:</p>${copy(cmd)}
+<p class="muted small">Baixa o app do nosso site, confere o código SHA-256 e instala só no seu usuário. Funciona igual ao outro: mesmo painel, mesmos comandos.</p></details>`;
 const TERMUX_CMD = 'pkg update -y && yes | pkg upgrade -y && pkg install -y nodejs && { [ -d ~/storage ] || termux-setup-storage; }; ' + CMD;
 // Prompt for AIs that have their own terminal (Muse and other agents in a VM): install in the background, send back the approval link.
 const AI_PROMPT = `Instale o Kukylink neste computador para que ele fique ligado à minha conta. Faça assim:
@@ -197,21 +202,24 @@ const connectPromptBox = () => `<div class="askai"><p><b>O jeito mais fácil:</b
 const aiPromptBox = () => `<div class="promptbox"><pre>${esc(AI_PROMPT)}</pre><button type="button" class="btn sm" data-copy="${esc(AI_PROMPT)}">Copiar prompt</button></div>`;
 
 export function installTabs() {
-  const step = (prep, cmd, where) => `<ol class="howto">
+  const step = (prep, cmd, where, native = false) => `<ol class="howto">
 <li>${prep}</li>
 <li>${where} e cole este comando:${copy(cmd)}</li>
 <li>Aparece um código. Clique em <b>Aprovar</b> na página que abre. Pronto, conectado.</li></ol>
 <details class="safebox"><summary>O que esse comando faz? É seguro?</summary>
 <ul><li><b>O que faz:</b> baixa o app do Kukylink do nosso site, instala só no seu usuário (não pede senha de administrador) e liga ele junto com o computador. O código é aberto e você pode ler tudo no <a href="https://github.com/kuky13/kukylink">GitHub</a>.</li>
-<li><b>Por que pede essas permissões:</b> o <code>--allow-remote=all</code> só deixa o <code>npx</code> baixar de um endereço da internet. O app só acessa a pasta que você escolher.</li>
+${native ? '<li><b>Como sei que é o app certo:</b> o comando baixa do nosso site e confere o código SHA-256 antes de instalar. O app só acessa a pasta que você escolher.</li>' : '<li><b>Por que pede essas permissões:</b> o <code>--allow-remote=all</code> só deixa o <code>npx</code> baixar de um endereço da internet. O app só acessa a pasta que você escolher.</li>'}
 <li><b>Como desinstalar:</b> rode <code>kukylink desinstalar</code> no mesmo terminal.</li>
 <li><b>Como revogar o acesso:</b> no painel, remova o computador e as conexões de IA, ou apague a conta. Na hora, nenhuma IA consegue mais usar.</li></ul></details>`;
   return `<div class="tabs ostabs" data-tabs data-os-tabs>
 <div class="tablist"><button type="button" data-tab="win" class="on">${LOGO.windows}Windows</button><button type="button" data-tab="mac">${LOGO.apple}Mac</button><button type="button" data-tab="linux">${LOGO.linux}Linux</button><button type="button" data-tab="android">${LOGO.android}Android</button><button type="button" data-tab="muse">${LOGO.meta}Muse</button></div>
-<div class="tab on" data-panel="win">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>, avançar até o fim). Só na primeira vez.', CMD, 'Abra o <b>PowerShell</b> (procure no menu Iniciar)')}</div>
+<div class="tab on" data-panel="win">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>, avançar até o fim). Só na primeira vez.', CMD, 'Abra o <b>PowerShell</b> (procure no menu Iniciar)')}
+${nativeBox(NATIVE_PS, 'Abra o <b>PowerShell</b>')}</div>
 <div class="tab" data-panel="mac">${step('Instale o <a href="https://nodejs.org" rel="noopener">Node.js</a> (botão <b>LTS</b>). Só na primeira vez.', CMD, 'Abra o <b>Terminal</b> (Cmd + Espaço, digite Terminal)')}
+${nativeBox(NATIVE_SH, 'Abra o <b>Terminal</b>')}
 <p class="muted small">Se escolher como pasta a Mesa, Documentos, Downloads ou um HD externo, o macOS pede permissão: em Ajustes do Sistema, Privacidade e Segurança, Acesso Total ao Disco, ligue para o <b>node</b>. A pasta padrão (Kukylink, na sua pasta pessoal) não precisa disso.</p></div>
-<div class="tab" data-panel="linux">${step('Instale o Node.js 18 ou mais novo pelo gerenciador de pacotes (ex.: <code>sudo apt install nodejs npm</code>).', CMD, 'Abra o terminal')}</div>
+<div class="tab" data-panel="linux">${step('Não precisa instalar mais nada: o app é nativo e leve.', NATIVE_SH, 'Abra o terminal', true)}
+<details class="safebox"><summary>Prefere pelo Node.js?</summary><p>Com o Node.js 18 ou mais novo instalado, este comando faz o mesmo:</p>${copy(CMD)}</details></div>
 <div class="tab" data-panel="android">${step('Instale o <a href="https://f-droid.org/packages/com.termux/" rel="noopener">Termux</a> (pelo F-Droid). Quando o comando pedir, permita o acesso aos arquivos.', TERMUX_CMD, 'Abra o <b>Termux</b>')}
 <p class="muted small">A pasta da IA fica em <b>Kukylink</b>, no armazenamento do celular. Para ligar sozinho quando o celular reinicia, instale também o app <a href="https://f-droid.org/packages/com.termux.boot/" rel="noopener">Termux:Boot</a>.</p></div>
 <div class="tab" data-panel="muse"><ol class="howto">

@@ -61,6 +61,21 @@ const AGENT = fileURLToPath(new URL('./client-node/kukylink.mjs', import.meta.ur
 app.get(['/kukylink.tgz', '/drippy.tgz'], (_q, r) => r.sendFile(TGZ, {headers: {'Content-Type': 'application/gzip', 'Cache-Control': 'public, max-age=60'}}));
 app.get(['/kukylink/versao', '/drippy/versao'], (_q, r) => r.set('Access-Control-Allow-Origin', '*').json({version: agentVersion()}));
 app.get(['/kukylink/kukylink.mjs', '/drippy/drippy.mjs'], (_q, r) => r.type('text/javascript').sendFile(AGENT));
+// Native agent (agent-rs): binaries, the signed manifest and the one-line installers. The files are put in RS_DIR by
+// deploy/agente-rs.sh at release time (they are not in git). Only plain file names are served.
+const RS_DIR = process.env.KUKYLINK_RS_DIR || (process.env.DRIPPY_DB ? process.env.DRIPPY_DB.replace(/[^/]*$/, '') + 'kukylink-rs' : '');
+const RS_FILE = /^(manifest\.json|manifest\.sig|kukylink-[a-z0-9_]+(-[a-z0-9_]+){1,3}(\.exe)?)$/;
+app.get('/kukylink/rs/:file', (q, r) => {
+  if (!RS_DIR || !RS_FILE.test(q.params.file)) return r.sendStatus(404);
+  const bin = q.params.file.startsWith('kukylink-');
+  r.sendFile(q.params.file, {root: RS_DIR, dotfiles: 'deny', headers: {'Access-Control-Allow-Origin': '*', 'Cache-Control': bin ? 'public, max-age=3600' : 'no-cache',
+    ...(bin ? {'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${q.params.file}"`} : q.params.file.endsWith('.json') ? {'Content-Type': 'application/json'} : {'Content-Type': 'text/plain'})}}, e => { if (e && !r.headersSent) r.sendStatus(404); });
+});
+const INSTALLERS = {'/instalar.sh': ['instalar.sh', 'text/x-shellscript'], '/instalar.ps1': ['instalar.ps1', 'text/plain']};
+for (const [route, [file, type]] of Object.entries(INSTALLERS)) {
+  const body = readFileSync(fileURLToPath(new URL('./public/downloads/' + file, import.meta.url)), 'utf8').replaceAll('__BASE__', BASE);
+  app.get(route, (_q, r) => r.set('Cache-Control', 'no-cache').type(type).send(body));
+}
 // OpenAI app directory domain verification: the token pasted from the developer portal, as plain text.
 app.get('/.well-known/openai-apps-challenge', (_q, r) => {
   let t = ''; try { t = readFileSync(CHALLENGE_FILE, 'utf8').trim(); } catch {}
