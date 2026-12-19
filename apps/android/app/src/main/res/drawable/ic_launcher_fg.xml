@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folder with a link mark, white on the orange background. 108dp canvas, safe zone 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M34,40 Q34,36 38,36 L50,36 L54,40 L70,40 Q74,40 74,44 L74,68 Q74,72 70,72 L38,72 Q34,72 34,68 Z" />
+    <path android:fillColor="#EA580C"
+        android:pathData="M46,52 L52,52 L52,56 L46,56 Z M56,52 L62,52 L62,56 L56,56 Z M50,53 L58,53 L58,55 L50,55 Z" />
+</vector>

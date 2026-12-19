@@ -1,0 +1,648 @@
+// Kukylink desktop (Windows and Linux). Clean and simple: white, one orange accent, almost no borders,
+// a big search bar on top of every file screen. Left: places. Center: files. Right: the AI.
+import { ListView, ScrollView } from "std-widgets.slint";
+
+export struct FileRow { name: string, path: string, is-dir: bool, size: string, date: string, ext: string, ai: bool, selected: bool, sub: string }
+export struct NavItem { label: string, path: string, kind: string }
+export struct ActRow { id: int, time: string, text: string, ok: bool, can-undo: bool, undone: bool }
+export struct OpRow { label: string, progress: float, state: string }
+
+global Theme {
+    out property <color> bg: #ffffff;
+    out property <color> side: #fafaf9;
+    out property <color> text: #1c1917;
+    out property <color> text2: #57534e;
+    out property <color> text3: #78716c;
+    out property <color> fill: #f5f5f4;
+    out property <color> fill2: #e7e5e4;
+    out property <color> accent: #ea580c;
+    out property <color> accent-text: #c2410c;
+    out property <color> tint: #fff7ed;
+    out property <color> ok: #16a34a;
+}
+
+component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    in property <length> pad: 14px;
+    callback clicked;
+    height: 40px;
+    min-width: label.preferred-width + 2 * pad;
+    border-radius: 10px;
+    background: !enabled ? Theme.fill : primary ? (ta.has-hover ? Theme.accent-text : Theme.accent) : (ta.has-hover ? Theme.fill2 : Theme.fill);
+    label := Text {
+        text: root.text;
+        color: !enabled ? Theme.text3 : primary ? white : Theme.text;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { if (root.enabled) { root.clicked(); } }
+    }
+}
+
+component LinkButton inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    height: 32px;
+    min-width: t.preferred-width + 16px;
+    border-radius: 8px;
+    background: ta.has-hover ? Theme.tint : transparent;
+    t := Text { text: root.text; color: Theme.accent-text; font-size: 13px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked;
+    height: 34px;
+    min-width: t.preferred-width + 24px;
+    border-radius: 17px;
+    background: active ? Theme.tint : ta.has-hover ? Theme.fill2 : Theme.fill;
+    t := Text { text: root.text; color: active ? Theme.accent-text : Theme.text2; font-size: 13px; font-weight: active ? 600 : 400; horizontal-alignment: center; vertical-alignment: center; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    callback toggled(bool);
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+    background: checked ? Theme.accent : Theme.fill2;
+    Rectangle {
+        x: root.checked ? root.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: white;
+        animate x { duration: 120ms; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.checked = !root.checked; root.toggled(root.checked); } }
+}
+
+component FileIcon inherits Rectangle {
+    in property <bool> is-dir;
+    in property <string> ext;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: is-dir ? Theme.tint : Theme.fill;
+    if is-dir: Path {
+        width: 20px;
+        height: 16px;
+        fill: Theme.accent;
+        viewbox-width: 20;
+        viewbox-height: 16;
+        commands: "M0 2 Q0 0 2 0 L7 0 L9 2 L18 2 Q20 2 20 4 L20 14 Q20 16 18 16 L2 16 Q0 16 0 14 Z";
+    }
+    if !is-dir: Text {
+        text: ext;
+        color: Theme.text2;
+        font-size: 9px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component SearchBar inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    callback edited(string);
+    callback accepted(string);
+    public function focus() { input.focus(); }
+    height: 48px;
+    border-radius: 12px;
+    background: Theme.fill;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: Theme.accent;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Path {
+            width: 18px;
+            height: 18px;
+            stroke: Theme.text3;
+            stroke-width: 2px;
+            viewbox-width: 18;
+            viewbox-height: 18;
+            commands: "M7.5 1.5 A6 6 0 1 1 7.49 1.5 Z M12 12 L16.5 16.5";
+        } }
+        Rectangle {
+            input := TextInput {
+                font-size: 16px;
+                color: Theme.text;
+                vertical-alignment: center;
+                single-line: true;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+            if input.text == "": Text {
+                x: 0;
+                text: root.placeholder;
+                color: Theme.text3;
+                font-size: 16px;
+                vertical-alignment: center;
+                height: parent.height;
+            }
+        }
+        if input.text != "": Rectangle {
+            width: 28px;
+            Text { text: "×"; font-size: 20px; color: Theme.text3; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { mouse-cursor: pointer; clicked => { input.text = ""; root.edited(""); } }
+        }
+    }
+}
+
+component NavRow inherits Rectangle {
+    in property <string> label;
+    in property <string> kind;
+    in property <bool> active;
+    callback clicked;
+    height: 40px;
+    border-radius: 10px;
+    background: active ? Theme.fill2 : ta.has-hover ? Theme.fill : transparent;
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: kind == "trash" ? Theme.text3 : kind == "ai" ? Theme.accent : kind == "disk" ? Theme.text2 : Theme.fill2;
+        } }
+        Text { text: label; color: active ? Theme.text : Theme.text2; font-size: 14px; font-weight: active ? 600 : 400; vertical-alignment: center; overflow: elide; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Row inherits Rectangle {
+    in property <FileRow> row;
+    in property <bool> trash-mode;
+    callback pressed(bool);
+    callback open;
+    callback restore;
+    callback purge;
+    height: 56px;
+    border-radius: 10px;
+    background: row.selected ? Theme.tint : ta.has-hover ? Theme.side : transparent;
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.pressed(e.modifiers.control); }
+        }
+        double-clicked => { root.open(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 14px;
+        alignment: stretch;
+        VerticalLayout { alignment: center; FileIcon { is-dir: row.is-dir; ext: row.ext; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: row.name; color: Theme.text; font-size: 14px; overflow: elide; vertical-alignment: center; }
+                if row.ai: Rectangle {
+                    height: 20px;
+                    width: b.preferred-width + 14px;
+                    border-radius: 10px;
+                    background: Theme.tint;
+                    b := Text { text: "editado pela IA"; color: Theme.accent-text; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            if row.sub != "": Text { text: row.sub; color: Theme.text3; font-size: 12px; overflow: elide; }
+        }
+        Text { text: row.size; color: Theme.text3; font-size: 13px; width: 84px; horizontal-alignment: right; vertical-alignment: center; }
+        Text { text: row.date; color: Theme.text3; font-size: 13px; width: 120px; horizontal-alignment: right; vertical-alignment: center; }
+        if trash-mode: HorizontalLayout {
+            spacing: 6px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            LinkButton { text: "Restaurar"; clicked => { root.restore(); } }
+            LinkButton { text: "Apagar de vez"; clicked => { root.purge(); } }
+        }
+    }
+}
+
+component Card inherits Rectangle {
+    background: Theme.side;
+    border-radius: 14px;
+}
+
+export component AppWindow inherits Window {
+    title: "Kukylink";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 900px;
+    min-height: 560px;
+    background: Theme.bg;
+    default-font-size: 14px;
+
+    // ---- state set from Rust ----
+    in property <[NavItem]> nav;
+    in property <[FileRow]> files;
+    in property <[ActRow]> activity;
+    in property <[OpRow]> ops;
+    in-out property <string> view: "arquivos"; // arquivos | lixeira | ia
+    in property <string> current-path;
+    in property <string> title-text: "Pasta pessoal";
+    in property <string> list-info;
+    in-out property <string> search-text;
+    in-out property <string> category: "";
+    in-out property <string> sort: "nome";
+    in property <bool> paired;
+    in property <bool> connected;
+    in property <bool> paused;
+    in property <string> ai-status: "IA desconectada";
+    in property <string> ai-detail;
+    in property <string> device-name;
+    in property <string> approval-id;
+    in property <string> approval-command;
+    in property <string> approval-cwd;
+    in property <string> pair-code;
+    in property <string> pair-status;
+    in property <string> workspace;
+    in property <bool> allow-write;
+    in property <bool> allow-commands;
+    in property <bool> ask-commands: true;
+    in property <string> admin-mode: "ask";
+    in property <string> toast;
+    in property <int> selected-count;
+    in property <int> clipboard-count;
+    in-out property <string> dialog; // "" | "rename" | "mkdir" | "server"
+    in-out property <string> dialog-text;
+    in property <string> server;
+
+    callback navigate(string);
+    callback select-row(int, bool);
+    callback open-row(int);
+    callback go-up();
+    callback search-edited(string);
+    callback set-category(string);
+    callback set-sort(string);
+    callback do-copy();
+    callback do-cut();
+    callback do-paste();
+    callback do-trash();
+    callback do-dialog(string, string);
+    callback refresh();
+    callback restore(int);
+    callback purge(int);
+    callback approve(string, bool);
+    callback undo(int);
+    callback pause-toggle();
+    callback pair();
+    callback open-pair-url();
+    callback set-perm(string, string);
+    callback use-current-as-workspace();
+    callback unpair();
+
+    public function focus-search() { search.focus(); }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.modifiers.control && (e.text == "k" || e.text == "K")) { search.focus(); return accept; }
+            if (e.modifiers.control && (e.text == "c")) { root.do-copy(); return accept; }
+            if (e.modifiers.control && (e.text == "x")) { root.do-cut(); return accept; }
+            if (e.modifiers.control && (e.text == "v")) { root.do-paste(); return accept; }
+            if (e.text == Key.Delete) { root.do-trash(); return accept; }
+            if (e.text == Key.F2 && root.selected-count == 1) { root.dialog = "rename"; return accept; }
+            if (e.text == Key.Backspace && search.text == "") { root.go-up(); return accept; }
+            return reject;
+        }
+
+        HorizontalLayout {
+            // ---------- left: places ----------
+            Rectangle {
+                width: 236px;
+                background: Theme.side;
+                VerticalLayout {
+                    padding: 16px;
+                    padding-top: 20px;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-bottom: 16px;
+                        spacing: 8px;
+                        Rectangle { width: 22px; height: 22px; border-radius: 7px; background: Theme.accent;
+                            Text { text: "k"; color: white; font-size: 15px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } }
+                        Text { text: "kukylink"; color: Theme.text; font-size: 18px; font-weight: 700; vertical-alignment: center; }
+                    }
+                    for n in root.nav: NavRow {
+                        label: n.label;
+                        kind: n.kind;
+                        active: (n.kind == "trash" && root.view == "lixeira") || (n.kind != "trash" && root.view == "arquivos" && n.path == root.current-path && root.search-text == "");
+                        clicked => { root.navigate(n.path); }
+                    }
+                    Rectangle { }
+                    Rectangle {
+                        height: 56px;
+                        border-radius: 12px;
+                        background: root.view == "ia" ? Theme.fill2 : sa.has-hover ? Theme.fill : Theme.bg;
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            spacing: 10px;
+                            VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 5px;
+                                background: root.connected ? Theme.ok : root.paused ? Theme.accent : Theme.text3; } }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: root.ai-status; font-size: 14px; font-weight: 600; color: Theme.text; }
+                                Text { text: root.paired ? root.device-name : "Toque para conectar"; font-size: 12px; color: Theme.text3; overflow: elide; }
+                            }
+                        }
+                        sa := TouchArea { mouse-cursor: pointer; clicked => { root.view = "ia"; } }
+                    }
+                }
+            }
+
+            // ---------- center ----------
+            Rectangle {
+                background: Theme.bg;
+                VerticalLayout {
+                    padding: 20px;
+                    padding-bottom: 12px;
+                    spacing: 14px;
+                    search := SearchBar {
+                        placeholder: "Buscar em todo o computador   (Ctrl K)";
+                        text <=> root.search-text;
+                        edited(t) => { root.search-edited(t); }
+                    }
+                    if root.view == "arquivos": HorizontalLayout {
+                        spacing: 8px;
+                        Chip { text: "Tudo"; active: root.category == ""; clicked => { root.set-category(""); } }
+                        Chip { text: "Imagens"; active: root.category == "imagens"; clicked => { root.set-category("imagens"); } }
+                        Chip { text: "Documentos"; active: root.category == "documentos"; clicked => { root.set-category("documentos"); } }
+                        Chip { text: "Vídeos"; active: root.category == "videos"; clicked => { root.set-category("videos"); } }
+                        Chip { text: "Músicas"; active: root.category == "musicas"; clicked => { root.set-category("musicas"); } }
+                        Chip { text: "Compactados"; active: root.category == "compactados"; clicked => { root.set-category("compactados"); } }
+                        Chip { text: "Apps"; active: root.category == "apps"; clicked => { root.set-category("apps"); } }
+                        Rectangle { }
+                    }
+                    if root.view != "ia": HorizontalLayout {
+                        spacing: 8px;
+                        height: 40px;
+                        if root.view == "arquivos" && root.search-text == "" && root.category == "": Button { text: "‹"; pad: 12px; clicked => { root.go-up(); } }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: root.title-text; font-size: 20px; font-weight: 700; color: Theme.text; overflow: elide; }
+                            Text { text: root.list-info; font-size: 12px; color: Theme.text3; overflow: elide; }
+                        }
+                        if root.view == "arquivos": HorizontalLayout {
+                            spacing: 6px;
+                            alignment: end;
+                            Button { text: "Nova pasta"; clicked => { root.dialog-text = ""; root.dialog = "mkdir"; } }
+                            Button { text: "Copiar"; enabled: root.selected-count > 0; clicked => { root.do-copy(); } }
+                            Button { text: "Recortar"; enabled: root.selected-count > 0; clicked => { root.do-cut(); } }
+                            Button { text: root.clipboard-count > 0 ? "Colar (" + root.clipboard-count + ")" : "Colar"; enabled: root.clipboard-count > 0; clicked => { root.do-paste(); } }
+                            Button { text: "Renomear"; enabled: root.selected-count == 1; clicked => { root.dialog = "rename"; } }
+                            Button { text: "Lixeira"; enabled: root.selected-count > 0; clicked => { root.do-trash(); } }
+                        }
+                        Rectangle {
+                            width: 132px;
+                            height: 40px;
+                            border-radius: 10px;
+                            background: Theme.fill;
+                            Text { text: "Ordenar: " + (root.sort == "nome" ? "nome" : root.sort == "data" ? "data" : root.sort == "tamanho" ? "tamanho" : "tipo");
+                                font-size: 13px; color: Theme.text2; horizontal-alignment: center; vertical-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => {
+                                root.set-sort(root.sort == "nome" ? "data" : root.sort == "data" ? "tamanho" : root.sort == "tamanho" ? "tipo" : "nome");
+                            } }
+                        }
+                    }
+                    if root.view != "ia": ListView {
+                        vertical-stretch: 1;
+                        for f[i] in root.files: Row {
+                            row: f;
+                            trash-mode: root.view == "lixeira";
+                            pressed(ctrl) => { root.select-row(i, ctrl); keys.focus(); }
+                            open => { root.open-row(i); }
+                            restore => { root.restore(i); }
+                            purge => { root.purge(i); }
+                        }
+                    }
+                    if root.view != "ia" && root.files.length == 0: Text {
+                        text: root.search-text != "" ? "Nada encontrado com esse nome." : root.view == "lixeira" ? "A lixeira está vazia." : "Pasta vazia.";
+                        color: Theme.text3; horizontal-alignment: center; font-size: 14px;
+                    }
+
+                    // ---------- AI settings (center view) ----------
+                    if root.view == "ia": ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: 16px;
+                            alignment: start;
+                            Text { text: "Kukylink: a IA neste computador"; font-size: 22px; font-weight: 700; color: Theme.text; }
+                            Text { text: "A sua IA (ChatGPT, Claude) usa só a pasta escolhida abaixo. Você vê tudo o que ela fez e pode desfazer."; color: Theme.text2; wrap: word-wrap; }
+                            if !root.paired: Card {
+                                VerticalLayout {
+                                    padding: 20px;
+                                    spacing: 12px;
+                                    Text { text: "Conectar à sua conta"; font-size: 17px; font-weight: 700; color: Theme.text; }
+                                    if root.pair-code == "": Text { text: "Gere um código e confirme no site com a sua conta Kukylink."; color: Theme.text2; wrap: word-wrap; }
+                                    if root.pair-code != "": Text { text: root.pair-code; font-size: 34px; font-weight: 800; color: Theme.accent-text; letter-spacing: 3px; }
+                                    if root.pair-status != "": Text { text: root.pair-status; color: Theme.text2; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: start;
+                                        Button { text: root.pair-code == "" ? "Gerar código" : "Gerar outro"; primary: root.pair-code == ""; clicked => { root.pair(); } }
+                                        if root.pair-code != "": Button { text: "Abrir o site para confirmar"; primary: true; clicked => { root.open-pair-url(); } }
+                                        Button { text: "Servidor"; clicked => { root.dialog-text = root.server; root.dialog = "server"; } }
+                                    }
+                                }
+                            }
+                            Card {
+                                VerticalLayout {
+                                    padding: 20px;
+                                    spacing: 6px;
+                                    Text { text: "Pasta da IA"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                                    Text { text: root.workspace == "" ? "Nenhuma pasta escolhida" : root.workspace; color: Theme.text2; overflow: elide; }
+                                    Text { text: "Para trocar: abra a pasta em Arquivos e toque em \"Usar a pasta aberta\"."; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
+                                    HorizontalLayout { alignment: start; padding-top: 6px;
+                                        Button { text: "Usar a pasta aberta: " + root.current-path; clicked => { root.use-current-as-workspace(); } } }
+                                }
+                            }
+                            Card {
+                                VerticalLayout {
+                                    padding: 20px;
+                                    spacing: 14px;
+                                    Text { text: "Permissões"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                                    HorizontalLayout { spacing: 12px;
+                                        VerticalLayout { Text { text: "Editar arquivos"; color: Theme.text; font-weight: 600; } Text { text: "Criar, alterar, mover e apagar (vai para a lixeira)"; color: Theme.text3; font-size: 12px; } }
+                                        Toggle { checked: root.allow-write; toggled(v) => { root.set-perm("allow_write", v ? "true" : "false"); } } }
+                                    HorizontalLayout { spacing: 12px;
+                                        VerticalLayout { Text { text: "Rodar comandos"; color: Theme.text; font-weight: 600; } Text { text: "Só dentro da pasta da IA"; color: Theme.text3; font-size: 12px; } }
+                                        Toggle { checked: root.allow-commands; toggled(v) => { root.set-perm("allow_commands", v ? "true" : "false"); } } }
+                                    HorizontalLayout { spacing: 12px;
+                                        VerticalLayout { Text { text: "Pedir aprovação para cada comando"; color: Theme.text; font-weight: 600; } Text { text: "O pedido aparece aqui, à direita"; color: Theme.text3; font-size: 12px; } }
+                                        Toggle { checked: root.ask-commands; toggled(v) => { root.set-perm("command_approval", v ? "ask" : "always"); } } }
+                                    HorizontalLayout { spacing: 8px; alignment: start;
+                                        Text { text: "Modo admin (o computador todo):"; color: Theme.text; font-weight: 600; vertical-alignment: center; }
+                                        Chip { text: "Desligado"; active: root.admin-mode == "off"; clicked => { root.set-perm("admin", "off"); } }
+                                        Chip { text: "Pedir"; active: root.admin-mode == "ask"; clicked => { root.set-perm("admin", "ask"); } }
+                                        Chip { text: "Sempre"; active: root.admin-mode == "always"; clicked => { root.set-perm("admin", "always"); } } }
+                                    Text { text: "As mudanças valem em até 30 segundos e aparecem também no site."; color: Theme.text3; font-size: 12px; }
+                                }
+                            }
+                            if root.paired: HorizontalLayout { alignment: start; Button { text: "Desconectar este computador"; clicked => { root.unpair(); } } }
+                        }
+                    }
+
+                    // ---------- operations in progress ----------
+                    for o in root.ops: Rectangle {
+                        height: 44px;
+                        border-radius: 10px;
+                        background: Theme.side;
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 12px;
+                            Text { text: o.label; color: Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                            VerticalLayout { alignment: center; Rectangle {
+                                width: 180px;
+                                height: 6px;
+                                border-radius: 3px;
+                                background: Theme.fill2;
+                                Rectangle { x: 0; width: parent.width * o.progress; height: 6px; border-radius: 3px; background: Theme.accent; }
+                            } }
+                            Text { text: o.state; color: Theme.text3; font-size: 12px; vertical-alignment: center; width: 90px; }
+                        }
+                    }
+                }
+            }
+
+            // ---------- right: the AI ----------
+            Rectangle {
+                width: 328px;
+                background: Theme.side;
+                ScrollView {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 14px;
+                        alignment: start;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "IA"; font-size: 18px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                            Rectangle {
+                                height: 24px;
+                                width: st.preferred-width + 18px;
+                                border-radius: 12px;
+                                background: root.connected ? #dcfce7 : Theme.fill2;
+                                st := Text { text: root.connected ? "conectada" : root.paused ? "pausada" : "desconectada"; font-size: 12px; font-weight: 600;
+                                    color: root.connected ? #15803d : Theme.text2; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
+                        if root.ai-detail != "": Text { text: root.ai-detail; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
+
+                        if root.approval-id != "": Rectangle {
+                            background: Theme.bg;
+                            border-radius: 14px;
+                            drop-shadow-blur: 12px;
+                            drop-shadow-color: #0000001a;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 10px;
+                                Text { text: "A IA quer rodar um comando"; font-weight: 700; color: Theme.text; }
+                                Rectangle {
+                                    background: Theme.fill;
+                                    border-radius: 8px;
+                                    VerticalLayout { padding: 10px;
+                                        Text { text: root.approval-command; font-family: "monospace"; font-size: 13px; color: Theme.text; wrap: char-wrap; } }
+                                }
+                                Text { text: "na pasta: " + root.approval-cwd; color: Theme.text3; font-size: 12px; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Button { text: "Recusar"; horizontal-stretch: 1; clicked => { root.approve(root.approval-id, false); } }
+                                    Button { text: "Aprovar"; primary: true; horizontal-stretch: 1; clicked => { root.approve(root.approval-id, true); } }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button { text: root.paused ? "Retomar agora" : "Pausar 1 hora"; horizontal-stretch: 1; clicked => { root.pause-toggle(); } }
+                            Button { text: "Permissões"; horizontal-stretch: 1; clicked => { root.view = "ia"; } }
+                        }
+
+                        Text { text: "O que a IA fez"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                        if root.activity.length == 0: Text { text: "Nada ainda. Quando a IA usar seus arquivos, aparece aqui."; color: Theme.text3; font-size: 13px; wrap: word-wrap; }
+                        for a in root.activity: Rectangle {
+                            border-radius: 10px;
+                            background: Theme.bg;
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 8px;
+                                VerticalLayout {
+                                    spacing: 2px;
+                                    Text { text: a.text; color: a.undone ? Theme.text3 : Theme.text; font-size: 13px; wrap: word-wrap; }
+                                    Text { text: a.time + (a.undone ? "  · desfeito" : !a.ok ? "  · não deu certo" : ""); color: Theme.text3; font-size: 11px; }
+                                }
+                                if a.can-undo: LinkButton { text: "Desfazer"; clicked => { root.undo(a.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- small dialog (rename, new folder, server) ----------
+        if root.dialog != "": Rectangle {
+            background: #1c191766;
+            TouchArea { clicked => { root.dialog = ""; } }
+            Rectangle {
+                width: 420px;
+                height: 196px;
+                border-radius: 14px;
+                background: Theme.bg;
+                TouchArea { }
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 14px;
+                    Text { text: root.dialog == "rename" ? "Renomear" : root.dialog == "mkdir" ? "Nova pasta" : "Endereço do servidor"; font-size: 17px; font-weight: 700; color: Theme.text; }
+                    Rectangle {
+                        height: 44px;
+                        border-radius: 10px;
+                        background: Theme.fill;
+                        di := TextInput {
+                            x: 12px;
+                            width: parent.width - 24px;
+                            text <=> root.dialog-text;
+                            font-size: 15px;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            single-line: true;
+                            accepted => { root.do-dialog(root.dialog, self.text); }
+                            init => { self.focus(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: end;
+                        Button { text: "Cancelar"; clicked => { root.dialog = ""; } }
+                        Button { text: "OK"; primary: true; clicked => { root.do-dialog(root.dialog, root.dialog-text); } }
+                    }
+                }
+            }
+        }
+
+        if root.toast != "": Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 24px;
+            width: min(tt.preferred-width + 40px, parent.width - 40px);
+            height: 44px;
+            border-radius: 12px;
+            background: Theme.text;
+            tt := Text { text: root.toast; color: white; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+        }
+    }
+}

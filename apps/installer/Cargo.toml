@@ -2,5 +2,10 @@
 name = "kl-installer"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+description = "Per-user Windows installer for the Kukylink app (no administrator rights)"
+build = "build.rs"
 
-[dependencies]
+[[bin]]
+name = "kukylink-setup"
+path = "src/main.rs"

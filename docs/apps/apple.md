@@ -4,6 +4,58 @@ Documento de arquitetura e roteiro. Status: proposta (prioridade menor que Windo
 
 Aviso de método: a primeira versão foi escrita a partir do código do repositório (`docs/arquitetura.md`, `src/hub.mjs`, `src/mcp.mjs`, `client-node/kukylink.mjs`) sem pesquisa web. Em dez/2026 os pontos de maior peso foram conferidos em fontes oficiais (ver a seção "Verificação (dez/2026)" no fim). O que continua marcado com **[verificar]** não pôde ser confirmado e deve ser testado com protótipo ou conferido antes de virar tarefa. A única correção que mexe numa decisão é a de pagamentos (seção 6: a regra 3.1.3(a) não cobre este produto); o resto do desenho se mantém.
 
+## 0. Plano concreto a partir do MVP de 19/12/2026 (só plano, nada de Apple foi construído)
+
+Em 19/12/2026 ficou pronto, no branch `apps-nativos`, o núcleo compartilhado `apps/core` (crate `kl-core`): listagem e ordenação,
+busca instantânea por nome, fila de copiar/mover/lixeira com progresso, lixeira `.kukylink-lixeira` com restauração, e o agente
+Kukylink embutido (pareamento por código, long-poll, aprovação de comandos na tela, histórico com desfazer, pausa, permissões
+sincronizadas com o site). Windows, Linux e Android já usam esse núcleo (ver `docs/apps/BUILD.md`). Mac e iPhone devem usar o
+MESMO crate, sem cópia. Este é o plano para isso; as seções 1 a 10 abaixo continuam valendo como referência de arquitetura.
+
+### 0.1 Ponte: UniFFI por cima do que já existe
+
+- Hoje o Android fala com o núcleo por duas funções JNI (`init` e `call(metodo, json)`, ver `apps/ffi`). Para Apple, criar
+  `apps/ffi-apple` (staticlib) com UniFFI 0.29+ (proc-macros, sem UDL), exportando um objeto `KukylinkApp` com métodos tipados
+  (`list`, `search`, `submit_op`, `ops`, `trash_list`, `restore`, `status`, `pair_start`, `approvals`, `decide`, `activity`, `undo`,
+  `pause`, `set_permission`) e, desde o primeiro dia, também o `call(metodo, json)` genérico. Assim a primeira tela em SwiftUI
+  funciona no dia 1 com o `call`, e cada tela migra para os tipos gerados quando estabilizar.
+- Eventos (nova aprovação, conexão, atividade): o núcleo já tem `Agent::on_change`. No UniFFI vira uma callback interface
+  implementada em Swift, que alimenta um `AsyncStream` para a UI e as notificações.
+- Empacotamento: `cargo build` para `aarch64-apple-darwin`, `x86_64-apple-darwin` (lipo em binário universal), `aarch64-apple-ios`
+  e `aarch64-apple-ios-sim`, depois `xcodebuild -create-xcframework` e um Swift Package local `KukylinkCore`.
+
+### 0.2 Fases
+
+| Fase | Entrega | Precisa de Mac | Precisa de conta Apple | Estimativa (1 pessoa) |
+|---|---|---|---|---|
+| A. Ponte | `apps/ffi-apple` com UniFFI, XCFramework, Swift Package, app de linha de comando Swift que lista uma pasta e pareia com o servidor de teste | Sim (Xcode só roda no macOS) | Não (roda local sem assinatura) | 1 a 2 semanas |
+| B. Mac na barra de menu | `MenuBarExtra` com status, código de pareamento, aprovações (notificação com Aprovar/Recusar via `UNNotificationAction`), "Pausar 1 hora", permissões, "O que a IA fez" com Desfazer; login item (`SMAppService.mainApp`); escolha da pasta da IA | Sim | Para distribuir, sim | 3 a 4 semanas |
+| C. Janela de arquivos no Mac | Mesmo desenho do Windows: barra lateral, busca grande (Cmd K), lista com selo "editado pela IA", lixeira com restaurar, Quick Look | Sim | Não para testar | 3 a 5 semanas |
+| D. Distribuição do Mac | Hardened runtime, assinatura Developer ID, notarização (`notarytool`), `.dmg` assinado no site com SHA-256, atualização pelo manifesto Ed25519 já usado pelo agente | Sim (ou CI `macos-15`) | Sim: Apple Developer Program, US$ 99/ano, certificado "Developer ID Application" | 1 a 2 semanas |
+| E. iPhone e iPad | App SwiftUI com pasta própria "Kukylink" (visível no app Arquivos), pastas extras por seletor com bookmark, sem comandos e sem admin; conexão viva com o app aberto; com o app fechado depende do transporte `push` da seção 5.5 (APNs) | Sim | Sim (TestFlight e App Store) | 6 a 9 semanas, mais o servidor (2 a 3) |
+| F. Publicação iOS | TestFlight interno, depois externo (revisão beta), depois App Store; política de privacidade, notas para o revisor | Sim | Sim | 2 a 3 semanas de calendário |
+
+Total até o Mac no site: cerca de 8 a 13 semanas. Até o iPhone na App Store: mais 10 a 15 semanas. Margem de erro de +/- 40%.
+
+### 0.3 O que exige Mac e conta Apple (e o que não)
+
+- Xcode, o SDK da Apple, o simulador do iPhone e o `notarytool` só existem no macOS. Sem um Mac (comprado, alugado em nuvem
+  ou o runner `macos-15` do GitHub Actions para builds automáticos) nada das fases A a F sai. O servidor Linux atual NÃO serve
+  para isso: o `rustup` aqui até tem os alvos `aarch64-apple-darwin` e `x86_64-apple-darwin` instalados, mas falta o SDK para linkar.
+- Conta paga Apple Developer Program (US$ 99/ano): obrigatória para Developer ID (o `.dmg` abrir sem o alerta "não é possível
+  verificar o desenvolvedor"), para notarização, para TestFlight e para a App Store. Sem a conta, o Mac ainda roda o app
+  local para desenvolvimento, mas o usuário final teria que liberar manualmente em Ajustes do Sistema.
+- iPhone: fora da União Europeia não existe instalação fora da App Store ou do TestFlight (o TestFlight também exige a conta e
+  cada build expira em 90 dias). Distribuir o app iOS pelo site, como o APK do Android, não é possível no Brasil.
+- Não precisa de Mac: todo o núcleo (`apps/core`), os testes dele e o servidor continuam sendo desenvolvidos e testados no Linux.
+
+### 0.4 Riscos específicos do MVP
+
+- O núcleo usa threads e `ureq` bloqueante (sem tokio). Para Mac isso é ótimo (pouca memória). No iOS, conexões em segundo plano
+  não sobrevivem; por isso o iOS depende do transporte `push` (seção 5.5), que ainda não existe no servidor.
+- `run_command` e o modo admin não existem no iOS (o sistema não permite processos filhos); o núcleo já recusa ações por
+  permissão, basta o app iOS fixar `allow_commands=false` e `admin=off`, como o Android faz com comandos por padrão.
+
 ## 1. Resumo das decisões
 
 | Tema | Decisão |

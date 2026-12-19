@@ -2,5 +2,21 @@
 name = "kl-desktop"
 version.workspace = true
 edition.workspace = true
+# Our code is MIT. The compiled app links Slint under its GPLv3 option (see docs/apps/BUILD.md).
+license = "MIT"
+description = "Kukylink for Windows and Linux: file manager with the Kukylink agent inside"
+build = "build.rs"
+
+[[bin]]
+name = "kukylink-app"
+path = "src/main.rs"
 
 [dependencies]
+kl-core = { path = "../core" }
+kukylink = { path = "../../agent-rs" }
+serde_json = "1"
+png = "0.18"
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-path"] }
+
+[build-dependencies]
+slint-build = "1.19"

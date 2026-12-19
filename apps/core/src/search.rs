@@ -118,6 +118,19 @@ impl Index {
     }
 }
 
+impl Index {
+    /// Newest files (not folders) anywhere in the index: the "Recentes" screen.
+    pub fn recent(&self, limit: usize) -> Vec<Entry> {
+        let st = self.state.read().unwrap();
+        let mut v: Vec<&Item> = st.items.iter().filter(|i| !i.is_dir).collect();
+        v.sort_by(|a, b| b.modified.cmp(&a.modified));
+        v.into_iter().take(limit).map(|it| {
+            let name = it.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            Entry { category: Category::of(&name, false), name, path: it.path.clone(), is_dir: false, size: it.size, modified: it.modified, ai: false }
+        }).collect()
+    }
+}
+
 fn walk(dir: &Path, out: &mut Vec<Item>, idx: &Index, gen: usize, depth: usize) {
     if depth > 40 || out.len() >= MAX_ITEMS || idx.generation.load(Ordering::Relaxed) != gen {
         return;

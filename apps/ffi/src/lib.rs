@@ -20,6 +20,13 @@ pub fn init(data_dir: &str, home: &str, device: &str) -> Value {
     }
     let app = APP.get_or_init(|| {
         let app = App::new(data_dir.into(), home.into(), device, "Android");
+        // On the phone, commands start turned off (docs/apps/windows-android-linux.md, section 0). The owner can turn them on.
+        let raw = kukylink::config::read_json(&app.agent.paths.conf).unwrap_or(json!({}));
+        if raw.get("allow_commands").is_none() {
+            let mut c = app.agent.conf();
+            c.set("allow_commands", json!(false));
+            let _ = c.save(&app.agent.paths);
+        }
         app.agent.start();
         app
     });
