@@ -562,6 +562,7 @@ fun AiScreen(status: JSONObject, approvals: List<JSONObject>) {
             }
             Text("O Kukylink nunca digita em campos de senha e os prints não ficam guardados.", fontSize = 12.sp, color = K.text3)
         }
+        if (android.os.Build.VERSION.SDK_INT >= 30) Card { solutions.kuky.kukylink.cerebro.AssistenteCard(status.optString("tela") == "ask") }
 
         Text("O que a IA fez", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = K.text, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
         if (activity.isEmpty()) Text("Nada ainda. Quando a IA usar seus arquivos, aparece aqui.", color = K.text3, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp))

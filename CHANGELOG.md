@@ -4,6 +4,14 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.25.1 · 20/12/2026
+### Assistente do app (apps 0.6.0)
+- Os apps de Windows e Android ganharam o **Assistente do app**: você escreve ou fala o que quer e uma IA com a sua própria chave usa a tela para fazer
+- Funciona com Claude, OpenAI, Gemini, OpenRouter e, no Windows, modelos locais no Ollama
+- Os prints vão direto do aparelho para o provedor escolhido, sem passar pelo Kukylink; a chave fica cifrada no aparelho
+- Mesmas proteções do controle de tela: aviso sempre visível, parar na hora, nada de campos de senha, e a IA pede confirmação antes de enviar, pagar ou apagar
+Para quem usa: atualize os apps para a 0.6.0; o assistente fica em Ajustes, junto do Controle de tela.
+
 ## 3.25.0 · 20/12/2026 · **importante**
 ### Controle de tela pronto nos apps, e ADB sem Shizuku
 - O app do Windows e o do Android (versão 0.5.0) agora fazem o controle de tela: a IA vê a tela e, se você deixar, clica e digita

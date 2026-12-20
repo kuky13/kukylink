@@ -1,10 +1,11 @@
 // Kukylink desktop (Windows and Linux). Clean and simple: white, one orange accent, almost no borders,
 // a big search bar on top of every file screen. Left: places. Center: files. Right: the AI.
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ListView, ScrollView, LineEdit } from "std-widgets.slint";
 
 export struct FileRow { name: string, path: string, is-dir: bool, size: string, date: string, ext: string, ai: bool, selected: bool, sub: string }
 export struct NavItem { label: string, path: string, kind: string }
 export struct ActRow { id: int, time: string, text: string, ok: bool, can-undo: bool, undone: bool }
+export struct CerLinha { quem: string, texto: string }
 export struct OpRow { label: string, progress: float, state: string }
 
 export struct CopyRow { idx:int, file:string, keep:string, size:string, chosen:bool, photo:bool }
@@ -275,6 +276,24 @@ export component AppWindow inherits Window {
     callback credits();
     in property <bool> has-easydex;
     in property <bool> has-tela;
+    // app's own assistant (cerebro)
+    in-out property <string> cer-preset: "claude";
+    in-out property <string> cer-provedor: "anthropic";
+    in-out property <string> cer-modelo;
+    in-out property <string> cer-base;
+    in-out property <string> cer-chave;
+    in-out property <string> cer-texto;
+    in-out property <string> cer-aviso;
+    in-out property <bool> cer-tem-chave;
+    in-out property <bool> cer-rodando;
+    in-out property <int> cer-passos;
+    in property <[CerLinha]> cer-log;
+    callback cer-preset-set(string);
+    callback cer-salvar();
+    callback cer-apagar-chave();
+    callback cer-enviar();
+    callback cer-parar();
+    callback cer-limpar();
     in property <string> app-version;
     in property <string> tela-mode: "off";
     in property <string> tela-ativa;
@@ -666,6 +685,41 @@ export component AppWindow inherits Window {
                                         Toggle { checked: root.tela-mode == "ask"; toggled(v) => { root.set-perm("tela", v ? "ask" : "off"); } } }
                                     if root.tela-ativa != "": Text { text: root.tela-ativa; color: #d93025; font-weight: 700; }
                                     Text { text: "As mudanças valem em até 30 segundos e aparecem também no site."; color: Theme.text3; font-size: 12px; }
+                                }
+                            }
+                            if root.has-tela: Card {
+                                VerticalLayout {
+                                    padding: 20px;
+                                    spacing: 10px;
+                                    Text { text: "Assistente do app"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                                    Text { text: "Diga o que fazer e uma IA, com a sua própria chave, usa a tela deste computador. Os prints vão direto daqui para o provedor escolhido, sem passar pelo Kukylink. Esc duas vezes ou Parar interrompe na hora. Antes de enviar, pagar ou apagar algo, ela deve pedir a sua confirmação."; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
+                                    if root.tela-mode != "ask": Text { text: "Ligue o Controle de tela acima para usar o assistente."; color: Theme.accent-text; font-weight: 600; wrap: word-wrap; }
+                                    HorizontalLayout { spacing: 6px; alignment: start;
+                                        Chip { text: "Claude"; active: root.cer-preset == "claude"; clicked => { root.cer-preset-set("claude"); } }
+                                        Chip { text: "OpenAI"; active: root.cer-preset == "openai"; clicked => { root.cer-preset-set("openai"); } }
+                                        Chip { text: "Gemini"; active: root.cer-preset == "gemini"; clicked => { root.cer-preset-set("gemini"); } }
+                                        Chip { text: "OpenRouter"; active: root.cer-preset == "openrouter"; clicked => { root.cer-preset-set("openrouter"); } }
+                                        Chip { text: "Ollama"; active: root.cer-preset == "ollama"; clicked => { root.cer-preset-set("ollama"); } } }
+                                    HorizontalLayout { spacing: 8px;
+                                        LineEdit { text <=> root.cer-modelo; placeholder-text: "Modelo (por exemplo, o nome que o provedor mostra)"; }
+                                        if root.cer-provedor == "openai": LineEdit { text <=> root.cer-base; placeholder-text: "Endereço da API (https://...)"; } }
+                                    if root.cer-preset != "ollama": HorizontalLayout { spacing: 8px;
+                                        LineEdit { input-type: password; text <=> root.cer-chave; placeholder-text: root.cer-tem-chave ? "Chave salva (cifrada neste computador)" : "Cole a sua chave de API"; }
+                                        Button { text: "Salvar chave"; clicked => { root.cer-salvar(); } }
+                                        if root.cer-tem-chave: Button { text: "Apagar chave"; clicked => { root.cer-apagar-chave(); } } }
+                                    for l in root.cer-log: Text {
+                                        text: (l.quem == "voce" ? "Você: " : l.quem == "ia" ? "IA: " : l.quem == "acao" ? "  › " : "Aviso: ") + l.texto;
+                                        color: l.quem == "erro" ? #d93025 : l.quem == "acao" ? Theme.text3 : Theme.text;
+                                        font-size: l.quem == "acao" ? 12px : 14px;
+                                        wrap: word-wrap;
+                                    }
+                                    if root.cer-rodando: Text { text: "Trabalhando... " + root.cer-passos + " passo(s)"; color: Theme.text2; }
+                                    if root.cer-aviso != "": Text { text: root.cer-aviso; color: Theme.text2; wrap: word-wrap; }
+                                    HorizontalLayout { spacing: 8px;
+                                        LineEdit { text <=> root.cer-texto; placeholder-text: "O que a IA deve fazer? (Win+H para ditar)"; accepted => { if !root.cer-rodando { root.cer-enviar(); } } }
+                                        if !root.cer-rodando: Button { primary: true; text: "Enviar"; enabled: root.tela-mode == "ask"; clicked => { root.cer-enviar(); } }
+                                        if root.cer-rodando: Button { text: "Parar"; clicked => { root.cer-parar(); } }
+                                        if !root.cer-rodando && root.cer-log.length > 0: Button { text: "Nova conversa"; clicked => { root.cer-limpar(); } } }
                                 }
                             }
                             if root.paired: HorizontalLayout { alignment: start; Button { text: "Desconectar este computador"; clicked => { root.unpair(); } } }

@@ -6,6 +6,7 @@
 //! - [`agent`]  the embedded Kukylink agent (pairing, long-poll, approvals, activity with undo, pause, permissions)
 //! - [`App`]    ties them together; [`App::call`] is the JSON entry point used by the Android bridge
 pub mod agent;
+pub mod cerebro;
 pub mod clean;
 pub mod releases;
 pub mod fsops;
@@ -31,6 +32,45 @@ pub struct App {
     pub clean: clean::Cleaner,
     /// Android: the screen requests the accessibility service takes and answers (see tela::Fila).
     pub fila: Arc<std::sync::OnceLock<Arc<tela::Fila>>>,
+    /// The app's own assistant (see cerebro).
+    pub cerebro: cerebro::Cerebro,
+}
+
+/// The assistant's eyes and hands: this device's screen, through the agent (same rules and indicator as a remote session).
+struct OlhosDoApp {
+    agent: Agent,
+    cerebro: cerebro::Cerebro,
+}
+
+impl OlhosDoApp {
+    fn falhou(&self, v: &Value) -> String {
+        let e = v["output"].as_str().unwrap_or("falhou").to_string();
+        // A stop on the device (Esc twice, red banner) blocks the screen: the assistant must stop too.
+        if e.contains("parou") || e.contains("não está ativo") || e.contains("pausado") {
+            self.cerebro.parar();
+        }
+        e
+    }
+}
+
+impl cerebro::Olhos for OlhosDoApp {
+    fn ver(&self) -> Result<(Vec<u8>, Value), String> {
+        let v = self.agent.tela_local_job("tela_ver", &[]);
+        if v["ok"] != json!(true) {
+            return Err(self.falhou(&v));
+        }
+        use base64::Engine;
+        let jpeg = base64::engine::general_purpose::STANDARD.decode(v["output"].as_str().unwrap_or("")).map_err(|e| e.to_string())?;
+        let info = serde_json::from_str(v["extra"].as_str().unwrap_or("null")).unwrap_or(Value::Null);
+        Ok((jpeg, info))
+    }
+    fn agir(&self, lines: &[String]) -> Result<String, String> {
+        let v = self.agent.tela_local_job("tela_agir", lines);
+        if v["ok"] == json!(true) { Ok(v["output"].as_str().unwrap_or("").to_string()) } else { Err(self.falhou(&v)) }
+    }
+    fn fim(&self) {
+        self.agent.tela_local_fim();
+    }
 }
 
 impl App {
@@ -39,7 +79,7 @@ impl App {
         let agent = Agent::new(data_dir, device_name, os_label);
         let (a2, h2) = (agent.clone(), home.clone());
         let trash_for: Arc<dyn Fn(&Path) -> PathBuf + Send + Sync> = Arc::new(move |p: &Path| fsops::trash_root_for(p, a2.workspace_path().as_deref(), &h2));
-        App { clean: Default::default(), fila: Default::default(), agent, ops: ops::Queue::new(trash_for), index: search::Index::new(), home }
+        App { clean: Default::default(), fila: Default::default(), cerebro: Default::default(), agent, ops: ops::Queue::new(trash_for), index: search::Index::new(), home }
     }
 
     /// Marks the items the AI touched.
@@ -76,6 +116,20 @@ impl App {
             v.push(h);
         }
         v
+    }
+
+    /// Sends a goal (or an answer) to the app's own assistant. `a`: provedor, modelo, base, chave, texto.
+    pub fn cerebro_enviar(&self, a: &Value) -> Result<(), String> {
+        let cfg = cerebro::Config::from_json(a)?;
+        self.agent.tela_local_iniciar()?;
+        let olhos = Arc::new(OlhosDoApp { agent: self.agent.clone(), cerebro: self.cerebro.clone() });
+        self.cerebro.enviar(cfg, a.get("texto").and_then(Value::as_str).unwrap_or(""), olhos).inspect_err(|_| self.agent.tela_local_fim())
+    }
+
+    /// Stops the assistant now: the screen session ends at once, the model call in flight is dropped when it returns.
+    pub fn cerebro_parar(&self) {
+        self.cerebro.parar();
+        self.agent.tela_local_fim();
     }
 
     /// JSON entry point: `method` plus an object of arguments, returns `{"ok": true, ...}` or `{"ok": false, "error": "..."}`.
@@ -200,6 +254,16 @@ impl App {
                 Ok(Value::Null)
             }
             "tela_parar" => Ok(json!({"parou": self.agent.tela_parar()})),
+            "cerebro_enviar" => self.cerebro_enviar(a).map(|_| Value::Null),
+            "cerebro_estado" => Ok(self.cerebro.estado()),
+            "cerebro_parar" => {
+                self.cerebro_parar();
+                Ok(Value::Null)
+            }
+            "cerebro_limpar" => {
+                self.cerebro.limpar();
+                Ok(Value::Null)
+            }
             "open" => fsops::open_system(&pth("path")?).map(|_| Value::Null),
             m => Err(format!("método desconhecido: {m}")),
         }

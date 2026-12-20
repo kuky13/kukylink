@@ -24,6 +24,7 @@ slint = { version = "1.19", default-features = false, features = ["std", "compat
 kl-controle = { path = "../controle/kl-controle", default-features = false }
 openskydive-client-core = { path = "../controle/core" }
 openskydive-windows = { path = "../controle/windows" }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
 [build-dependencies]
 slint-build = "1.19"

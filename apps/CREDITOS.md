@@ -12,6 +12,7 @@ está em [TERCEIROS.md](TERCEIROS.md) (gerada por `apps/licencas.py`).
 | EasyDex | Kuky Solutions | MIT | O app inteiro, em `apps/easydex/` (Rust) e `apps/android/.../easydex/` (Kotlin). Inspirado na ideia do [localdex](https://github.com/sam1am/localdex), sem código dele. |
 | [scrcpy-server](https://github.com/Genymobile/scrcpy) 5.1 | Genymobile (2018); Romain Vimont (2018 a 2026) | Apache-2.0 | O servidor, sem modificação, dentro do APK e do EasyDex para Windows (portanto também do app Kukylink para Windows). Texto em `apps/easydex/third_party/scrcpy-server/LICENSE`. |
 | [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | Mathieu Triay | SIL OFL 1.1 | A fonte, sem modificação, no APK (EasyDex). Texto em `apps/easydex/third_party/bricolage/OFL.txt`. |
+| [Anthropic SDK para Rust](https://github.com/anthropics/anthropic-sdk-rust) 0.3.0 | Anthropic | Apache-2.0 | Biblioteca do Assistente do app para falar com o Claude (Windows e Android). |
 | AndroidX, Jetpack Compose, Kotlin | Google, JetBrains | Apache-2.0 | Bibliotecas do app Android. |
 | [Slint](https://slint.dev) 1.19 | SixtyFPS GmbH | GPL-3.0 (opção usada) | Interface do app Windows e Linux. O app compilado é distribuído sob a GPLv3; o código-fonte completo está neste repositório público. |
 

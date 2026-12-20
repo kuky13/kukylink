@@ -11,6 +11,7 @@ slint::include_modules!();
 mod clean;
 mod platform;
 mod tela;
+mod cerebro_ui;
 
 use kl_core::{fsops, App, Category, Entry, Sort};
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -472,6 +473,7 @@ fn main() {
     clean::setup(&ui);
     platform::setup(&ui);
     setup_tela(&ui, &app);
+    cerebro_ui::setup(&ui.w, &app, data_dir());
     ui.go(start);
     ui.tick();
 

@@ -60,6 +60,8 @@ pub struct Tela {
     inner: Mutex<Inner>,
     blocked_until: AtomicU64,
     stop_pending: std::sync::atomic::AtomicBool,
+    /// The owner is using the app's own assistant: remote screen jobs are refused meanwhile.
+    local: std::sync::atomic::AtomicBool,
 }
 
 impl Tela {
@@ -132,6 +134,53 @@ impl Tela {
     /// One screen job from the server. `enabled`: the owner turned screen control on in this app.
     /// Returns the payload for /node/result and a one-line summary for "O que a IA fez" (never the typed text).
     pub fn job(&self, enabled: bool, action: &str, args: &Value) -> (Value, String) {
+        if action != "tela_parar" && self.local.load(Ordering::SeqCst) {
+            return (json!({"ok": false, "output": "o dono está usando o assistente do app nesta tela"}), String::new());
+        }
+        self.run(enabled, action, args)
+    }
+
+    /// The owner starts the app's own assistant. Refused while a remote session is open. Lifts the block left by an
+    /// earlier stop: the owner is the one asking.
+    pub fn local_iniciar(&self) -> Result<(), String> {
+        if !self.has_backend() {
+            return Err("este aparelho não tem controle de tela".into());
+        }
+        if !self.local.load(Ordering::SeqCst) && self.inner.lock().unwrap().estado.is_some() {
+            return Err("a IA conectada está usando a tela agora; encerre essa sessão antes".into());
+        }
+        self.blocked_until.store(0, Ordering::SeqCst);
+        self.local.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
+    /// One screen step of the app's own assistant (after [`Tela::local_iniciar`]). A stop on the device (Esc twice,
+    /// red banner) blocks these too, which is how the assistant learns it must stop.
+    pub fn local_job(&self, action: &str, args: &Value) -> (Value, String) {
+        if !self.local.load(Ordering::SeqCst) {
+            return (json!({"ok": false, "output": "o assistente não está ativo"}), String::new());
+        }
+        self.run(true, action, args)
+    }
+
+    /// The assistant finished or was stopped: hide the indicator and let remote sessions in again.
+    pub fn local_fim(&self) {
+        if self.local.swap(false, Ordering::SeqCst) {
+            let b = self.inner.lock().unwrap().backend.clone();
+            let had = self.inner.lock().unwrap().estado.take().is_some();
+            if had {
+                if let Some(b) = b {
+                    b.parar();
+                }
+            }
+        }
+    }
+
+    pub fn local_ativo(&self) -> bool {
+        self.local.load(Ordering::SeqCst)
+    }
+
+    fn run(&self, enabled: bool, action: &str, args: &Value) -> (Value, String) {
         let fail = |m: &str| (json!({"ok": false, "output": m}), format!("Controle de tela recusado: {m}"));
         let b = self.inner.lock().unwrap().backend.clone();
         if action == "tela_parar" {

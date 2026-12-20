@@ -254,6 +254,46 @@ impl Agent {
         if self.sh.tela.has_backend() && c.str("tela") == Some("ask") { "ask" } else { "off" }
     }
 
+    /// The app's own assistant (cerebro) takes the screen. Same rules as a remote session: screen control must be on
+    /// in this app and the agent not paused; the indicator and the stop on the device work the same way.
+    pub fn tela_local_iniciar(&self) -> Result<(), String> {
+        if self.paused() {
+            return Err("O Kukylink está pausado neste aparelho.".into());
+        }
+        if self.tela_mode(&self.conf()) != "ask" {
+            return Err("Ligue o controle de tela em Ajustes primeiro.".into());
+        }
+        self.sh.tela.local_iniciar()?;
+        self.record("tela_local", "Você iniciou o assistente do app na tela".into(), true, None, None);
+        self.changed("tela");
+        Ok(())
+    }
+
+    /// One step of the assistant: `tela_ver` or `tela_agir {lines}`, always in "controlar" mode.
+    pub fn tela_local_job(&self, action: &str, lines: &[String]) -> Value {
+        if self.paused() {
+            return json!({"ok": false, "output": "O Kukylink está pausado neste aparelho."});
+        }
+        let args = json!({"modo": "controlar", "lines": lines});
+        let was = matches!(self.sh.tela.estado(), tela::Estado::Ativo { .. });
+        let (payload, summary) = self.sh.tela.local_job(action, &args);
+        if action == "tela_agir" && !summary.is_empty() {
+            self.record("tela_local", format!("Assistente do app: {}", summary.to_lowercase()), payload["ok"] == json!(true), None, None);
+        }
+        if was != matches!(self.sh.tela.estado(), tela::Estado::Ativo { .. }) {
+            self.changed("tela");
+        }
+        payload
+    }
+
+    pub fn tela_local_fim(&self) {
+        if self.sh.tela.local_ativo() {
+            self.sh.tela.local_fim();
+            self.record("tela_local", "Assistente do app encerrado".into(), true, None, None);
+            self.changed("tela");
+        }
+    }
+
     /// The person stopped screen control here (indicator button). Returns false when nothing was running.
     pub fn tela_parar(&self) -> bool {
         let r = self.sh.tela.parar_local();
