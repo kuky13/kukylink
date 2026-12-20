@@ -1,0 +1,22 @@
+[package]
+name = "kl-controle"
+description = "Kukylink screen control: MCP tools over the Open Skydive client (any AI model drives, the client enforces safety)"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "kukylink-controle"
+path = "src/main.rs"
+
+[dependencies]
+openskydive-client-core.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+openskydive-windows = { path = "../windows" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+openskydive-linux = { path = "../linux" }

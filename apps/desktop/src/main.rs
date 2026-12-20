@@ -651,6 +651,9 @@ fn main() {
         }
         u.tick();
     });
+    w.on_credits(|| {
+        let _ = fsops::open_system(Path::new("https://mcp.kuky.solutions/apps#creditos"));
+    });
     let u = ui.clone();
     w.on_open_pair_url(move || {
         if let Some(p) = u.st.borrow().app.agent.status().pairing {

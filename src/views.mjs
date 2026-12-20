@@ -578,6 +578,19 @@ ${li([
   ['iPhone e Mac.', 'Planejados, ainda sem data.'],
   ['Assinatura da Microsoft.', 'O instalador ainda não tem certificado pago, então o Windows mostra um aviso na primeira vez.'],
 ])}
+<h2 id="creditos">Créditos e licenças</h2>
+<p>O código do Kukylink é MIT, da Kuky Solutions, e está aberto no <a href="https://github.com/kuky13/kukylink">GitHub</a>. Os apps também usam trabalho de outras pessoas:</p>
+${li([
+  ['scrcpy-server 5.1', '(Genymobile e Romain Vimont, Apache-2.0): cria e captura a tela do EasyDex, sem modificação.'],
+  ['Open Skydive', '(Open Skydive contributors, a partir do trabalho original Freefall, MIT): base do controle da tela que está em preparo.'],
+  ['EasyDex', '(Kuky Solutions, MIT): a área de trabalho do DeX. Inspirado na ideia do localdex, sem código dele.'],
+  ['Shizuku API', '(Rikka, MIT): terminal ADB e arquivos com Shizuku.'],
+  ['Slint', '(SixtyFPS GmbH): interface do app do Windows, usada sob a licença GPLv3; o código-fonte completo está no GitHub.'],
+  ['AndroidX, Jetpack Compose e Kotlin', '(Google e JetBrains, Apache-2.0).'],
+  ['Bricolage Grotesque', '(Mathieu Triay, SIL OFL 1.1): a fonte do site e do EasyDex.'],
+  ['freedive e droid', '(LarryWg, MIT; Zfinix, Apache-2.0): ideias para o controle no Android, sem código copiado.'],
+])}
+<p class="muted small">Também usamos centenas de bibliotecas Rust livres (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode). A lista com cada versão e licença está em <a href="https://github.com/kuky13/kukylink/blob/main/apps/TERCEIROS.md">TERCEIROS.md</a>, e os avisos completos em <a href="https://github.com/kuky13/kukylink/blob/main/apps/CREDITOS.md">CREDITOS.md</a>. This software is based in part on the work of the Independent JPEG Group. Samsung e Samsung DeX são marcas da Samsung; o EasyDex não tem ligação com ela.</p>
 <h2>Privacidade e segurança</h2>
 <p>Os arquivos ficam no aparelho. A IA só alcança a pasta que você liberou, com as permissões que você escolheu na aba IA, e cada comando pode exigir a sua aprovação. O EasyDex funciona só na sua rede local. Detalhes em <a href="/seguranca">Segurança</a> e na <a href="/privacidade">Política de privacidade</a>.</p>
 <p><a class="btn" href="/baixar">Baixar os apps</a></p></section>`});

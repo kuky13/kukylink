@@ -272,6 +272,7 @@ export component AppWindow inherits Window {
     callback update-app();
     callback restart-admin();
     callback easydex();
+    callback credits();
     in property <bool> has-easydex;
     callback save-prefs();
     callback clean(string,int);
@@ -446,8 +447,9 @@ export component AppWindow inherits Window {
                         if root.windows && !root.admin: HorizontalLayout { alignment: start; Button { text: "Reiniciar como administrador"; clicked => { root.restart-admin(); } } }
                         Rectangle {}
                         if root.windows: Text {text: root.notice; color: Theme.text2; wrap: word-wrap;}
+                        HorizontalLayout { alignment: start; LinkButton { text: "Créditos e licenças (Slint sob GPLv3, open-skydive, scrcpy e outros)"; clicked => { root.credits(); } } }
                         HorizontalLayout { spacing: 8px; alignment: start;
-                            Text { text: "Kukylink  0.4.0"; color: Theme.text3; vertical-alignment: center; }
+                            Text { text: "Kukylink  0.4.1"; color: Theme.text3; vertical-alignment: center; }
                             if root.windows: Button {text: root.available == "" ? "Verificar atualização" : "Instalar " + root.available; primary: true; enabled: !root.checking; clicked => {root.update-app();}}
                         }
                     }

@@ -39,7 +39,9 @@ if has windows; then
   cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/kukylink-setup.exe" "$DIST/kukylink-setup-$VER.exe"
   tmp="$(mktemp -d)"; mkdir "$tmp/Kukylink"
   cp "$APP_EXE" "$tmp/Kukylink/kukylink.exe"
-  printf 'Kukylink %s (portátil)\r\n\r\nAbra kukylink.exe. Nada é instalado; as configurações ficam em %%APPDATA%%\\Kukylink.\r\n' "$VER" > "$tmp/Kukylink/LEIA-ME.txt"
+  # Créditos e licenças vão junto (Slint sob GPLv3, scrcpy-server Apache-2.0, open-skydive e demais MIT).
+  mkdir "$tmp/Kukylink/licencas" && cp "$APPS/licencas/"*.txt "$APPS/CREDITOS.md" "$APPS/TERCEIROS.md" "$tmp/Kukylink/licencas/"
+  printf 'Kukylink %s (portátil)\r\n\r\nAbra kukylink.exe. Nada é instalado; as configurações ficam em %%APPDATA%%\\Kukylink.\r\nCréditos e licenças: pasta licencas e https://mcp.kuky.solutions/apps#creditos\r\nCódigo-fonte: https://github.com/kuky13/kukylink\r\n' "$VER" > "$tmp/Kukylink/LEIA-ME.txt"
   (cd "$tmp" && rm -f "$DIST/kukylink-windows-portatil-$VER.zip" && python3 -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', '.', 'Kukylink')" "$DIST/kukylink-windows-portatil-$VER")
   rm -r "$tmp"
 fi

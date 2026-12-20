@@ -2280,7 +2280,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kl-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "ed25519-dalek",
  "kukylink",
@@ -2291,7 +2291,7 @@ dependencies = [
 
 [[package]]
 name = "kl-desktop"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "image",
  "kl-core",
@@ -2304,7 +2304,7 @@ dependencies = [
 
 [[package]]
 name = "kl-ffi"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "jni 0.21.1",
  "kl-core",
@@ -2314,7 +2314,7 @@ dependencies = [
 
 [[package]]
 name = "kl-installer"
-version = "0.4.0"
+version = "0.4.1"
 
 [[package]]
 name = "kukylink"
