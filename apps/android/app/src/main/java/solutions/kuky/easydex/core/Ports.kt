@@ -35,7 +35,7 @@ object Ports {
                 if (resolved == null) {
                     found.add(service)
                     Thread.sleep(100)
-                } else if (isThisPhone(resolved) && listening(resolved.port)) {
+                } else if (isThisPhone(resolved) && (type == PAIRING || listening(resolved.port))) {
                     return resolved.port
                 }
             }
@@ -64,6 +64,8 @@ object Ports {
             .any { it.address.contentEquals(host.address) }
     }
 
+    // Never probe the pairing port: Android counts any connection that does not finish pairing as a failed attempt,
+    // closes the "Pair with code" window and voids the code.
     private fun listening(port: Int) = runCatching {
         Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 1000) }
     }.isSuccess

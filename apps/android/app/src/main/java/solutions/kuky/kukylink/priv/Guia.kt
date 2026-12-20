@@ -21,6 +21,7 @@ object Guia {
     @Volatile var erro: String = ""
     @Volatile private var rodando = false
     @Volatile var pareando = false
+    private var faltas = 0
 
     fun devOn(ctx: Context) = Settings.Global.getInt(ctx.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
     fun adbWifiOn(ctx: Context) = Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) == 1
@@ -47,8 +48,11 @@ object Guia {
         !wifiOn(ctx) -> Passo.WIFI
         !adbWifiOn(ctx) -> Passo.ADB
         else -> {
-            porta = Ports.find(ctx, Ports.PAIRING, 2500)
-            if (porta != null) Passo.CODIGO else Passo.JANELA
+            // Only the mDNS announcement, never a connection to the port (that would cancel the pairing window).
+            val p = Ports.find(ctx, Ports.PAIRING, 2500)
+            if (p != null) { porta = p; faltas = 0; Passo.CODIGO }
+            else if (passo == Passo.CODIGO && ++faltas < 3) Passo.CODIGO // a missed announcement is not a closed window
+            else { porta = null; Passo.JANELA }
         }
     }
 

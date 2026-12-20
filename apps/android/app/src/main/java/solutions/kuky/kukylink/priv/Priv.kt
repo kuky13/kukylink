@@ -61,7 +61,7 @@ object Priv {
         if (!supported()) return "Este aparelho não é compatível (precisa de Android 11 ou mais novo, 64 bits)."
         val clean = code.filter { it.isDigit() }
         if (clean.length != 6) return "O código tem 6 números. Digite só os números que aparecem na janela."
-        val port = known?.takeIf { listening(it) } ?: Ports.find(ctx, Ports.PAIRING, 8_000)
+        val port = known ?: Ports.find(ctx, Ports.PAIRING, 8_000)
             ?: return "A janela do código não está aberta. Na Depuração sem fio, toque em Parear dispositivo com código e digite o código novo."
         return try {
             Native.pair(port, clean, Keys.load(ctx))
@@ -70,9 +70,6 @@ object Priv {
         } catch (e: NativeException) { "Código errado ou vencido. Confira os 6 números que estão na janela agora e digite de novo." }
     }
 
-    private fun listening(port: Int) = runCatching {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 800) }
-    }.isSuccess
 
     /** Starts the helper through the app's own ADB connection. "" when it is running. Blocks: off the main thread. */
     fun start(ctx: Context): String {
