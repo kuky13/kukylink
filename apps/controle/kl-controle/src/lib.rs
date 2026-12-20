@@ -131,6 +131,12 @@ impl Controle {
         Ok(results)
     }
 
+    /// Polls what the person did (Esc twice, taking the mouse back) and says whether the session is stopped.
+    pub fn parado(&mut self) -> bool {
+        let _ = self.client.poll_user();
+        self.client.stopped()
+    }
+
     /// Lets go of every key and button the agent holds.
     pub fn stop(&mut self) -> Vec<String> {
         self.client.release_input()

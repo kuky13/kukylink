@@ -52,6 +52,19 @@ fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
     move |e| format!("uia: {what}: {e}")
 }
 
+/// Whether the element that has the keyboard focus now is a password field (or unknown: treated as one).
+/// Kukylink refuses to type while this is true, in any app, also in full-screen sessions.
+pub fn focused_is_password() -> bool {
+    // SAFETY: COM is initialized (MTA) by win::init on this thread.
+    unsafe {
+        let Ok(uia) = CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) else { return true };
+        match uia.GetFocusedElement() {
+            Ok(e) => e.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true),
+            Err(_) => false, // nothing focused: typing goes nowhere
+        }
+    }
+}
+
 pub struct WinAx {
     uia: IUIAutomation,
     cache: IUIAutomationCacheRequest,

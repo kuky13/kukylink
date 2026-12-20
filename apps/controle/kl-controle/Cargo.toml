@@ -19,4 +19,9 @@ base64 = "0.22"
 openskydive-windows = { path = "../windows" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-openskydive-linux = { path = "../linux" }
+openskydive-linux = { path = "../linux", optional = true }
+
+[features]
+# Real Linux backends (the kukylink-controle binary). The Kukylink app turns this off: its UI pins other D-Bus versions.
+default = ["linux"]
+linux = ["dep:openskydive-linux"]

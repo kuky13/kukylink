@@ -397,6 +397,22 @@ function connectBlock() {
 </div>`;
 }
 
+export function telaPage({user, csrf, device: d, sess}) {
+  const state = d.paused ? 'O aparelho está pausado no painel.' : !d.online ? 'O aparelho está offline.' : d.tela !== 'ask' ? 'O controle de tela está desligado nesse aparelho. Ligue no app Kukylink dele (Ajustes, Controle de tela).' : '';
+  return layout({title: `Tela de ${d.name}`, user, wide: true, body: `<section class="card tela-page" id="tela" data-id="${esc(d.id)}" data-csrf="${esc(csrf)}" data-android="${d.android ? 1 : 0}" data-ativo="${sess ? esc(sess.mode) : ''}">
+<div class="row tela-top"><a class="btn sm ghost" href="/painel">Voltar</a><h1 class="tela-title">${esc(d.name)}</h1></div>
+${state ? `<p class="muted">${esc(state)}</p>` : `<div class="tela-start" ${sess ? 'hidden' : ''}><p>Veja a tela desse aparelho daqui, por até 30 minutos. No aparelho aparece um aviso o tempo todo, e quem estiver nele pode parar quando quiser.</p>
+<div class="actions"><button class="btn" data-tela-iniciar="controlar">Ver e controlar</button><button class="btn ghost" data-tela-iniciar="ver">Só ver</button></div></div>
+<div class="tela-live" ${sess ? '' : 'hidden'}>
+<div class="tela-bar"><span class="badge warn" data-tela-modo>${sess?.mode === 'controlar' ? 'controlando' : 'vendo'}</span><span class="muted small" data-tela-status>Conectando…</span><button class="btn sm danger" data-tela-parar>Parar</button></div>
+<div class="tela-screen"><img data-tela-img alt="Tela de ${esc(d.name)}"></div>
+<div class="tela-keys" data-tela-ctl><button class="btn sm ghost" data-key="back">Voltar</button><button class="btn sm ghost" data-key="home">Início</button><button class="btn sm ghost" data-key="recents">Recentes</button><button class="btn sm ghost" data-key="enter">Enter</button><button class="btn sm ghost" data-scroll="-1">Rolar ↑</button><button class="btn sm ghost" data-scroll="1">Rolar ↓</button></div>
+<form class="tela-type" data-tela-ctl data-tela-type><input name="texto" maxlength="400" autocomplete="off" placeholder="Digitar no aparelho (não use para senhas)" aria-label="Texto para digitar"><button class="btn sm">Digitar</button></form>
+<p class="muted small" data-tela-ctl>Toque na imagem para tocar no aparelho. Segure para um toque longo.</p>
+</div>`}
+</section><script src="/static/tela.js" defer></script>`});
+}
+
 const telaBadge = d => d.tela ? `<span class="badge warn">${d.tela.mode === 'controlar' ? 'IA controlando a tela' : 'IA vendo a tela'}</span>` : d.caps.tela === 'ask' ? '<span class="badge">tela com aprovação</span>' : '';
 const adminBadge = d => d.caps.admin === 'always' ? '<span class="badge warn">admin sempre ligado</span>'
   : d.adminUntil ? '<span class="badge warn">modo admin ativo</span>' : d.caps.admin === 'ask' ? '<span class="badge">admin com aprovação</span>' : '';
@@ -427,7 +443,7 @@ function permsBlock(d, csrf) {
 const ACTION_LABEL = {list_directory: 'listou uma pasta', read_file: 'leu um arquivo', file_info: 'viu detalhes de arquivo', search_files: 'procurou arquivos',
   grep: 'buscou texto', write_file: 'escreveu um arquivo', edit_file: 'editou um arquivo', create_directory: 'criou uma pasta', move_path: 'moveu ou renomeou',
   delete_path: 'mandou para a lixeira', run_command: 'rodou um comando', comando_aprovado: 'você aprovou um comando', admin_aprovado: 'você liberou o modo admin',
-  admin_recusado: 'você recusou o modo admin', admin_encerrado: 'modo admin encerrado', tela_ver: 'viu a tela', tela_agir: 'agiu na tela', tela_parar: 'parou o controle de tela', tela_aprovado: 'você liberou o controle de tela', tela_recusado: 'você recusou o controle de tela', tela_encerrada: 'controle de tela encerrado', login: 'entrou na conta', token_criado: 'chave criada',
+  admin_recusado: 'você recusou o modo admin', admin_encerrado: 'modo admin encerrado', tela_ver: 'viu a tela', tela_agir: 'agiu na tela', tela_parar: 'parou o controle de tela', tela_aprovado: 'você liberou o controle de tela', tela_recusado: 'você recusou o controle de tela', tela_encerrada: 'controle de tela encerrado', tela_parada_no_aparelho: 'você parou o controle de tela no aparelho', login: 'entrou na conta', token_criado: 'chave criada',
   computador_pareado: 'computador conectado', computador_pausado: 'computador pausado', computador_religado: 'computador religado', permissoes_alteradas: 'permissões alteradas', comandos_liberados: 'você liberou os próximos comandos', computador_removido: 'computador removido', ia_conectada: 'IA conectada'};
 
 // Device kinds the owner can pick (the icon in the dashboard orbit).
@@ -447,6 +463,7 @@ export function dashboard({user, csrf, devices, devData = [], conns, tokens, act
     <div class="badges">${d.paused ? '<span class="badge warn">pausado</span>' : ''}<span class="badge">${d.online ? 'online' : 'visto ' + ago(d.last_seen)}</span>${d.place ? `<span class="badge" title="local aproximado pelo IP">📍 ${esc(d.place)}</span>` : ''}${d.workspace ? `<span class="badge">pasta: ${esc(d.workspace)}</span>` : ''}
     <span class="badge ${d.caps.write ? 'yes' : ''}">${d.caps.write ? 'edição ligada' : 'só leitura'}</span><span class="badge ${d.caps.commands ? (d.caps.approval === 'none' ? 'warn' : 'yes') : ''}">${!d.caps.commands ? 'sem comandos' : d.caps.approval === 'none' ? 'comandos sem aprovação' : 'comandos com aprovação'}</span>${adminBadge(d)}${telaBadge(d)}</div>
     ${d.trustUntil ? `<form method="post" action="/painel/dispositivos/${d.id}/comandos/encerrar" class="row">${csrfField(csrf)}<span class="muted small">Comandos liberados sem perguntar até ${new Date(d.trustUntil).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', year: d.trustUntil - Date.now() > 300 * 86400e3 ? 'numeric' : undefined, hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Voltar a pedir aprovação</button></form>` : ''}
+    ${d.caps.tela === 'ask' && d.online && !d.paused ? `<div class="row"><a class="btn sm" href="/painel/tela/${esc(d.id)}">Ver e controlar a tela</a></div>` : ''}
     ${d.tela ? `<form method="post" action="/painel/dispositivos/${d.id}/tela/encerrar" class="row">${csrfField(csrf)}<span class="muted small">${d.tela.mode === 'controlar' ? 'A IA pode ver e controlar a tela' : 'A IA pode ver a tela'} até ${new Date(d.tela.until).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Encerrar controle de tela</button></form>` : ''}
     ${d.adminUntil && d.caps.admin !== 'always' ? `<form method="post" action="/painel/dispositivos/${d.id}/admin/encerrar" class="row">${csrfField(csrf)}<span class="muted small">Modo admin ativo até ${new Date(d.adminUntil).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'})}</span><button class="btn sm danger">Encerrar modo admin</button></form>` : ''}
     ${permsBlock(d, csrf)}
@@ -560,8 +577,10 @@ ${li([
 ])}
 <h2>Só no Android</h2>
 ${li([
-  ['Terminal com dois modos.', '<b>Normal</b>: o shell do Android com as permissões do app. <b>ADB (Shizuku)</b>: roda com a mesma permissão do ADB, e cada comando só roda depois que você confirma aquele comando exato. A IA nunca usa o modo ADB.'],
-  ['Arquivos com Shizuku.', 'Veja e organize pastas que apps comuns não abrem, como Android/data e Android/obb, com a permissão do ADB. Não é root: as pastas privadas de outros apps continuam fechadas. Apagar pede confirmação.'],
+  ['ADB embutido, sem app extra.', 'O próprio Kukylink se conecta ao seu celular pela Depuração sem fio e liga um ajudante com a permissão do ADB. Não precisa de Shizuku nem de computador: você digita uma vez o código de pareamento numa notificação. Exige Android 11 ou mais novo, Wi-Fi ligado e celular de 64 bits (arm64). Depois de reiniciar o celular, basta tocar em Iniciar de novo.'],
+  ['Terminal com dois modos.', '<b>Normal</b>: o shell do Android com as permissões do app. <b>ADB</b>: roda com a permissão do ADB, e cada comando só roda depois que você confirma aquele comando exato. A IA nunca usa o modo ADB.'],
+  ['Arquivos com acesso ADB.', 'Veja e organize pastas que apps comuns não abrem, como Android/data e Android/obb. Não é root: as pastas privadas de outros apps continuam fechadas. Apagar pede confirmação.'],
+  ['Controle de tela.', 'Vem desligado. Ligado em Ajustes, a IA que você aprovar no painel pode ver a tela e, se você deixar, tocar e digitar, por até 30 minutos. Usa o serviço de acessibilidade do Android (ou o ADB embutido, se a acessibilidade estiver desligada). Um aviso vermelho fica na tela o tempo todo; tocar nele para tudo na hora. Campos de senha não são lidos nem preenchidos.'],
   ['Sempre ligado.', 'Mantém a IA conectada com a tela desligada, com uma notificação fixa. Pedidos de aprovação chegam como notificação.'],
   ['Tema escuro', 'em todas as abas.'],
   ['Bloquear a tela.', 'Opcional: com a permissão de administrador do dispositivo, o app só pode bloquear a tela, nada além disso.'],
@@ -570,13 +589,16 @@ ${li([
 <h2>Só no Windows</h2>
 ${li([
   ['Terminal.', 'Abre o PowerShell na pasta em que você está.'],
+  ['Controle de tela.', 'Vem desligado. Ligado em Ajustes, a IA que você aprovar no painel pode ver a tela e, se você deixar, clicar e digitar, por até 30 minutos. Uma faixa vermelha fica sempre por cima das janelas; aperte Esc duas vezes ou o botão Parar para tudo na hora. O app não digita em campos de senha.'],
+  ['Mais confortável.', 'A janela funciona menor (a partir de 760 px), as telas de Ajustes e a barra de ferramentas rolam, o painel da IA se recolhe em telas estreitas, e dá para navegar pelo teclado (setas, Enter, Alt+Esquerda, Ctrl+F, Ctrl+L, F5).'],
   ['Modo administrador.', 'Em Ajustes, reabre o app com permissão de administrador, para mexer em pastas do sistema. O Windows pede a sua confirmação.'],
   ['EasyDex no PC.', 'Mostra o DeX do seu Galaxy numa janela ou em tela cheia (F11), com mouse e teclado, som do celular saindo no PC, copiar e colar nos dois sentidos e arrastar arquivos para a janela para enviar à pasta Download do celular. Pareia por QR code ou pelo código da Depuração sem fio; os dois precisam estar no mesmo Wi-Fi.'],
   ['Versão portátil.', 'Um .zip que roda sem instalar.'],
 ])}
 <h2>O que ainda não faz</h2>
 ${li([
-  ['Controlar o PC pelo celular.', 'Está planejado para o EasyDex, com pareamento por código e aviso sempre visível enquanto alguém estiver conectado. Ainda não existe.'],
+  ['Controle de tela no Linux.', 'O app do Linux ainda não tem o controle de tela.'],
+  ['Uma IA própria dentro do app.', 'O controle de tela é feito pela IA que você conecta ao Kukylink (Claude, ChatGPT ou qualquer cliente MCP). O app ainda não tem uma IA embutida com a sua própria chave.'],
   ['iPhone e Mac.', 'Planejados, ainda sem data.'],
   ['Assinatura da Microsoft.', 'O instalador ainda não tem certificado pago, então o Windows mostra um aviso na primeira vez.'],
 ])}
@@ -584,9 +606,9 @@ ${li([
 <p>O código do Kukylink é MIT, da Kuky Solutions, e está aberto no <a href="https://github.com/kuky13/kukylink">GitHub</a>. Os apps também usam trabalho de outras pessoas:</p>
 ${li([
   ['scrcpy-server 5.1', '(Genymobile e Romain Vimont, Apache-2.0): cria e captura a tela do EasyDex, sem modificação.'],
-  ['Open Skydive', '(Open Skydive contributors, a partir do trabalho original Freefall, MIT): base do controle da tela que está em preparo.'],
+  ['Open Skydive', '(Open Skydive contributors, a partir do trabalho original Freefall, MIT): o motor do controle de tela no Windows (captura, acessibilidade, teclado e mouse, regras de segurança).'],
   ['EasyDex', '(Kuky Solutions, MIT): a área de trabalho do DeX. Inspirado na ideia do localdex, sem código dele.'],
-  ['Shizuku API', '(Rikka, MIT): terminal ADB e arquivos com Shizuku.'],
+  ['Shizuku e Shevery', '(Rikka; HmnDev-Tech, Apache-2.0): a ideia de ligar um ajudante com a permissão do ADB pela Depuração sem fio. O ADB embutido do Kukylink é código nosso, sem código deles.'],
   ['Slint', '(SixtyFPS GmbH): interface do app do Windows, usada sob a licença GPLv3; o código-fonte completo está no GitHub.'],
   ['AndroidX, Jetpack Compose e Kotlin', '(Google e JetBrains, Apache-2.0).'],
   ['Bricolage Grotesque', '(Mathieu Triay, SIL OFL 1.1): a fonte do site e do EasyDex.'],
@@ -660,7 +682,7 @@ export function privacyPage(user) {
 <li><b>Uso de rede:</b> quantidade de dados e de pedidos por dia, por conta, computador e endereço IP, para medir consumo, aplicar franquias e evitar abuso. Nunca o conteúdo.</li>
 <li><b>Suporte:</b> nome, e-mail e mensagem que você enviar pelo formulário.</li></ul>
 <h2>O que não guardamos</h2><p>O conteúdo dos seus arquivos e as respostas dos comandos passam pelo servidor só para chegar à IA que pediu e não são gravados. Não guardamos suas conversas com a IA. Não usamos cookies de rastreio nem ferramentas de análise.</p>
-<h2 id="tela">Controle de tela</h2><p>Vem desligado. Só funciona se você ligar no app Kukylink do aparelho e, a cada vez, aprovar no painel por até 30 minutos, escolhendo entre a IA só ver a tela ou também clicar e digitar. Enquanto isso, o aparelho mostra um aviso o tempo todo e você pode parar na hora (Esc duas vezes no computador, o quadrado vermelho no celular) ou encerrar pelo painel. Os prints da tela passam pelo nosso servidor só para chegar à IA que pediu e <b>não são gravados</b>; no registro de atividade fica só que houve uma sessão de tela e cada ação, sem imagem nem texto digitado. Campos de senha não são lidos nem preenchidos pela IA. A IA que você conectou recebe os prints, conforme a política de privacidade dela.</p>
+<h2 id="tela">Controle de tela</h2><p>Vem desligado. Só funciona se você ligar no app Kukylink do aparelho e, a cada vez, aprovar no painel por até 30 minutos, escolhendo entre a IA só ver a tela ou também clicar e digitar. Enquanto isso, o aparelho mostra um aviso o tempo todo e você pode parar na hora (Esc duas vezes no computador, o quadrado vermelho no celular) ou encerrar pelo painel. Os prints da tela passam pelo nosso servidor só para chegar à IA que pediu e <b>não são gravados</b>; no registro de atividade fica só que houve uma sessão de tela e cada ação, sem imagem nem texto digitado. Campos de senha não são lidos nem preenchidos pela IA. A IA que você conectou recebe os prints, conforme a política de privacidade dela. Quando é você quem usa o botão Ver e controlar a tela no painel, os prints vão só para o seu navegador, do mesmo jeito sem gravação. Pedimos à IA que confirme com você antes de enviar mensagens, pagar ou apagar algo, mas isso é uma instrução, não uma trava: enquanto a sessão de controle estiver aberta, ela consegue clicar no que você poderia clicar. Por isso a sessão é curta e você pode parar a qualquer momento.</p>
 <h2>Cookies</h2><p>Usamos só cookies necessários: o de login (30 dias ou até sair) e cookies temporários de 10 minutos durante a verificação em 2 etapas e o login com Google, Discord ou código. Nenhum de propaganda, rastreio ou estatística, e nenhum script ou fonte de outra empresa. Ao entrar no site, você pode aceitar ou recusar; recusando, nenhum cookie é criado até você tentar entrar na conta. A lista completa e o botão para apagar tudo do seu navegador estão em <a href="/cookies">Cookies</a>.</p>
 <h2>Localização aproximada</h2><p>A cidade mostrada nos aparelhos conectados e nos avisos vem do endereço IP, consultada numa base de dados que fica no nosso próprio servidor (GeoLite2, da MaxMind). O IP não é enviado a nenhuma outra empresa para isso. A cidade é aproximada e pode ser a da sua operadora. Não usamos GPS nem a localização do aparelho.</p>
 <h2>Cópias de segurança</h2><p>Uma vez por dia fazemos uma cópia do banco de dados para recuperar o serviço em caso de falha. Cada cópia é criptografada com uma chave só dela e fica guardada por 30 dias. Depois disso, a chave é destruída e o arquivo é sobrescrito e apagado, sem como recuperar. Ao apagar sua conta, ela some na hora do sistema e das cópias em até 30 dias; as cópias nunca são usadas para trazer de volta uma conta apagada.</p>

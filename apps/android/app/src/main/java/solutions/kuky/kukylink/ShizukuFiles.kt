@@ -24,11 +24,13 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import rikka.shizuku.Shizuku
+import solutions.kuky.kukylink.priv.AdbSession
+import solutions.kuky.kukylink.priv.PrivSetup
+import solutions.kuky.kukylink.priv.rememberPrivState
 import java.io.File
 
 /**
- * Browses the phone with the ADB (shell) identity through Shizuku: Android/data, Android/obb, /data/local/tmp and
+ * Browses the phone with the ADB (shell) identity through Kukylink's own helper (priv/Servidor): Android/data, Android/obb, /data/local/tmp and
  * other places a normal app cannot open. It is not root: what ADB cannot read stays closed. Deleting asks first.
  */
 @Composable
@@ -36,7 +38,8 @@ fun ShizukuFilesScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val home = remember { Environment.getExternalStorageDirectory().path }
-    var status by remember { mutableStateOf(AdbSession.status()) }
+    val priv = rememberPrivState()
+    val status = if (priv == "ready") "adb" else priv
     var dir by remember { mutableStateOf("$home/Android/data") }
     var entries by remember { mutableStateOf(listOf<JSONObject>()) }
     var info by remember { mutableStateOf("") }
@@ -49,7 +52,6 @@ fun ShizukuFilesScreen(onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     val session = remember { AdbSession(ctx) }
     DisposableEffect(Unit) { onDispose { session.close() } }
-    LaunchedEffect(Unit) { while (true) { status = AdbSession.status(); delay(1500) } }
     LaunchedEffect(dir, reload, status) {
         if (status != "adb") return@LaunchedEffect
         info = "Carregando…"
@@ -63,20 +65,12 @@ fun ShizukuFilesScreen(onClose: () -> Unit) {
     BackHandler { if (dir == "/" ) onClose() else dir = File(dir).parent ?: "/" }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Arquivos com Shizuku", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 20.sp, color = K.text)
+            Text("Arquivos com acesso ADB", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 20.sp, color = K.text)
             TextButton(onClick = onClose) { Text("Fechar") }
         }
         if (status != "adb") {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(when (status) {
-                    "ask" -> "O Shizuku está rodando. Autorize o Kukylink para ver as pastas protegidas."
-                    "old" -> "Atualize o Shizuku para a versão 13 ou mais nova."
-                    "other" -> "O Shizuku está em modo root. O Kukylink só usa o modo ADB: reinicie o Shizuku pela depuração sem fio."
-                    else -> "Abra o app Shizuku e inicie o serviço pela depuração sem fio. Depois de reiniciar o celular, inicie de novo."
-                }, color = K.text)
-                Text("Com o Shizuku você vê e organiza pastas que apps comuns não abrem, como Android/data e Android/obb, com a mesma permissão do ADB. Não é root: as pastas privadas de outros apps continuam fechadas.", color = K.text2)
-                if (status == "ask") Btn("Autorizar no Shizuku", true, Modifier.fillMaxWidth()) { runCatching { Shizuku.requestPermission(AdbSession.PERMISSION_CODE) } }
-                TextButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/guide/setup/"))) } }) { Text("Como iniciar o Shizuku") }
+                PrivSetup(priv, "Com o acesso ADB você vê e organiza pastas que apps comuns não abrem, como Android/data e Android/obb. O próprio Kukylink faz a conexão, sem outro app.")
             }
             return@Column
         }

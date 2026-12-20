@@ -29,7 +29,9 @@ import android.net.Uri
 import android.content.pm.PackageManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import rikka.shizuku.Shizuku
+import solutions.kuky.kukylink.priv.AdbSession
+import solutions.kuky.kukylink.priv.PrivSetup
+import solutions.kuky.kukylink.priv.rememberPrivState
 import java.io.File
 
 @Composable
@@ -42,7 +44,7 @@ fun TerminalScreen(folder:String, onClose:()->Unit) {
             TextButton(onClick=onClose) { Text("Fechar") }
         }
         Row(Modifier.padding(horizontal=16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.side).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            for((label,on) in listOf("Normal" to false,"ADB (Shizuku)" to true)) {
+            for((label,on) in listOf("Normal" to false,"ADB" to true)) {
                 val sel=adb==on
                 Box(Modifier.weight(1f).heightIn(min=44.dp).clip(RoundedCornerShape(10.dp)).background(if(sel) K.accent else K.side)
                     .clickable { adb=on }.semantics { role=Role.Tab; selected=sel },contentAlignment=Alignment.Center) {
@@ -54,12 +56,13 @@ fun TerminalScreen(folder:String, onClose:()->Unit) {
     }
 }
 
-/** ADB mode: each command runs through Shizuku with the shell identity, only after the person confirms that exact line. */
+/** ADB mode: each command runs through Kukylink's own ADB helper with the shell identity, only after the person confirms that exact line. */
 @Composable
 private fun AdbTerminal(start:String) {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
-    var status by remember {mutableStateOf(AdbSession.status())}
+    val priv=rememberPrivState()
+    val status=if(priv=="ready") "adb" else priv
     var folder by remember {mutableStateOf(start)}
     var command by remember {mutableStateOf("")}
     var pending by remember {mutableStateOf<String?>(null)}
@@ -69,29 +72,14 @@ private fun AdbTerminal(start:String) {
     var last by remember {mutableStateOf("")}
     val session=remember {AdbSession(ctx)}
     val scroll=rememberScrollState()
-    DisposableEffect(Unit) {
-        val listener=Shizuku.OnRequestPermissionResultListener {code,result ->
-            if(code==AdbSession.PERMISSION_CODE) note=if(result==PackageManager.PERMISSION_GRANTED) "" else "Sem permissão. Você pode mudar isso no app Shizuku."
-        }
-        Shizuku.addRequestPermissionResultListener(listener)
-        onDispose {Shizuku.removeRequestPermissionResultListener(listener);session.close()}
-    }
-    LaunchedEffect(Unit) { while(true) { status=AdbSession.status(); delay(1200) } }
+    DisposableEffect(Unit) { onDispose { session.close() } }
     LaunchedEffect(output) { withFrameNanos {}; scroll.scrollTo(scroll.maxValue) }
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(folder,color=K.text2,fontFamily=FontFamily.Monospace,fontSize=12.sp,maxLines=2)
         if(status!="adb") {
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Modo ADB",fontSize=18.sp,fontWeight=FontWeight.Bold,color=K.accentText)
-                Text(when(status){
-                    "ask" -> "O Shizuku está rodando. Autorize o Kukylink para usar o modo ADB."
-                    "old" -> "Atualize o Shizuku para a versão 13 ou mais nova."
-                    "other" -> "O Shizuku está em modo root. O Kukylink só usa o modo ADB: reinicie o Shizuku pela depuração sem fio."
-                    else -> "Abra o app Shizuku e inicie o serviço (no Android 11 ou mais novo, pela depuração sem fio). Depois de reiniciar o celular, inicie de novo."
-                },color=K.text)
-                Text("Com o modo ADB os comandos podem instalar e remover apps, mudar configurações e ler dados de outros apps. Cada comando só roda depois que você confirma. A IA nunca usa este modo.",color=K.text2)
-                if(status=="ask") Btn("Autorizar no Shizuku",true,Modifier.fillMaxWidth()) { runCatching {Shizuku.requestPermission(AdbSession.PERMISSION_CODE)}.onFailure {note="Confira o serviço no app Shizuku."} }
-                TextButton(onClick={ runCatching {ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://shizuku.rikka.app/guide/setup/")))} }) {Text("Como iniciar o Shizuku")}
+                PrivSetup(priv,"Com o modo ADB os comandos podem instalar e remover apps, mudar configurações e ler dados de outros apps. Cada comando só roda depois que você confirma. A IA nunca usa este modo.")
                 if(note.isNotEmpty()) Text(note,color=K.text)
             }
         } else {
@@ -132,7 +120,7 @@ private fun AdbTerminal(start:String) {
                         val (text,code,dir)=session.run(cmd,folder)
                         folder=dir
                         output=(output+text+(if(code!=0) "\n(saída $code)" else "")).takeLast(65536)
-                    } catch(e:Exception) { output+="Não foi possível rodar. Confira se o Shizuku continua ativo.\n" }
+                    } catch(e:Exception) { output+="Não foi possível rodar. Confira se o acesso ADB continua ativo.\n" }
                     finally { busy=false }
                 }
             }){Text("Rodar")}})

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tela_desc">Deixa a IA que você conectou ao Kukylink ver e, se você permitir, tocar e digitar na tela. Só funciona quando você liga o Controle de tela no app e aprova cada sessão no site, por até 30 minutos. Um quadrado vermelho fica na tela o tempo todo: toque nele para parar. O Kukylink nunca digita em campos de senha e os prints não ficam guardados.</string>
+</resources>

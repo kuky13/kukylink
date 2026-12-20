@@ -338,7 +338,7 @@ fun FilesScreen(onShizuku:()->Unit = {}, onTerminal:(String)->Unit) {
             }
             if (!searching && selected.isEmpty() && clip.isEmpty()) {
                 Row(Modifier.padding(end=12.dp), horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    HeaderAction("Arquivos com Shizuku", "ADB") { onShizuku() }
+                    HeaderAction("Arquivos com acesso ADB", "ADB") { onShizuku() }
                     HeaderAction("Terminal", ">_") { onTerminal(dir) }
                     HeaderAction("Nova pasta", "+") { dialog="mkdir" }
                 }
@@ -546,6 +546,21 @@ fun AiScreen(status: JSONObject, approvals: List<JSONObject>) {
             PermRow("Sempre ligado", "Mantém a IA conectada com a tela desligada (notificação fixa)", alwaysOn) {
                 alwaysOn = it; Prefs.setAlwaysOn(ctx, it); if (it) AgentService.start(ctx) else AgentService.stop(ctx) }
             Text("As mudanças valem em até 30 segundos e aparecem também no site.", fontSize = 12.sp, color = K.text3)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 30) Card {
+            val tela = status.optJSONObject("tela_ativa")
+            val svcOn = solutions.kuky.kukylink.tela.TelaService.instance != null
+            Text("Controle de tela", fontWeight = FontWeight.Bold, color = K.text)
+            PermRow("Permitir que a IA peça", "Cada vez você aprova no site, por até 30 minutos. Um quadrado vermelho fica na tela: toque para parar.", status.optString("tela") == "ask") {
+                Core.call("set_permission", mapOf("key" to "tela", "value" to if (it) "ask" else "off")) }
+            Text(if (svcOn) "Serviço de acessibilidade ligado." else "Para tocar e digitar, ligue \"Kukylink: controle de tela\" em Acessibilidade. Sem ele, o app usa o acesso ADB do Kukylink, se estiver ativo.", fontSize = 13.sp, color = K.text2)
+            if (!svcOn) Btn("Abrir Acessibilidade", modifier = Modifier.fillMaxWidth()) {
+                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
+            if (tela != null) {
+                Text(if (tela.optBoolean("controlar")) "A IA está controlando a tela agora." else "A IA está vendo a tela agora.", color = K.accentText, fontWeight = FontWeight.Bold)
+                Btn("Parar agora", true, Modifier.fillMaxWidth()) { solutions.kuky.kukylink.tela.Tela.userStop(ctx) }
+            }
+            Text("O Kukylink nunca digita em campos de senha e os prints não ficam guardados.", fontSize = 12.sp, color = K.text3)
         }
 
         Text("O que a IA fez", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = K.text, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))

@@ -20,9 +20,9 @@ db.prepare('INSERT OR IGNORE INTO devices(id,user_id,name,os,token,created_at) V
 const user = i => ({id: users[i], full: i === 0}); // the owner's key is a full-access one: it must get no shortcut
 const device = {id: DEV, user_id: users[0], name: DEV};
 let cap = 'ask';
-function poll() {
+function poll(extra = {}) {
   const res = {json: () => {}, on: () => {}, req: {ip: '127.0.0.1'}};
-  hub.poll(device, {wait: 0, version: 'diff', caps: {write: true, commands: true, approval: 'web', admin: 'off', tela: cap}}, res);
+  hub.poll(device, {wait: 0, version: 'diff', caps: {write: true, commands: true, approval: 'web', admin: 'off', tela: cap}, ...extra}, res);
 }
 // Can user i run this screen action now? Allowed actions are queued and time out (no one answers); refused ones say why at once.
 async function can(i, action, tela) {
@@ -49,13 +49,15 @@ async function runReal(events) {
     } else if (kind === 'pause') { hub.setPaused(users[0], DEV, true); hub.setPaused(users[0], DEV, false); poll(); latest = null; }
     else if (kind === 'stop') hub.endTela(users[n], DEV);
     else if (kind === 'cap_off' || kind === 'cap_on') { cap = kind === 'cap_off' ? 'off' : 'ask'; poll(); }
+    else if (kind === 'own_ver' || kind === 'own_ctl') hub.startTelaOwner(user(0), DEV, kind === 'own_ver' ? 'ver' : 'controlar');
+    else if (kind === 'dev_stop') poll({tela_stop: true});
     await settle();
   }
   if (await can(1, 'tela_ver', 'ver') || await can(1, 'tela_agir', 'controlar')) throw new Error('outra conta conseguiu usar a tela');
   return await can(0, 'tela_agir', 'controlar') ? 'controlar' : await can(0, 'tela_ver', 'ver') ? 'ver' : 'none';
 }
 
-const ALL = [['req_ver'], ['req_ctl'], ['approve', 0], ['approve', 1], ['refuse', 0], ['refuse', 1], ['pause'], ['stop', 0], ['stop', 1], ['cap_off'], ['cap_on']];
+const ALL = [['req_ver'], ['req_ctl'], ['approve', 0], ['approve', 1], ['refuse', 0], ['refuse', 1], ['pause'], ['stop', 0], ['stop', 1], ['cap_off'], ['cap_on'], ['own_ver'], ['own_ctl'], ['dev_stop']];
 const seqs = [[]];
 for (const a of ALL) { seqs.push([a]); for (const b of ALL) { seqs.push([a, b]); for (const c of ALL) seqs.push([a, b, c]); } }
 let seed = Number(process.argv[3] || 1);
@@ -67,7 +69,7 @@ const lines = [
   '-- the right side is what the real dispatch then let the owner\'s AI do. `refl` makes the checker compute the model and compare.',
   'from std.List use [], ◌∷◌',
   'from std.Path use refl, ◌≡◌',
-  'from guardian.Tela use T, ask, none, ver, controlar, req_ver, req_ctl, approve, refuse, pause, stop, cap_off, cap_on, run, level',
+  'from guardian.Tela use T, ask, none, ver, controlar, req_ver, req_ctl, approve, refuse, pause, stop, cap_off, cap_on, own_ver, own_ctl, dev_stop, run, level',
   '',
   'pub t0 : T',
   't0 = record { owner = 0; cap = ask; sess = none; pend = none }',
@@ -78,7 +80,7 @@ for (const [k, s] of seqs.entries()) {
   count[lv] = (count[lv] || 0) + 1;
   const evs = s.length ? '[ ' + s.map(([a, n]) => n === undefined ? a : `(${a} ${n})`).join(', ') + ' ]' : '[]';
   lines.push(`pub tela_${k} : level (run t0 ${evs}) 0 ≡ ${lv}`,
-    'unfolding t0 guardian.Tela.run guardian.Tela.step guardian.Tela.level guardian.Tela.can_view guardian.Tela.can_act guardian.Tela.sees guardian.Tela.acts guardian.Tela.on_req_ver guardian.Tela.on_req_ctl guardian.Tela.granted',
+    'unfolding t0 guardian.Tela.run guardian.Tela.step guardian.Tela.level guardian.Tela.can_view guardian.Tela.can_act guardian.Tela.sees guardian.Tela.acts guardian.Tela.on_req_ver guardian.Tela.on_req_ctl guardian.Tela.granted guardian.Tela.on_own',
     `tela_${k} = refl`, '');
 }
 hub.setPaused(users[0], DEV, true);

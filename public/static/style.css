@@ -760,3 +760,15 @@ input.codeinput.codeok,input.codeok{border-color:var(--g);box-shadow:0 0 0 4px #
 .plan.infinito{animation:none}
 .morefeats{margin-top:6px}.morefeats>summary{color:var(--m);font-size:14px}.morefeats .feats{margin-top:4px}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}.cookiebar,.qhelp::details-content{transition:none}}
+
+/* Controle de tela pelo painel (fase 5) */
+.tela-page .tela-top{gap:12px;align-items:center}
+.tela-title{font-size:20px;margin:0}
+.tela-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.tela-bar [data-tela-status]{flex:1;min-width:120px}
+.tela-screen{background:#111;border-radius:14px;overflow:hidden;display:flex;justify-content:center;touch-action:manipulation}
+.tela-screen img{max-width:100%;max-height:78vh;display:block;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tela-keys{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.tela-keys .btn{min-height:44px}
+.tela-type{display:flex;gap:8px;margin:6px 0}
+.tela-type input{flex:1;min-height:44px;font-size:16px}

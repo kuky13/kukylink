@@ -71,7 +71,7 @@ fun SettingsScreen(openTerminal:()->Unit) {
         }
         Card {
             Text("Créditos e licenças", color = K.text, fontWeight = FontWeight.Bold)
-            Text("O Kukylink usa trabalho de outras pessoas: scrcpy-server (Apache-2.0), Shizuku API (MIT), AndroidX e Compose (Apache-2.0), a fonte Bricolage Grotesque (OFL) e o EasyDex (MIT). A lista completa, com cada licença, está no site.", color = K.text2)
+            Text("O Kukylink usa trabalho de outras pessoas: scrcpy-server (Apache-2.0), AndroidX e Compose (Apache-2.0), a fonte Bricolage Grotesque (OFL) e o EasyDex (MIT). A lista completa, com cada licença, está no site.", color = K.text2)
             TextButton(onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://mcp.kuky.solutions/apps#creditos"))) } }) { Text("Ver créditos e licenças") }
         }
         Card {

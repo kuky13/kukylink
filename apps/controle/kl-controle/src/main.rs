@@ -68,7 +68,7 @@ fn real(mode: Mode, app: Option<&str>) -> Result<(Backends, CaptureScope, Option
     Ok((backends, scope, Some(Box::new(move || monitor.drain()))))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "linux"))]
 fn real(mode: Mode, app: Option<&str>) -> Result<(Backends, CaptureScope, Option<UserMonitor>), String> {
     let r = openskydive_linux::real_backends(mode, app)?;
     let scope = match (r.target, app) {
@@ -79,7 +79,7 @@ fn real(mode: Mode, app: Option<&str>) -> Result<(Backends, CaptureScope, Option
     Ok((r.backends, scope, monitor))
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, all(target_os = "linux", feature = "linux"))))]
 fn real(_: Mode, _: Option<&str>) -> Result<(Backends, CaptureScope, Option<UserMonitor>), String> {
     Err("controle real só no Windows e no Linux por enquanto; use --fake".into())
 }

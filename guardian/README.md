@@ -30,10 +30,13 @@ Teste de mutação: tirando do modelo a checagem de dono na aprovação, o verif
 diferenciais. Ou seja, o teste diferencial pega divergências desse tipo.
 
 `diff-tela.mjs` faz o mesmo para o controle de tela: roda o `src/hub.mjs` real (pedir ver/controlar, aprovar e recusar
-pelo dono e por outra conta, pausar, encerrar, ligar e desligar no aparelho) com todas as sequências de até 3 eventos
-mais 300 aleatórias (1764 no total), pergunta ao `dispatch` real o que a IA pode fazer e gera `src/DiffTela.antt`.
-Resultado: 1764 de 1764 iguais (1691 nada, 30 só ver, 43 ver e agir). Em todas, o código real também confirmou que
-outra conta não vê nem age. Mutação: tirando do modelo a checagem de dono no encerrar, 6 cenários são recusados.
+pelo dono e por outra conta, o dono iniciar pelo painel, pausar, encerrar, parar no próprio aparelho, ligar e desligar
+no aparelho) com todas as sequências de até 3 eventos mais aleatórias (3255 no total), pergunta ao `dispatch` real o
+que a IA pode fazer e gera `src/DiffTela.antt`. Resultado: 3255 de 3255 iguais (2338 nada, 405 só ver, 512 ver e
+agir); o verificador admitiu as 3256 declarações. Em todas, o código real também confirmou que outra conta não vê nem
+age. Mutação (versão anterior, com 1764 cenários): tirando do modelo a checagem de dono no encerrar, 6 cenários são
+recusados. Provas novas: `device_stop_ends` (parar no aparelho encerra a sessão) e `own_needs_device` (o painel só
+inicia se o aparelho tiver o controle ligado).
 A expiração de 30 minutos não entra no diferencial (sem relógio); está só no modelo (`session_expires`).
 
 ## Limites (leia antes de citar)

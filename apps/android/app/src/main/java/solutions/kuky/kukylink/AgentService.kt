@@ -36,6 +36,7 @@ class AgentService : Service() {
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID_ONGOING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(ID_ONGOING, n)
         Core.call("start")
+        solutions.kuky.kukylink.tela.Tela.start(this)
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_STICKY

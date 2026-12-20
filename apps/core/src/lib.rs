@@ -11,6 +11,7 @@ pub mod releases;
 pub mod fsops;
 pub mod ops;
 pub mod search;
+pub mod tela;
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -28,6 +29,8 @@ pub struct App {
     pub index: search::Index,
     pub home: PathBuf,
     pub clean: clean::Cleaner,
+    /// Android: the screen requests the accessibility service takes and answers (see tela::Fila).
+    pub fila: Arc<std::sync::OnceLock<Arc<tela::Fila>>>,
 }
 
 impl App {
@@ -36,7 +39,7 @@ impl App {
         let agent = Agent::new(data_dir, device_name, os_label);
         let (a2, h2) = (agent.clone(), home.clone());
         let trash_for: Arc<dyn Fn(&Path) -> PathBuf + Send + Sync> = Arc::new(move |p: &Path| fsops::trash_root_for(p, a2.workspace_path().as_deref(), &h2));
-        App { clean: Default::default(), agent, ops: ops::Queue::new(trash_for), index: search::Index::new(), home }
+        App { clean: Default::default(), fila: Default::default(), agent, ops: ops::Queue::new(trash_for), index: search::Index::new(), home }
     }
 
     /// Marks the items the AI touched.
@@ -181,6 +184,22 @@ impl App {
                 let ws = self.agent.workspace()?;
                 Ok(self.agent.execute(&ws, s("action"), a.get("args").unwrap_or(&json!({})), ""))
             }
+            // Screen control through the app (Android): the accessibility service registers, then loops on tela_proximo.
+            "tela_registrar" => {
+                let f = self.fila.get_or_init(|| Arc::new(tela::Fila::default())).clone();
+                self.agent.set_tela_backend(f);
+                Ok(Value::Null)
+            }
+            "tela_proximo" => {
+                let f = self.fila.get().ok_or("controle de tela não registrado")?;
+                Ok(json!({"pedido": f.proximo(std::time::Duration::from_millis(a["wait_ms"].as_u64().unwrap_or(20_000).min(30_000)))}))
+            }
+            "tela_responder" => {
+                let f = self.fila.get().ok_or("controle de tela não registrado")?;
+                f.responder(a["id"].as_u64().unwrap_or(0), a.get("resposta").cloned().unwrap_or(json!({"ok": false})));
+                Ok(Value::Null)
+            }
+            "tela_parar" => Ok(json!({"parou": self.agent.tela_parar()})),
             "open" => fsops::open_system(&pth("path")?).map(|_| Value::Null),
             m => Err(format!("método desconhecido: {m}")),
         }
@@ -210,6 +229,7 @@ pub fn op_json(o: &ops::OpStatus) -> Value {
 pub fn status_json(s: &agent::Status) -> Value {
     json!({"paired": s.paired, "name": s.name, "server": s.server, "running": s.running, "connected": s.connected, "error": s.error,
         "workspace": s.workspace, "paused_until": s.paused_until, "allow_write": s.allow_write, "allow_commands": s.allow_commands,
-        "approval": s.approval, "admin": s.admin, "web_control": s.web_control,
+        "approval": s.approval, "admin": s.admin, "web_control": s.web_control, "tela": s.tela,
+        "tela_ativa": s.tela_ativa.map(|(c, d)| json!({"controlar": c, "desde": d})),
         "pairing": s.pairing.as_ref().map(|p| json!({"code": p.code, "url": p.url, "status": p.status}))})
 }

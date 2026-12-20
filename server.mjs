@@ -10,7 +10,7 @@ import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, c
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
 import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
-import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, endTela, telaStatus, dispatch, trustStatus, endTrust, pushSettings, cleanPerms, PERMS_ALL, PERMS_DEFAULT, setPaused, setPausedAll} from './src/hub.mjs';
+import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, endTela, telaStatus, startTelaOwner, dispatch, trustStatus, endTrust, pushSettings, cleanPerms, PERMS_ALL, PERMS_DEFAULT, setPaused, setPausedAll} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
 import QRCode from 'qrcode';
@@ -555,6 +555,41 @@ app.post('/painel/dispositivos/:id/tela/encerrar', requireUser, checkCsrf, (req,
     dispatch(req.user, req.params.id, 'tela_parar', {}, {timeout: 15_000, tela: 'parar'}).catch(() => {});
   }
   res.redirect(303, '/painel');
+});
+// Phase 5: the owner sees and controls the device's screen from the dashboard (from the phone, for example).
+const ownDevice = (req) => db.prepare('SELECT id, name, os, paused FROM devices WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+app.get('/painel/tela/:id', requireUser, (req, res) => {
+  const d = ownDevice(req);
+  if (!d) return res.redirect(303, '/painel');
+  const p = presence(d.id);
+  res.send(V.telaPage({user: req.user, csrf: req.csrf, device: {id: d.id, name: d.name, android: /android/i.test(d.os || ''), online: p.online, paused: !!d.paused, tela: p.caps.tela || 'off'}, sess: telaStatus(d.id)}));
+});
+app.post('/painel/tela/:id/iniciar', requireUser, checkCsrf, (req, res) => {
+  const mode = req.body.modo === 'controlar' ? 'controlar' : 'ver';
+  const r = startTelaOwner(req.user, req.params.id, mode);
+  // a stolen session would show up here: tell the owner like the other security events
+  if (r.ok) notify(req.user, `Kukylink: controle de tela aberto pelo painel em "${r.name}"`,
+    `Alguém com a sua conta abriu o controle de tela (${mode === 'controlar' ? 'ver e controlar' : 'só ver'}) de "${r.name}" pelo painel, por até 30 minutos.\n\nSe não foi você, encerre em ${BASE}/painel, troque sua senha e saia dos outros aparelhos em Segurança.`).catch(() => {});
+  res.json({ok: r.ok, error: r.ok ? undefined : r.output});
+});
+app.post('/painel/tela/:id/quadro', requireUser, checkCsrf, async (req, res) => {
+  if (!ownDevice(req)) return res.json({ok: false, error: 'Dispositivo não encontrado.'});
+  const r = await dispatch(req.user, req.params.id, 'tela_ver', {}, {timeout: 20_000, tela: 'ver'});
+  res.set('Cache-Control', 'no-store');
+  if (!r.ok || r.kind !== 'image') return res.json({ok: false, error: r.output || 'Sem imagem.'});
+  let info = null; try { info = JSON.parse(r.extra || 'null'); } catch {}
+  res.json({ok: true, jpeg: r.output, mime: r.mime, info, sess: telaStatus(req.params.id)});
+});
+app.post('/painel/tela/:id/agir', requireUser, checkCsrf, async (req, res) => {
+  const lines = Array.isArray(req.body.linhas) ? req.body.linhas.filter(l => typeof l === 'string' && l.length > 0 && l.length <= 500).slice(0, 20) : [];
+  if (!lines.length) return res.json({ok: false, error: 'Nada para fazer.'});
+  const r = await dispatch(req.user, req.params.id, 'tela_agir', {lines}, {timeout: 30_000, tela: 'controlar'});
+  res.json({ok: r.ok, output: r.output});
+});
+app.post('/painel/tela/:id/parar', requireUser, checkCsrf, (req, res) => {
+  const ended = endTela(req.user.id, req.params.id);
+  dispatch(req.user, req.params.id, 'tela_parar', {}, {timeout: 15_000, tela: 'parar'}).catch(() => {});
+  res.json({ok: true, ended});
 });
 app.post('/painel/dispositivos/:id/renomear', requireUser, checkCsrf, (req, res) => {
   const name = String(req.body.nome || '').trim().slice(0, 60);

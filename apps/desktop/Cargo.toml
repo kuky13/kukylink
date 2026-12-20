@@ -19,5 +19,11 @@ png = "0.18"
 image = { version = "0.25", default-features = false, features = ["jpeg","png","webp"] }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-path"] }
 
+[target.'cfg(windows)'.dependencies]
+# Screen control engine (Open Skydive, MIT): see apps/controle and apps/CREDITOS.md
+kl-controle = { path = "../controle/kl-controle", default-features = false }
+openskydive-client-core = { path = "../controle/core" }
+openskydive-windows = { path = "../controle/windows" }
+
 [build-dependencies]
 slint-build = "1.19"

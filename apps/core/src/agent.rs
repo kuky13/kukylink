@@ -19,6 +19,7 @@ use kukylink::util::{compact_stamp, now_ms};
 use kukylink::workspace::{Out, Workspace};
 
 use crate::fsops;
+use crate::tela::{self, Tela};
 
 /// How long a command waits for Aprovar/Recusar on the device before it is refused.
 pub const APPROVAL_WAIT: Duration = Duration::from_secs(100);
@@ -81,6 +82,10 @@ pub struct Status {
     /// "off", "ask" or "always"
     pub admin: String,
     pub web_control: bool,
+    /// "off" or "ask": screen control allowed on this device (each session approved in the dashboard)
+    pub tela: String,
+    /// a screen session is running now (None) or (controlar, since)
+    pub tela_ativa: Option<(bool, u64)>,
     pub pairing: Option<Pairing>,
 }
 
@@ -99,6 +104,8 @@ struct Shared {
     pairing: Mutex<Option<Pairing>>,
     /// Called when something the UI shows changed (new approval, connection, activity). Android posts notifications here.
     on_change: Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
+    tela: Tela,
+    tela_watch: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -160,6 +167,8 @@ impl Agent {
             approval: c.approval().into(),
             admin: c.admin_mode().into(),
             web_control: c.web_control(),
+            tela: self.tela_mode(&c).into(),
+            tela_ativa: match self.sh.tela.estado() { tela::Estado::Ativo { controlar, desde } => Some((controlar, desde)), _ => None },
             pairing: self.sh.pairing.lock().unwrap().clone(),
         }
     }
@@ -201,6 +210,16 @@ impl Agent {
             ("allow_write" | "allow_commands", "true" | "false") => c.set(key, json!(value == "true")),
             ("command_approval", "ask" | "always") => c.set(key, json!(value)),
             ("admin", "off" | "ask" | "always") => c.set(key, json!(value)),
+            // Only on the device itself: the website never turns screen control on.
+            ("tela", "off" | "ask") => {
+                c.set(key, json!(value));
+                self.save_conf(&c)?;
+                if value == "off" {
+                    self.sh.tela.parar_local();
+                }
+                self.changed("tela");
+                return Ok(());
+            }
             ("web_control", "true" | "false") => {
                 c.set(key, json!(value == "true"));
                 return self.save_conf(&c);
@@ -211,6 +230,38 @@ impl Agent {
         self.save_conf(&c)?;
         self.changed("permissoes");
         Ok(())
+    }
+
+    // ---------- screen control ----------
+
+    /// The platform's screen backend (Windows engine, Android accessibility). Without one, screen control stays off.
+    pub fn set_tela_backend(&self, b: Arc<dyn tela::Backend>) {
+        self.sh.tela.set_backend(b);
+        if !self.sh.tela_watch.swap(true, Ordering::SeqCst) {
+            let me = self.clone();
+            std::thread::Builder::new().name("kl-tela".into()).spawn(move || loop {
+                std::thread::sleep(Duration::from_millis(500));
+                if me.sh.tela.tick() {
+                    me.record("tela_parar", "Controle de tela encerrado neste aparelho".into(), true, None, None);
+                    me.changed("tela");
+                }
+            }).ok();
+        }
+        self.changed("tela");
+    }
+
+    fn tela_mode(&self, c: &Conf) -> &'static str {
+        if self.sh.tela.has_backend() && c.str("tela") == Some("ask") { "ask" } else { "off" }
+    }
+
+    /// The person stopped screen control here (indicator button). Returns false when nothing was running.
+    pub fn tela_parar(&self) -> bool {
+        let r = self.sh.tela.parar_local();
+        if r {
+            self.record("tela_parar", "Você parou o controle de tela".into(), true, None, None);
+            self.changed("tela");
+        }
+        r
     }
 
     pub fn paused(&self) -> bool {
@@ -377,9 +428,13 @@ impl Agent {
                 "version": format!("{}-app", kukylink::VERSION),
                 "workspace": ws.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
                 // "local": commands come to this app, which asks the owner on screen before running them.
-                "caps": {"write": ws.write, "commands": ws.commands, "approval": if ws.approval == "always" { "none" } else { "local" }, "admin": ws.admin_mode},
+                "caps": {"write": ws.write, "commands": ws.commands, "approval": if ws.approval == "always" { "none" } else { "local" }, "admin": ws.admin_mode,
+                    "tela": self.tela_mode(&c)},
                 "settings_at": c.settings_at(),
             });
+            if self.sh.tela.take_stop() {
+                body["tela_stop"] = json!(true);
+            }
             if c.dirty() {
                 body["settings_dirty"] = json!(true);
             }
@@ -430,6 +485,20 @@ impl Agent {
         let admin = args.get("admin").and_then(Value::as_bool).unwrap_or(false);
         if self.paused() {
             return json!({"ok": false, "output": "O Kukylink está pausado neste aparelho."});
+        }
+        if action.starts_with("tela_") {
+            let enabled = self.tela_mode(&self.conf()) == "ask";
+            let was = matches!(self.sh.tela.estado(), tela::Estado::Ativo { .. });
+            let (payload, summary) = self.sh.tela.job(enabled, action, args);
+            let now = matches!(self.sh.tela.estado(), tela::Estado::Ativo { .. });
+            // "Viu a tela" every few seconds would flood the history: record the start and each batch of actions.
+            if !summary.is_empty() && (action != "tela_ver" || !was || payload["ok"] != json!(true)) {
+                self.record(action, if action == "tela_ver" && payload["ok"] == json!(true) { "Começou a ver a tela".into() } else { summary }, payload["ok"] == json!(true), None, None);
+            }
+            if was != now {
+                self.changed("tela");
+            }
+            return payload;
         }
         if action == "run_command" && !admin && ws.approval != "always" {
             let command = args.get("command").and_then(Value::as_str).unwrap_or("").to_string();

@@ -15,6 +15,8 @@ class KukylinkApp : Application() {
         if (Build.VERSION.SDK_INT >= 30) runCatching { solutions.kuky.easydex.core.SystemSettings.restore(this) }
         val data = File(filesDir, "agente").apply { mkdirs() }
         Core.init(data.path, Environment.getExternalStorageDirectory().path, Build.MODEL ?: "Android")
+        // screen control requests (only arrive after the owner turns it on here and approves each session on the site)
+        if (Build.VERSION.SDK_INT >= 30) solutions.kuky.kukylink.tela.Tela.start(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_SERVICE, "Kukylink ligado", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_APPROVAL, "Pedidos da IA", NotificationManager.IMPORTANCE_HIGH))

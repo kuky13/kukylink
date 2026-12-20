@@ -10,6 +10,7 @@
 slint::include_modules!();
 mod clean;
 mod platform;
+mod tela;
 
 use kl_core::{fsops, App, Category, Entry, Sort};
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -305,6 +306,8 @@ impl Ui {
         self.w.set_allow_commands(s.allow_commands);
         self.w.set_ask_commands(s.approval != "always");
         self.w.set_admin_mode(s.admin.as_str().into());
+        self.w.set_tela_mode(s.tela.as_str().into());
+        self.w.set_tela_ativa(match s.tela_ativa { Some((true, _)) => "A IA está controlando a tela agora", Some((false, _)) => "A IA está vendo a tela agora", None => "" }.into());
         self.w.set_server(s.server.as_str().into());
         match &s.pairing {
             Some(p) if !s.paired || p.status != "ok" => {
@@ -402,6 +405,48 @@ fn arg(name: &str) -> Option<String> {
     a.iter().position(|x| x == name).and_then(|i| a.get(i + 1).cloned())
 }
 
+thread_local! {
+    static AVISO: RefCell<Option<TelaAviso>> = const { RefCell::new(None) };
+}
+
+/// Windows: screen control through the Open Skydive engine, with the always-on-top notice while a session runs.
+fn setup_tela(ui: &Rc<Ui>, app: &App) {
+    if !cfg!(windows) {
+        return;
+    }
+    ui.w.set_has_tela(true);
+    let agent = app.agent.clone();
+    let on_estado: tela::OnEstado = std::sync::Arc::new(move |estado: Option<bool>| {
+        let agent = agent.clone();
+        let _ = slint::invoke_from_event_loop(move || {
+            AVISO.with(|cell| {
+                let mut cell = cell.borrow_mut();
+                match estado {
+                    Some(controlar) => {
+                        if cell.is_none() {
+                            let Ok(a) = TelaAviso::new() else { return };
+                            let ag = agent.clone();
+                            a.on_parar(move || { ag.tela_parar(); });
+                            *cell = Some(a);
+                        }
+                        if let Some(a) = cell.as_ref() {
+                            a.set_controlar(controlar);
+                            a.window().set_position(slint::LogicalPosition::new(24.0, 24.0));
+                            let _ = a.show();
+                        }
+                    }
+                    None => {
+                        if let Some(a) = cell.as_ref() {
+                            let _ = a.hide();
+                        }
+                    }
+                }
+            });
+        });
+    });
+    app.agent.set_tela_backend(std::sync::Arc::new(tela::WinTela::new(on_estado)));
+}
+
 fn main() {
     let capture = arg("--captura");
     let (cw, ch) = arg("--tamanho").and_then(|s| s.split_once('x').map(|(a, b)| (a.parse().unwrap_or(1280), b.parse().unwrap_or(800)))).unwrap_or((1280u32, 800u32));
@@ -426,6 +471,7 @@ fn main() {
     w.set_nav(ModelRc::new(VecModel::from(places(&app))));
     clean::setup(&ui);
     platform::setup(&ui);
+    setup_tela(&ui, &app);
     ui.go(start);
     ui.tick();
 
@@ -473,6 +519,30 @@ fn main() {
             u.go(e.path);
         } else if let Err(x) = fsops::open_system(&e.path) {
             u.toast(&x);
+        }
+    });
+    w.set_app_version(kl_core::VERSION.into());
+    let u = ui.clone();
+    w.on_move_sel(move |d| {
+        {
+            let mut st = u.st.borrow_mut();
+            let n = st.entries.len();
+            if n == 0 {
+                return;
+            }
+            let cur = if st.selected.is_empty() { if d > 0 { -1 } else { n as i64 } } else { st.anchor as i64 };
+            let i = (cur + d as i64).clamp(0, n as i64 - 1) as usize;
+            st.selected.clear();
+            st.selected.insert(i);
+            st.anchor = i;
+        }
+        u.push_rows();
+    });
+    let u = ui.clone();
+    w.on_open_selected(move || {
+        let i = u.st.borrow().selected.iter().next().copied();
+        if let Some(i) = i {
+            u.w.invoke_open_row(i as i32);
         }
     });
     let u = ui.clone();

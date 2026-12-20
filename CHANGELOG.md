@@ -4,6 +4,17 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.25.0 · 20/12/2026 · **importante**
+### Controle de tela pronto nos apps, e ADB sem Shizuku
+- O app do Windows e o do Android (versão 0.5.0) agora fazem o controle de tela: a IA vê a tela e, se você deixar, clica e digita
+- No Windows, uma faixa vermelha fica sempre por cima; aperte Esc duas vezes ou Parar para tudo na hora
+- No Android, um aviso vermelho fica na tela o tempo todo; tocar nele para tudo na hora
+- Parar no próprio aparelho encerra a sessão no painel também
+- No painel, o botão **Ver e controlar a tela** deixa você mesmo usar o PC ou o celular pelo navegador, com ditado por voz para digitar
+- O app do Android ganhou um ADB embutido pela Depuração sem fio: o terminal ADB e os arquivos protegidos não precisam mais do Shizuku
+- O app do Windows ficou mais confortável: janela menor, telas que rolam, painel da IA recolhível e atalhos de teclado
+Para quem usa: atualize os apps para a 0.5.0 e ligue o controle de tela em Ajustes, se quiser usar. Ele continua desligado até você ligar.
+
 ## 3.24.0 · 19/12/2026 · **importante**
 ### Primeira parte do controle de tela pela IA
 - Novo pedido de **controle de tela**: a IA pode pedir para só ver a tela de um aparelho ou para ver, clicar e digitar

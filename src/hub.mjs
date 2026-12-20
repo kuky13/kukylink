@@ -109,6 +109,11 @@ export function poll(device, body, res) {
       admin: ADMIN_MODES.includes(body.caps.admin) ? body.caps.admin : 'off',
       tela: TELA_MODES.includes(body.caps.tela) ? body.caps.tela : 'off'};
     if (typeof body.workspace === 'string') s.workspace = body.workspace.slice(0, 120);
+    // The person stopped screen control on the device (Esc twice, red square, the app's button): end the session here too.
+    if (body.tela_stop === true) {
+      const t = telaSessions.get(device.id);
+      if (t) { telaSessions.delete(device.id); audit(t.userId, device.id, 'tela_parada_no_aparelho', '', 'ok'); }
+    }
     const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
     // last_seen only matters when the device is offline (presence itself is in memory): write it at most once a minute,
     // or right away when the agent version or the IP changed. Each idle computer polls every 25 s.
@@ -152,7 +157,9 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, 
     const why = telaBlocked(user, d, p, tela);
     if (why) return Promise.resolve({ok: false, output: why});
     admin = false; need = null;
-    if (args && 'admin' in args) { args = {...args}; delete args.admin; }
+    args = {...(args || {})}; delete args.admin;
+    // the device checks the mode again: 'agir' only in a 'controlar' session
+    args.modo = tela === 'parar' ? 'parar' : telaSessions.get(d.id).mode;
   } else if (admin) {
     const why = adminBlocked(user, d, p);
     if (why) return Promise.resolve({ok: false, output: why});
@@ -273,6 +280,22 @@ export function requestTela(user, deviceId, reason, mode, {timeout = 180_000, on
       }});
     onAsk?.(d);
   });
+}
+
+// The owner opens a session from the dashboard to see or control the device themselves (phone to PC, phase 5).
+// The dashboard is already where every session is approved, so no second approval; the device must still allow it.
+export function startTelaOwner(user, deviceId, mode) {
+  const d = db.prepare('SELECT id, name, paused FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
+  if (!d) return {ok: false, output: 'Dispositivo não encontrado nesta conta.'};
+  if (d.paused) return {ok: false, output: pausedMsg(d.name)};
+  if (!TELA_SESSION_MODES.includes(mode)) return {ok: false, output: 'Modo inválido.'};
+  const p = presence(d.id);
+  if (!p.online) return {ok: false, output: `"${d.name}" está offline.`};
+  const off = telaBlocked(user, d, p, 'parar');
+  if (off) return {ok: false, output: off};
+  telaSessions.set(d.id, {userId: user.id, until: now() + TELA_MS, mode});
+  audit(user.id, d.id, 'tela_aprovado', null, 'ok');
+  return {ok: true, output: '', name: d.name};
 }
 
 export function endTela(userId, deviceId) {

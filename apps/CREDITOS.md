@@ -8,11 +8,10 @@ está em [TERCEIROS.md](TERCEIROS.md) (gerada por `apps/licencas.py`).
 
 | Projeto | Autores | Licença | O que entra |
 |---|---|---|---|
-| [Open Skydive](https://github.com/Anil-matcha/open-skydive) | Open Skydive contributors; trabalho original [Freefall](https://github.com/walidboulanouar/freefall) contributors | MIT | Os clientes Rust para Windows e Linux (captura de tela, acessibilidade, teclado e mouse, regras de segurança e privacidade) e o protocolo, em `apps/controle/` (`core`, `windows`, `linux`, `protocol`). Versão copiada em `apps/controle/UPSTREAM`; texto da licença em `apps/controle/LICENSE-open-skydive`. A ponte `kl-controle` é nossa. |
+| [Open Skydive](https://github.com/Anil-matcha/open-skydive) | Open Skydive contributors; trabalho original [Freefall](https://github.com/walidboulanouar/freefall) contributors | MIT | Os clientes Rust para Windows e Linux (captura de tela, acessibilidade, teclado e mouse, regras de segurança e privacidade) e o protocolo, em `apps/controle/` (`core`, `windows`, `linux`, `protocol`). Desde a 0.5.0 o cliente Windows roda dentro do app Kukylink para Windows (controle de tela). Versão copiada em `apps/controle/UPSTREAM`; texto da licença em `apps/controle/LICENSE-open-skydive`. A ponte `kl-controle` é nossa. |
 | EasyDex | Kuky Solutions | MIT | O app inteiro, em `apps/easydex/` (Rust) e `apps/android/.../easydex/` (Kotlin). Inspirado na ideia do [localdex](https://github.com/sam1am/localdex), sem código dele. |
 | [scrcpy-server](https://github.com/Genymobile/scrcpy) 5.1 | Genymobile (2018); Romain Vimont (2018 a 2026) | Apache-2.0 | O servidor, sem modificação, dentro do APK e do EasyDex para Windows (portanto também do app Kukylink para Windows). Texto em `apps/easydex/third_party/scrcpy-server/LICENSE`. |
 | [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | Mathieu Triay | SIL OFL 1.1 | A fonte, sem modificação, no APK (EasyDex). Texto em `apps/easydex/third_party/bricolage/OFL.txt`. |
-| [Shizuku API](https://github.com/RikkaApps/Shizuku-API) 13.1.5 | Rikka | MIT | Biblioteca do terminal ADB e dos arquivos com Shizuku (Android). |
 | AndroidX, Jetpack Compose, Kotlin | Google, JetBrains | Apache-2.0 | Bibliotecas do app Android. |
 | [Slint](https://slint.dev) 1.19 | SixtyFPS GmbH | GPL-3.0 (opção usada) | Interface do app Windows e Linux. O app compilado é distribuído sob a GPLv3; o código-fonte completo está neste repositório público. |
 
@@ -22,6 +21,8 @@ está em [TERCEIROS.md](TERCEIROS.md) (gerada por `apps/licencas.py`).
 |---|---|---|
 | [freedive](https://github.com/LarryWg/freedive) (LarryWg) | MIT | No Android: mostrar a ação antes de fazer, conferir o resultado depois, botão vermelho para parar, pedir aprovação antes de editar. |
 | [droid](https://github.com/Zfinix/droid) (Zfinix) | Apache-2.0 | No Android: serviço de Acessibilidade ligado a ferramentas MCP, para qualquer IA usar o celular. |
+| [Shizuku](https://github.com/RikkaApps/Shizuku) (Rikka) | Apache-2.0 | Ligar um processo com a permissão do ADB (`app_process`) e falar com ele por um canal local. Até a 0.4.1 o app usava a biblioteca Shizuku API (MIT); desde a 0.5.0 não usa mais. |
+| [Shevery](https://github.com/HmnDev-Tech/shevery) (HmnDev-Tech) | Apache-2.0 | Fazer isso dentro do próprio app, pela Depuração sem fio, sem app separado. O ADB embutido do Kukylink reaproveita o cliente ADB em Rust do EasyDex (nosso). Não usamos o nome nem o código do Shevery. |
 
 Se código desses projetos for incorporado no futuro, ele entra nesta tabela de cima, com a licença e o aviso
 (NOTICE) que ela exigir.

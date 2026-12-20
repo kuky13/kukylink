@@ -274,12 +274,16 @@ export component AppWindow inherits Window {
     callback easydex();
     callback credits();
     in property <bool> has-easydex;
+    in property <bool> has-tela;
+    in property <string> app-version;
+    in property <string> tela-mode: "off";
+    in property <string> tela-ativa;
     callback save-prefs();
     callback clean(string,int);
     preferred-width: 1280px;
     preferred-height: 800px;
-    min-width: 1100px;
-    min-height: 560px;
+    min-width: 760px;
+    min-height: 520px;
     background: Theme.bg;
     default-font-size: 14px;
 
@@ -322,6 +326,13 @@ export component AppWindow inherits Window {
     callback select-row(int, bool);
     callback open-row(int);
     callback go-up();
+    callback move-sel(int);
+    callback open-selected();
+    // narrow windows: the side panels shrink, and the IA panel hides (it comes back for an approval or with the IA button)
+    in-out property <bool> show-panel;
+    property <length> left-w: root.width < 960px ? 196px : 236px;
+    property <bool> panel-on: root.view != "limpar" && (root.width >= 1060px || root.show-panel || root.approval-id != "");
+    property <length> right-w: !panel-on ? 0px : root.width < 1200px ? 272px : 308px;
     callback search-edited(string);
     callback set-category(string);
     callback set-sort(string);
@@ -355,6 +366,16 @@ export component AppWindow inherits Window {
             if (e.text == Key.Delete) { root.do-trash(); return accept; }
             if (e.text == Key.F2 && root.selected-count == 1) { root.dialog = "rename"; return accept; }
             if (e.text == Key.Backspace && search.text == "") { root.go-up(); return accept; }
+            if (e.modifiers.alt && (e.text == Key.LeftArrow || e.text == Key.UpArrow)) { root.go-up(); return accept; }
+            if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "l" || e.text == "L")) { search.focus-input(); return accept; }
+            if (e.text == Key.F5) { root.navigate(root.current-path); return accept; }
+            if (e.text == Key.Return && root.selected-count > 0) { root.open-selected(); return accept; }
+            if (e.text == Key.DownArrow) { root.move-sel(1); return accept; }
+            if (e.text == Key.UpArrow) { root.move-sel(-1); return accept; }
+            if (e.text == Key.PageDown) { root.move-sel(10); return accept; }
+            if (e.text == Key.PageUp) { root.move-sel(-10); return accept; }
+            if (e.text == Key.Home && search.text == "") { root.move-sel(-100000); return accept; }
+            if (e.text == Key.End && search.text == "") { root.move-sel(100000); return accept; }
             return reject;
         }
 
@@ -362,7 +383,7 @@ export component AppWindow inherits Window {
             x: 0; y: 0; width: 100%; height: 100%;
             // ---------- left: places ----------
             Rectangle {
-                width: 236px;
+                width: root.left-w;
                 background: @linear-gradient(160deg, Theme.tint, Theme.side 45%, Theme.side);
                 VerticalLayout {
                     padding: 16px;
@@ -405,7 +426,7 @@ export component AppWindow inherits Window {
             }
 
             if root.special: Rectangle {
-                width: root.width - 544px;
+                width: root.width - root.left-w - root.right-w;
                 background: @linear-gradient(145deg, Theme.tint, Theme.bg 60%, Theme.side);
                 VerticalLayout {
                     padding: 26px;
@@ -434,8 +455,10 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    if root.view == "ajustes": VerticalLayout {
+                    if root.view == "ajustes": ajsv := ScrollView { vertical-stretch: 1; VerticalLayout {
+                        width: ajsv.visible-width - 8px;
                         spacing: 12px;
+                        alignment: start;
                         Text { text: "Privacidade"; color: Theme.text; font-size: 18px; font-weight: 700; }
                         Text { text: "A análise local ignora pastas ocultas e do sistema. A Drippy só recebe a pergunta e o resumo numérico quando você toca em Enviar. As permissões do agente pareado são independentes."; color: Theme.text2; wrap: word-wrap; }
                         HorizontalLayout { alignment: start; Button { text: "Permissões do agente"; clicked => { root.view = "ia"; } } }
@@ -445,14 +468,13 @@ export component AppWindow inherits Window {
                         if root.windows: Text { text: "Modo administrador"; color: Theme.text; font-size: 18px; font-weight: 700; }
                         if root.windows: Text { text: root.admin ? "O Kukylink está rodando como administrador: o Terminal e as operações de arquivo podem mexer em pastas do sistema. Feche e abra o app normalmente para sair desse modo." : "Reabre o Kukylink com permissão de administrador, para mexer em pastas do sistema e abrir o Terminal como administrador. O Windows pede sua confirmação."; color: Theme.text2; wrap: word-wrap; }
                         if root.windows && !root.admin: HorizontalLayout { alignment: start; Button { text: "Reiniciar como administrador"; clicked => { root.restart-admin(); } } }
-                        Rectangle {}
                         if root.windows: Text {text: root.notice; color: Theme.text2; wrap: word-wrap;}
                         HorizontalLayout { alignment: start; LinkButton { text: "Créditos e licenças (Slint sob GPLv3, open-skydive, scrcpy e outros)"; clicked => { root.credits(); } } }
                         HorizontalLayout { spacing: 8px; alignment: start;
-                            Text { text: "Kukylink  0.4.1"; color: Theme.text3; vertical-alignment: center; }
+                            Text { text: "Kukylink  " + root.app-version; color: Theme.text3; vertical-alignment: center; }
                             if root.windows: Button {text: root.available == "" ? "Verificar atualização" : "Instalar " + root.available; primary: true; enabled: !root.checking; clicked => {root.update-app();}}
                         }
-                    }
+                    } }
                     if root.view == "limpar": VerticalLayout {
                         spacing: 10px;
                         Text { text: root.review ? "Confira os caminhos. O espaço só será liberado ao esvaziar a lixeira." : root.summary == "" ? "Encontre cópias idênticas, mesmo com nomes diferentes. Uma cópia de cada grupo fica protegida." : root.summary; wrap: word-wrap; color: Theme.text2; font-size: 15px; }
@@ -541,6 +563,7 @@ export component AppWindow inherits Window {
                             Text { text: root.list-info; font-size: 12px; color: Theme.text3; overflow: elide; }
                         }
                         if root.windows && root.view == "arquivos" && root.search-text == "": Button { text: ">_  Terminal"; clicked => {root.terminal();} }
+                        if root.width < 1060px && root.view != "limpar": Button { text: root.show-panel ? "Ocultar IA" : "IA"; clicked => { root.show-panel = !root.show-panel; } }
                         Rectangle {
                             width: 140px;
                             height: 40px;
@@ -553,7 +576,10 @@ export component AppWindow inherits Window {
                             } }
                         }
                     }
-                    if root.view == "arquivos" && ((root.search-text == "" && root.category == "") || root.selected-count > 0): HorizontalLayout {
+                    if root.view == "arquivos" && ((root.search-text == "" && root.category == "") || root.selected-count > 0): tbsv := ScrollView {
+                        height: tb.preferred-height + 10px;
+                        vertical-stretch: 0;
+                        tb := HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
                         Button { text: "Nova pasta"; clicked => { root.dialog-text = ""; root.dialog = "mkdir"; } }
@@ -562,7 +588,7 @@ export component AppWindow inherits Window {
                         Button { text: root.clipboard-count > 0 ? "Colar (" + root.clipboard-count + ")" : "Colar"; enabled: root.clipboard-count > 0; clicked => { root.do-paste(); } }
                         Button { text: "Renomear"; enabled: root.selected-count == 1; clicked => { root.dialog = "rename"; } }
                         Button { text: "Lixeira"; enabled: root.selected-count > 0; clicked => { root.do-trash(); } }
-                    }
+                    } }
                     if root.view != "ia": ListView {
                         vertical-stretch: 1;
                         for f[i] in root.files: FileItem {
@@ -635,6 +661,10 @@ export component AppWindow inherits Window {
                                         Chip { text: "Desligado"; active: root.admin-mode == "off"; clicked => { root.set-perm("admin", "off"); } }
                                         Chip { text: "Pedir"; active: root.admin-mode == "ask"; clicked => { root.set-perm("admin", "ask"); } }
                                         Chip { text: "Sempre"; active: root.admin-mode == "always"; clicked => { root.set-perm("admin", "always"); } } }
+                                    if root.has-tela: HorizontalLayout { spacing: 12px;
+                                        VerticalLayout { Text { text: "Controle de tela"; color: Theme.text; font-weight: 600; } Text { text: "A IA pode pedir para ver ou controlar a tela. Cada vez você aprova no site, por até 30 minutos; Esc duas vezes para parar."; color: Theme.text3; font-size: 12px; wrap: word-wrap; } }
+                                        Toggle { checked: root.tela-mode == "ask"; toggled(v) => { root.set-perm("tela", v ? "ask" : "off"); } } }
+                                    if root.tela-ativa != "": Text { text: root.tela-ativa; color: #d93025; font-weight: 700; }
                                     Text { text: "As mudanças valem em até 30 segundos e aparecem também no site."; color: Theme.text3; font-size: 12px; }
                                 }
                             }
@@ -667,7 +697,7 @@ export component AppWindow inherits Window {
 
             // ---------- right: the AI ----------
             Rectangle {
-                visible: root.view != "limpar"; width: root.view == "limpar" ? 0px : 308px;
+                visible: root.panel-on; width: root.right-w;
                 background: Theme.side;
                 rsv := ScrollView {
                     VerticalLayout {
@@ -788,6 +818,30 @@ export component AppWindow inherits Window {
             border-radius: 12px;
             background: Theme.text;
             tt := Text { text: root.toast; color: white; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+        }
+    }
+}
+
+// Always-on-top notice while the AI sees or controls the screen.
+export component TelaAviso inherits Window {
+    title: "Kukylink: controle de tela";
+    always-on-top: true;
+    no-frame: true;
+    width: 420px;
+    height: 56px;
+    background: #d93025;
+    in property <bool> controlar;
+    callback parar();
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        Text { text: root.controlar ? "A IA está controlando a tela · Esc 2x para parar" : "A IA está vendo a tela"; color: white; font-size: 14px; font-weight: 700; vertical-alignment: center; wrap: word-wrap; }
+        Rectangle {
+            width: 90px;
+            border-radius: 8px;
+            background: ta.has-hover ? #ffffff : #ffe8e6;
+            Text { text: "Parar"; color: #a50e0e; font-weight: 700; font-size: 14px; }
+            ta := TouchArea { clicked => { root.parar(); } }
         }
     }
 }

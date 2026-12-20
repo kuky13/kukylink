@@ -35,6 +35,10 @@ pub data Ev : Type 0 where
   stop : ℕ → Ev
   cap_off : Ev
   cap_on : Ev
+  -- the owner opens a session from the dashboard (startTelaOwner); the device reports that the person stopped (tela_stop)
+  own_ver : Ev
+  own_ctl : Ev
+  dev_stop : Ev
 
 unfoldable pub on_req_ver : Cap → Sess → Sess → Sess
 on_req_ver off s p = p
@@ -47,6 +51,11 @@ on_req_ctl off s p = p
 on_req_ctl ask none p = controlar
 on_req_ctl ask ver p = controlar
 on_req_ctl ask controlar p = p
+
+-- the dashboard opens a session only where the device allows it
+unfoldable pub on_own : Cap → Sess → Sess → Sess
+on_own off m s = s
+on_own ask m s = m
 
 -- approving a pending request opens a session of that mode; with nothing pending it changes nothing
 unfoldable pub granted : Sess → Sess → Sess
@@ -63,6 +72,9 @@ step t pause = record t { sess = none; pend = none }
 step t (stop u) = cond (eqb u t.owner) (record t { sess = none }) t
 step t cap_off = record t { cap = off }
 step t cap_on = record t { cap = ask }
+step t own_ver = record t { sess = on_own t.cap ver t.sess }
+step t own_ctl = record t { sess = on_own t.cap controlar t.sess }
+step t dev_stop = record t { sess = none }
 
 unfoldable pub run : T → List Ev → T
 run t [] = t
@@ -127,6 +139,15 @@ pub pause_ends : (t : T) → (step t pause).sess ≡ none
 unfolding step
 pause_ends t = refl
 
+pub device_stop_ends : (t : T) → (step t dev_stop).sess ≡ none
+unfolding step
+device_stop_ends t = refl
+
+-- Turned off on the device, the dashboard cannot open a session either.
+pub own_needs_device : (t : T) → t.cap ≡ off → (step t own_ctl).sess ≡ t.sess
+unfolding step on_own
+own_needs_device t h = grind_qf
+
 pub owner_stop_ends : (t : T) → (step t (stop t.owner)).sess ≡ none
 unfolding step
 owner_stop_ends t = grind_qf
@@ -149,6 +170,9 @@ approves o pause = false
 approves o (stop u) = false
 approves o cap_off = false
 approves o cap_on = false
+approves o own_ver = true
+approves o own_ctl = true
+approves o dev_stop = false
 
 pub approved_by : ℕ → List Ev → Bool
 approved_by o [] = false
@@ -174,6 +198,9 @@ step_keeps_closed t (stop u) h a = go (eqb u t.owner) refl
     go false e = (rw e h, rw e refl)
 step_keeps_closed t cap_off h a = (h, refl)
 step_keeps_closed t cap_on h a = (h, refl)
+step_keeps_closed t own_ver h a = absurd (grind_qf)
+step_keeps_closed t own_ctl h a = absurd (grind_qf)
+step_keeps_closed t dev_stop h a = (refl, refl)
 
 -- The central rule: starting with no session, the AI sees the screen at the end only if the owner approved
 -- somewhere in the sequence, however requests, refusals, pauses, stops and switches mix.
