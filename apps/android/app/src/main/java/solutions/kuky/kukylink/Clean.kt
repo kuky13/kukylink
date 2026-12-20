@@ -116,7 +116,7 @@ fun CleanScreen() {
                 if (!review) Card {
                     Text("Pergunte à Drippy", fontWeight = FontWeight.Bold, color = K.accentText, fontSize = 19.sp)
                     Text("Envia sua pergunta e o resumo numérico ao servidor. Fotos e caminhos ficam aqui.", color = K.text2)
-                    OutlinedTextField(question, {question = it.take(160)}, modifier = Modifier.fillMaxWidth(), placeholder = {Text("O que vale a pena limpar?")}, shape = RoundedCornerShape(18.dp))
+                    OutlinedTextField(question, {question = it.take(160)}, modifier = Modifier.fillMaxWidth(), placeholder = {Text("O que vale a pena limpar?")}, shape = RoundedCornerShape(4.dp))
                     Btn("Enviar à Drippy", enabled = !busy) {act("ask")}
                     if (report.optString("reply").isNotBlank()) Text(report.optString("reply"), color = K.text)
                 }

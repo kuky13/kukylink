@@ -1,5 +1,5 @@
-// Kukylink desktop (Windows and Linux). Clean and simple: white, one orange accent, almost no borders,
-// a big search bar on top of every file screen. Left: places. Center: files. Right: the AI.
+// Kukylink desktop (Windows and Linux). Left: the places of this computer, with a copper bar on the ones the AI can reach.
+// Center: files. Right: what the AI is doing here, in a big word, and today's log.
 import { ListView, ScrollView, LineEdit } from "std-widgets.slint";
 
 export struct FileRow { name: string, path: string, is-dir: bool, size: string, date: string, ext: string, ai: bool, selected: bool, sub: string }
@@ -9,34 +9,51 @@ export struct CerLinha { quem: string, texto: string }
 export struct OpRow { label: string, progress: float, state: string }
 
 export struct CopyRow { idx:int, file:string, keep:string, size:string, chosen:bool, photo:bool }
+// Colors come from what Kukylink is: a copper link between this computer and the AI.
+// Copper means "the AI reaches here / is working"; dull copper means it is off. The ground is the dark green of a circuit board,
+// or a pale cool gray in the light theme. Text colors keep at least 4.5:1 contrast on their grounds.
 global Theme {
     in-out property <bool> dark;
-    out property <color> glass: dark ? #312f34ca : #ffffffcf;
-    out property <color> edge: dark ? #ffffff26 : #e9ddd4;
+    out property <color> glass: dark ? #161e1b : #ffffff;
+    out property <color> edge: dark ? #2f3c36 : #c9d3cd;
 
-    out property <color> bg: dark ? #19181b : #ffffff;
-    out property <color> side: dark ? #222126 : #fafaf9;
-    out property <color> text: dark ? #fcfaf9 : #1c1917;
-    out property <color> text2: dark ? #dad6d3 : #57534e;
-    out property <color> text3: dark ? #b8b2ae : #78716c;
-    out property <color> fill: dark ? #333137 : #f5f5f4;
-    out property <color> fill2: dark ? #49464c : #e7e5e4;
-    out property <color> accent: #ea580c;
-    out property <color> accent-text: dark ? #ffab76 : #c2410c;
-    out property <color> tint: dark ? #482c21 : #fff7ed;
-    out property <color> ok: dark ? #4ade80 : #16a34a;
+    out property <color> bg: dark ? #101614 : #f4f6f4;
+    out property <color> side: dark ? #161e1b : #e9eeea;
+    out property <color> text: dark ? #eef2ef : #14201b;
+    out property <color> text2: dark ? #bac5bf : #3d4c45;
+    out property <color> text3: dark ? #93a199 : #56655e;
+    out property <color> fill: dark ? #1f2925 : #dfe5e1;
+    out property <color> fill2: dark ? #2c3833 : #cfd8d2;
+    out property <color> accent: dark ? #d9782f : #b4561a;
+    out property <color> accent-text: dark ? #f0a060 : #8f4011;
+    out property <color> press: #b4561a;
+    out property <color> press-hover: #95440f;
+    out property <color> dull: dark ? #6d6157 : #9c8f84;
+    out property <color> tint: dark ? #2a1f16 : #f3dfcc;
+    out property <color> ok: dark ? #5fd08a : #1d7a43;
+    out property <color> danger: dark ? #ff8a7a : #b3261e;
+    out property <color> focus: dark ? #f0a060 : #14201b;
 }
 
+// Every pressable thing below is a FocusScope: Tab reaches it, Enter or Space presses it, screen readers read its label.
+// Clicking does not take the keyboard focus away from the file list.
 component Button inherits Rectangle {
     in property <string> text;
+    in property <string> hint;
     in property <bool> primary;
     in property <bool> enabled: true;
     in property <length> pad: 14px;
     callback clicked;
-    height: 40px;
+    height: 38px;
     min-width: label.preferred-width + 2 * pad;
-    border-radius: 16px;
-    background: !enabled ? Theme.fill : primary ? (ta.has-hover ? #b84109 : #cf4b09) : (ta.has-hover ? Theme.fill2 : Theme.fill);
+    border-radius: 4px;
+    background: !enabled ? Theme.fill : primary ? (ta.has-hover ? Theme.press-hover : Theme.press) : (ta.has-hover ? Theme.fill2 : Theme.fill);
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    accessible-role: button;
+    accessible-label: hint != "" ? hint : text;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
     label := Text {
         text: root.text;
         color: !enabled ? Theme.text3 : primary ? white : Theme.text;
@@ -44,69 +61,109 @@ component Button inherits Rectangle {
         font-weight: 600;
         horizontal-alignment: center;
         vertical-alignment: center;
+        accessible-role: none;
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            return reject;
+        }
     }
     ta := TouchArea {
-        mouse-cursor: pointer;
+        mouse-cursor: root.enabled ? pointer : default;
         clicked => { if (root.enabled) { root.clicked(); } }
     }
 }
 
 component LinkButton inherits Rectangle {
     in property <string> text;
+    in property <string> hint;
     callback clicked;
     height: 32px;
     min-width: t.preferred-width + 16px;
-    border-radius: 8px;
+    border-radius: 3px;
     background: ta.has-hover ? Theme.tint : transparent;
-    t := Text { text: root.text; color: Theme.accent-text; font-size: 13px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    accessible-role: button;
+    accessible-label: hint != "" ? hint : text;
+    accessible-action-default => { root.clicked(); }
+    t := Text { text: root.text; color: Theme.accent-text; font-size: 13px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+    fs := FocusScope { focus-on-click: false; key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; } return reject; } }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// A choice among a few: the chosen one gets a copper underline, like a tab, not a pill.
 component Chip inherits Rectangle {
     in property <string> text;
     in property <bool> active;
     callback clicked;
     height: 34px;
-    min-width: t.preferred-width + 24px;
-    border-radius: 17px;
-    background: active ? Theme.tint : ta.has-hover ? Theme.fill2 : Theme.fill;
-    t := Text { text: root.text; color: active ? Theme.accent-text : Theme.text2; font-size: 13px; font-weight: active ? 600 : 400; horizontal-alignment: center; vertical-alignment: center; }
+    min-width: t.preferred-width + 20px;
+    background: ta.has-hover && !active ? Theme.fill : transparent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: active;
+    accessible-action-default => { root.clicked(); }
+    t := Text { text: root.text; color: active ? Theme.text : Theme.text2; font-size: 13px; font-weight: active ? 700 : 400; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+    Rectangle { y: parent.height - 3px; height: 3px; x: 6px; width: parent.width - 12px; background: active ? Theme.accent : transparent; }
+    fs := FocusScope { focus-on-click: false; key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; } return reject; } }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// On/off switch with the words written on it, so the state is not told by color alone.
 component Toggle inherits Rectangle {
     in-out property <bool> checked;
+    in property <string> label;
     callback toggled(bool);
-    width: 44px;
-    height: 26px;
-    border-radius: 13px;
-    background: checked ? Theme.accent : Theme.fill2;
+    width: 64px;
+    height: 28px;
+    border-radius: 3px;
+    background: checked ? Theme.press : Theme.fill2;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { root.checked = !root.checked; root.toggled(root.checked); }
+    Text { x: root.checked ? 8px : root.width - self.width - 8px; text: root.checked ? "sim" : "não"; font-size: 11px; font-weight: 700;
+        color: root.checked ? white : Theme.text2; vertical-alignment: center; height: parent.height; accessible-role: none; }
     Rectangle {
-        x: root.checked ? root.width - self.width - 3px : 3px;
-        y: 3px;
+        x: root.checked ? root.width - self.width - 4px : 4px;
+        y: 4px;
         width: 20px;
         height: 20px;
-        border-radius: 16px;
-        background: white;
+        border-radius: 2px;
+        background: root.checked ? white : Theme.text3;
         animate x { duration: 120ms; }
     }
+    fs := FocusScope { focus-on-click: false; key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.checked = !root.checked; root.toggled(root.checked); return accept; } return reject; } }
     TouchArea { mouse-cursor: pointer; clicked => { root.checked = !root.checked; root.toggled(root.checked); } }
 }
 
 component FileIcon inherits Rectangle {
     in property <bool> is-dir;
     in property <string> ext;
-    width: 36px;
-    height: 36px;
-    border-radius: 9px;
-    background: is-dir ? Theme.tint : Theme.fill;
+    width: 34px;
+    height: 34px;
+    border-radius: 3px;
+    background: is-dir ? transparent : Theme.fill;
+    border-width: is-dir ? 0px : 1px;
+    border-color: Theme.edge;
+    accessible-role: none;
     if is-dir: Path {
-        width: 20px;
-        height: 16px;
+        width: 24px;
+        height: 19px;
         fill: Theme.accent;
         viewbox-width: 20;
         viewbox-height: 16;
-        commands: "M0 2 Q0 0 2 0 L7 0 L9 2 L18 2 Q20 2 20 4 L20 14 Q20 16 18 16 L2 16 Q0 16 0 14 Z";
+        commands: "M0 1 L7 1 L9 3 L20 3 L20 16 L0 16 Z";
     }
     if !is-dir: Text {
         text: ext;
@@ -121,33 +178,36 @@ component FileIcon inherits Rectangle {
 component SearchBar inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <string> placeholder;
+    in property <string> label;
     callback edited(string);
     callback accepted(string);
     public function focus-input() { input.focus(); }
-    height: 48px;
-    border-radius: 24px;
+    height: 44px;
+    border-radius: 4px;
     background: Theme.glass;
     border-width: input.has-focus ? 2px : 1px;
     border-color: input.has-focus ? Theme.accent : Theme.edge;
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 12px;
+        padding-left: 14px;
+        padding-right: 10px;
         spacing: 10px;
         VerticalLayout { alignment: center; Path {
-            width: 18px;
-            height: 18px;
-            stroke: Theme.text3;
+            width: 16px;
+            height: 16px;
+            stroke: Theme.text2;
             stroke-width: 2px;
             viewbox-width: 18;
             viewbox-height: 18;
             commands: "M7.5 1.5 A6 6 0 1 1 7.49 1.5 Z M12 12 L16.5 16.5";
+            accessible-role: none;
         } }
         Rectangle {
             input := TextInput {
-                font-size: 16px;
+                font-size: 15px;
                 color: Theme.text;
                 vertical-alignment: center;
                 single-line: true;
+                accessible-label: root.label != "" ? root.label : root.placeholder;
                 edited => { root.edited(self.text); }
                 accepted => { root.accepted(self.text); }
             }
@@ -155,38 +215,38 @@ component SearchBar inherits Rectangle {
                 x: 0;
                 text: root.placeholder;
                 color: Theme.text3;
-                font-size: 16px;
+                font-size: 15px;
                 vertical-alignment: center;
                 height: parent.height;
+                accessible-role: none;
             }
         }
-        if input.text != "": Rectangle {
-            width: 28px;
-            Text { text: "×"; font-size: 20px; color: Theme.text3; horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea { mouse-cursor: pointer; clicked => { input.text = ""; root.edited(""); } }
-        }
+        if input.text != "": LinkButton { text: "limpar"; hint: "Limpar a busca"; y: (parent.height - self.height) / 2; clicked => { input.text = ""; root.edited(""); } }
     }
 }
 
+// A place in the left column. A copper bar on the left marks the places the AI can reach.
 component NavRow inherits Rectangle {
     in property <string> label;
     in property <string> kind;
     in property <bool> active;
     callback clicked;
-    height: 40px;
-    border-radius: 16px;
-    background: active ? Theme.tint : ta.has-hover ? Theme.fill : transparent;
+    height: 36px;
+    background: active ? Theme.fill : ta.has-hover ? Theme.fill : transparent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    accessible-role: button;
+    accessible-label: kind == "ai" ? label + ", a IA pode mexer aqui" : label;
+    accessible-checkable: true;
+    accessible-checked: active;
+    accessible-action-default => { root.clicked(); }
+    Rectangle { x: 0; width: 3px; background: kind == "ai" ? Theme.accent : active ? Theme.text : transparent; }
     HorizontalLayout {
-        padding-left: 12px;
-        spacing: 10px;
-        VerticalLayout { alignment: center; Rectangle {
-            width: 8px;
-            height: 8px;
-            border-radius: 4px;
-            background: kind == "trash" ? Theme.text3 : kind == "ai" ? Theme.accent : kind == "disk" ? Theme.text2 : Theme.fill2;
-        } }
-        Text { text: label; color: active ? Theme.text : Theme.text2; font-size: 14px; font-weight: active ? 600 : 400; vertical-alignment: center; overflow: elide; }
+        padding-left: 16px;
+        padding-right: 8px;
+        Text { text: label; color: active ? Theme.text : Theme.text2; font-size: 14px; font-weight: active ? 700 : 400; vertical-alignment: center; overflow: elide; accessible-role: none; }
     }
+    fs := FocusScope { focus-on-click: false; key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; } return reject; } }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
@@ -197,9 +257,15 @@ component FileItem inherits Rectangle {
     callback open;
     callback restore;
     callback purge;
-    height: 56px;
-    border-radius: 16px;
+    height: 50px;
     background: entry.selected ? Theme.tint : ta.has-hover ? Theme.side : transparent;
+    accessible-role: list-item;
+    accessible-label: (entry.is-dir ? "Pasta " : "Arquivo ") + entry.name + (entry.size != "" ? ", " + entry.size : "") + (entry.date != "" ? ", " + entry.date : "") + (entry.ai ? ", mexido pela IA" : "");
+    accessible-checkable: true;
+    accessible-checked: entry.selected;
+    accessible-action-default => { root.open(); }
+    Rectangle { x: 0; width: 3px; background: entry.selected ? Theme.accent : transparent; }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.fill; }
     ta := TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.pressed(e.modifiers.control); }
@@ -207,7 +273,7 @@ component FileItem inherits Rectangle {
         double-clicked => { root.open(); }
     }
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: 14px;
         padding-right: 12px;
         spacing: 14px;
         alignment: stretch;
@@ -217,32 +283,27 @@ component FileItem inherits Rectangle {
             spacing: 2px;
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: entry.name; color: Theme.text; font-size: 14px; overflow: elide; vertical-alignment: center; }
-                if entry.ai: Rectangle {
-                    height: 20px;
-                    width: b.preferred-width + 14px;
-                    border-radius: 16px;
-                    background: Theme.tint;
-                    b := Text { text: "editado pela IA"; color: Theme.accent-text; font-size: 11px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
-                }
+                Text { text: entry.name; color: Theme.text; font-size: 14px; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                if entry.ai: Text { text: "a IA mexeu"; color: Theme.accent-text; font-size: 11px; font-weight: 700; vertical-alignment: center; accessible-role: none; }
             }
-            if entry.sub != "": Text { text: entry.sub; color: Theme.text3; font-size: 12px; overflow: elide; }
+            if entry.sub != "": Text { text: entry.sub; color: Theme.text3; font-size: 12px; overflow: elide; accessible-role: none; }
         }
-        Text { text: entry.size; color: Theme.text3; font-size: 13px; width: 84px; horizontal-alignment: right; vertical-alignment: center; }
-        Text { text: entry.date; color: Theme.text3; font-size: 13px; width: 120px; horizontal-alignment: right; vertical-alignment: center; }
+        Text { text: entry.size; color: Theme.text3; font-size: 13px; width: 84px; horizontal-alignment: right; vertical-alignment: center; font-family: "Consolas"; accessible-role: none; }
+        Text { text: entry.date; color: Theme.text3; font-size: 13px; width: 120px; horizontal-alignment: right; vertical-alignment: center; accessible-role: none; }
         if trash-mode: HorizontalLayout {
             spacing: 6px;
-            padding-top: 12px;
-            padding-bottom: 12px;
-            LinkButton { text: "Restaurar"; clicked => { root.restore(); } }
-            LinkButton { text: "Apagar de vez"; clicked => { root.purge(); } }
+            padding-top: 9px;
+            padding-bottom: 9px;
+            LinkButton { text: "Restaurar"; hint: "Restaurar " + entry.name; clicked => { root.restore(); } }
+            LinkButton { text: "Apagar de vez"; hint: "Apagar de vez " + entry.name; clicked => { root.purge(); } }
         }
     }
 }
 
+// A section: no box around it, just a rule on top and a small title.
 component Card inherits Rectangle {
-    background: Theme.side;
-    border-radius: 14px;
+    background: transparent;
+    Rectangle { y: 0; height: 1px; background: Theme.edge; }
 }
 
 export component AppWindow inherits Window {
@@ -403,20 +464,19 @@ export component AppWindow inherits Window {
             // ---------- left: places ----------
             Rectangle {
                 width: root.left-w;
-                background: @linear-gradient(160deg, Theme.tint, Theme.side 45%, Theme.side);
+                background: Theme.side;
                 VerticalLayout {
-                    padding: 16px;
-                    padding-top: 20px;
-                    spacing: 4px;
+                    padding: 0px;
+                    padding-top: 18px;
+                    padding-bottom: 12px;
+                    spacing: 2px;
                     HorizontalLayout {
-                        padding-left: 12px;
-                        padding-bottom: 16px;
+                        padding-left: 16px;
+                        padding-bottom: 14px;
                         spacing: 8px;
-                        Image { width: 30px; height: 30px; source: @image-url("../../assets/logo.png"); }
-                        Text { text: "kukylink"; color: Theme.text; font-size: 18px; font-weight: 700; vertical-alignment: center; }
+                        Image { width: 26px; height: 26px; source: @image-url("../../assets/logo.png"); accessible-role: none; }
+                        Text { text: "kukylink"; color: Theme.text; font-size: 17px; font-weight: 700; vertical-alignment: center; }
                     }
-                    NavRow { label: "Limpeza inteligente"; kind: "ai"; active: root.view == "limpar"; clicked => { root.view = "limpar"; } }
-                    NavRow { label: "Configurações"; kind: "disk"; active: root.view == "ajustes"; clicked => { root.view = "ajustes"; } }
                     places := ScrollView { VerticalLayout { width: places.visible-width; alignment: start;
                     for n in root.nav: NavRow {
                         label: n.label;
@@ -424,21 +484,27 @@ export component AppWindow inherits Window {
                         active: (n.kind == "trash" && root.view == "lixeira") || (n.kind != "trash" && root.view == "arquivos" && n.path == root.current-path && root.search-text == "");
                         clicked => { root.navigate(n.path); }
                     } } }
+                    Rectangle { height: 1px; background: Theme.edge; }
+                    NavRow { label: "Achar cópias repetidas"; kind: "tool"; active: root.view == "limpar"; clicked => { root.view = "limpar"; } }
+                    NavRow { label: "Ajustes"; kind: "tool"; active: root.view == "ajustes"; clicked => { root.view = "ajustes"; } }
                     Rectangle {
-                        height: 56px;
-                        border-radius: 12px;
-                        background: root.view == "ia" ? Theme.fill2 : sa.has-hover ? Theme.fill : Theme.bg;
-                        HorizontalLayout {
-                            padding-left: 14px;
-                            spacing: 10px;
-                            VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 5px;
-                                background: root.connected ? Theme.ok : root.paused ? Theme.accent : Theme.text3; } }
-                            VerticalLayout {
-                                alignment: center;
-                                Text { text: root.ai-status; font-size: 14px; font-weight: 600; color: Theme.text; }
-                                Text { text: root.paired ? root.device-name : "Toque para conectar"; font-size: 12px; color: Theme.text3; overflow: elide; }
-                            }
+                        height: 74px;
+                        background: root.view == "ia" ? Theme.fill : sa.has-hover ? Theme.fill : transparent;
+                        border-width: safs.has-focus ? 2px : 0px;
+                        border-color: Theme.focus;
+                        accessible-role: button;
+                        accessible-label: "IA: " + root.ai-status + ". Abrir permissões e conexão";
+                        accessible-action-default => { root.view = "ia"; }
+                        Rectangle { x: 0; width: 3px; background: root.connected ? Theme.accent : Theme.dull; }
+                        VerticalLayout {
+                            padding-left: 16px;
+                            padding-right: 10px;
+                            alignment: center;
+                            Text { text: "a IA aqui"; font-size: 11px; color: Theme.text3; accessible-role: none; }
+                            Text { text: root.ai-status; font-size: 17px; font-weight: 800; color: root.connected ? Theme.accent-text : Theme.text2; accessible-role: none; }
+                            Text { text: root.paired ? root.device-name : "toque para ligar"; font-size: 12px; color: Theme.text3; overflow: elide; accessible-role: none; }
                         }
+                        safs := FocusScope { focus-on-click: false; key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.view = "ia"; return accept; } return reject; } }
                         sa := TouchArea { mouse-cursor: pointer; clicked => { root.view = "ia"; } }
                     }
                 }
@@ -446,31 +512,31 @@ export component AppWindow inherits Window {
 
             if root.special: Rectangle {
                 width: root.width - root.left-w - root.right-w;
-                background: @linear-gradient(145deg, Theme.tint, Theme.bg 60%, Theme.side);
+                background: Theme.bg;
                 VerticalLayout {
                     padding: 26px;
                     spacing: 14px;
-                    Text { text: root.view == "ajustes" ? "Configurações" : root.review ? "Revisar seleção" : "Limpeza inteligente"; color: Theme.text; font-size: 28px; font-weight: 800; }
+                    Text { text: root.view == "ajustes" ? "Ajustes" : root.review ? "Confira antes de mover" : "Cópias repetidas"; color: Theme.text; font-size: 30px; font-weight: 800; accessible-role: text; }
                     if root.view == "ajustes": Rectangle {
-                        height: 86px; background: Theme.glass; border-radius: 22px; border-width: 1px; border-color: Theme.edge;
+                        height: 86px; background: Theme.glass; border-radius: 4px; border-width: 1px; border-color: Theme.edge;
                         HorizontalLayout { padding: 20px;
                             VerticalLayout {
                                 Text { text: "Tema escuro"; font-size: 17px; color: Theme.text; font-weight: 700; }
-                                Text { text: "Aplicar em todas as telas do Kukylink"; color: Theme.text2; }
+                                Text { text: "Fundo verde-escuro em vez de cinza-claro"; color: Theme.text2; }
                             }
-                            VerticalLayout { alignment: center; Toggle { checked: root.dark; toggled(v) => { root.dark = v; root.save-prefs(); } } }
+                            VerticalLayout { alignment: center; Toggle { label: "Tema escuro"; checked: root.dark; toggled(v) => { root.dark = v; root.save-prefs(); } } }
                         }
                     }
                     if !root.review || root.view == "ajustes": Rectangle {
-                        height: 124px; border-radius: 22px; background: Theme.glass; border-color: Theme.edge; border-width: 1px;
+                        height: 124px; border-radius: 4px; background: Theme.glass; border-color: Theme.edge; border-width: 1px;
                         VerticalLayout { padding: 18px; spacing: 12px;
-                            Text { text: "Próxima análise  /  Pasta pessoal"; color: Theme.text; font-weight: 700; font-size: 16px; }
+                            Text { text: root.view == "ajustes" ? "Onde procurar cópias repetidas" : "Procurar na pasta pessoal"; color: Theme.text; font-weight: 700; font-size: 16px; }
                             HorizontalLayout { spacing: 6px; alignment: start;
                                 for choice in [{key:"todos",label:"Tudo"},{key:"imagens",label:"Fotos"},{key:"videos",label:"Vídeos"},{key:"documentos",label:"Documentos"}]: Chip {
                                     text: choice.label; active: root.scope == choice.key;
                                     clicked => { root.scope = choice.key; root.save-prefs(); }
                                 }
-                                if root.view == "limpar": Button { primary: true; text: root.scanning ? "Cancelar" : "Analisar"; enabled: !root.busy || root.scanning; clicked => { root.showing = false; root.clean(root.scanning ? "cancel" : "scan",0); } }
+                                if root.view == "limpar": Button { primary: true; text: root.scanning ? "Parar" : "Procurar cópias"; enabled: !root.busy || root.scanning; clicked => { root.showing = false; root.clean(root.scanning ? "cancel" : "scan",0); } }
                             }
                         }
                     }
@@ -479,16 +545,16 @@ export component AppWindow inherits Window {
                         spacing: 12px;
                         alignment: start;
                         Text { text: "Privacidade"; color: Theme.text; font-size: 18px; font-weight: 700; }
-                        Text { text: "A análise local ignora pastas ocultas e do sistema. A Drippy só recebe a pergunta e o resumo numérico quando você toca em Enviar. As permissões do agente pareado são independentes."; color: Theme.text2; wrap: word-wrap; }
-                        HorizontalLayout { alignment: start; Button { text: "Permissões do agente"; clicked => { root.view = "ia"; } } }
+                        Text { text: "A procura por cópias roda só neste computador e pula pastas ocultas e do sistema. A Drippy recebe a sua pergunta e a contagem de arquivos, nunca os nomes, e só quando você toca em Enviar."; color: Theme.text2; wrap: word-wrap; }
+                        HorizontalLayout { alignment: start; Button { text: "O que a IA pode fazer"; clicked => { root.view = "ia"; } } }
                         if root.has-easydex: Text { text: "EasyDex: o DeX do celular no PC"; color: Theme.text; font-size: 18px; font-weight: 700; }
-                        if root.has-easydex: Text { text: "Mostra a área de trabalho do Samsung DeX do seu Galaxy numa janela, com mouse, teclado, som, copiar e colar nos dois sentidos e arrastar arquivos para enviar ao celular. Os dois precisam estar no mesmo Wi-Fi; na primeira vez, pareie com o código da Depuração sem fio."; color: Theme.text2; wrap: word-wrap; }
+                        if root.has-easydex: Text { text: "Abre a tela do DeX do seu Galaxy numa janela daqui. Mouse, teclado e som passam junto, e dá para arrastar um arquivo para mandar ao celular. Os dois no mesmo Wi-Fi. Na primeira vez, use o código da Depuração sem fio do celular."; color: Theme.text2; wrap: word-wrap; }
                         if root.has-easydex: HorizontalLayout { alignment: start; Button { text: "Abrir EasyDex"; primary: true; clicked => { root.easydex(); } } }
                         if root.windows: Text { text: "Modo administrador"; color: Theme.text; font-size: 18px; font-weight: 700; }
-                        if root.windows: Text { text: root.admin ? "O Kukylink está rodando como administrador: o Terminal e as operações de arquivo podem mexer em pastas do sistema. Feche e abra o app normalmente para sair desse modo." : "Reabre o Kukylink com permissão de administrador, para mexer em pastas do sistema e abrir o Terminal como administrador. O Windows pede sua confirmação."; color: Theme.text2; wrap: word-wrap; }
-                        if root.windows && !root.admin: HorizontalLayout { alignment: start; Button { text: "Reiniciar como administrador"; clicked => { root.restart-admin(); } } }
+                        if root.windows: Text { text: root.admin ? "Aberto como administrador agora. O Terminal e as cópias podem mexer em pastas do sistema. Para sair, feche e abra o app do jeito normal." : "Abre o app de novo como administrador, para mexer em pastas como Arquivos de Programas. O Windows pergunta antes."; color: Theme.text2; wrap: word-wrap; }
+                        if root.windows && !root.admin: HorizontalLayout { alignment: start; Button { text: "Abrir como administrador"; clicked => { root.restart-admin(); } } }
                         if root.windows: Text {text: root.notice; color: Theme.text2; wrap: word-wrap;}
-                        HorizontalLayout { alignment: start; LinkButton { text: "Créditos e licenças (Slint sob GPLv3, open-skydive, scrcpy e outros)"; clicked => { root.credits(); } } }
+                        HorizontalLayout { alignment: start; LinkButton { text: "Créditos e licenças"; hint: "Créditos e licenças: Slint (GPLv3), open-skydive, scrcpy e outros"; clicked => { root.credits(); } } }
                         HorizontalLayout { spacing: 8px; alignment: start;
                             Text { text: "Kukylink  " + root.app-version; color: Theme.text3; vertical-alignment: center; }
                             if root.windows: Button {text: root.available == "" ? "Verificar atualização" : "Instalar " + root.available; primary: true; enabled: !root.checking; clicked => {root.update-app();}}
@@ -496,7 +562,7 @@ export component AppWindow inherits Window {
                     } }
                     if root.view == "limpar": VerticalLayout {
                         spacing: 10px;
-                        Text { text: root.review ? "Confira os caminhos. O espaço só será liberado ao esvaziar a lixeira." : root.summary == "" ? "Encontre cópias idênticas, mesmo com nomes diferentes. Uma cópia de cada grupo fica protegida." : root.summary; wrap: word-wrap; color: Theme.text2; font-size: 15px; }
+                        Text { text: root.review ? "Os arquivos vão para a lixeira. O espaço só volta quando você esvaziar a lixeira." : root.summary == "" ? "Acha arquivos com o mesmo conteúdo, mesmo com nomes diferentes. Em cada grupo, um fica guardado e não aparece para apagar." : root.summary; wrap: word-wrap; color: Theme.text2; font-size: 15px; }
                         if !root.review && root.copies.length > 0: HorizontalLayout { alignment: start;
                             LinkButton { text: "Selecionar tudo"; clicked => { root.clean("all",0); } }
                             LinkButton { text: "Desmarcar"; clicked => { root.clean("none",0); } }
@@ -505,17 +571,17 @@ export component AppWindow inherits Window {
                             for row in root.copies: Rectangle {
                                 height: content.preferred-height + 12px;
                                 Rectangle {
-                                    height: parent.height - 8px; background: row.chosen ? Theme.tint : @linear-gradient(135deg, Theme.glass, Theme.side); border-radius: 16px; border-color: row.chosen ? Theme.accent : Theme.edge; border-width: 1px;
+                                    height: parent.height - 8px; background: row.chosen ? Theme.tint : Theme.side; border-radius: 3px; border-color: row.chosen ? Theme.accent : Theme.edge; border-width: 1px;
                                     content := VerticalLayout {
                                         padding: 14px; spacing: 5px;
                                         HorizontalLayout { spacing: 12px;
                                             Text { text: row.size; color: Theme.accent-text; font-weight: 700; vertical-alignment: center; }
                                             if row.photo: LinkButton { text: "Ver foto"; clicked => { root.preview-photo(row.file); } }
                                             if !root.review: LinkButton { text: "Trocar cópia"; clicked => { root.clean("swap",row.idx); } }
-                                            if !root.review: Chip { text: row.chosen ? "Selecionado" : "Selecionar"; active: row.chosen; clicked => { root.clean("toggle",row.idx); } }
+                                            if !root.review: Chip { text: row.chosen ? "Vai sair" : "Marcar"; active: row.chosen; clicked => { root.clean("toggle",row.idx); } }
                                         }
-                                        Text { text: "Mover   " + row.file; wrap: char-wrap; color: Theme.text; }
-                                        Text { text: "Manter   " + row.keep; wrap: char-wrap; color: Theme.text2; }
+                                        Text { text: "sai:   " + row.file; wrap: char-wrap; color: Theme.text; font-family: "Consolas"; font-size: 13px; }
+                                        Text { text: "fica:  " + row.keep; wrap: char-wrap; color: Theme.text2; font-family: "Consolas"; font-size: 13px; }
                                     }
                                 }
                             }
@@ -528,19 +594,12 @@ export component AppWindow inherits Window {
                 }
             }
             if root.view == "limpar": Rectangle {
-                width: 308px; background: @linear-gradient(150deg, Theme.tint, Theme.side 32%, Theme.side);
+                width: 308px; background: Theme.side;
                 VerticalLayout { padding: 20px; spacing: 14px;
-                    Rectangle {
-                        height: 78px; border-radius: 24px; background: @linear-gradient(135deg, Theme.glass, Theme.tint);
-                        border-color: Theme.edge; border-width: 1px;
-                        Rectangle { x: 16px; width: 44px; height: 44px; border-radius: 22px; background: @linear-gradient(150deg,#ffb05e,#ea580c 66%,#be4408);
-                            Path { width: 26px; height: 26px; viewbox-width: 24; viewbox-height: 24; fill: white;
-                                commands: "M10 2 Q11 12 21 13 Q11 14 10 24 Q9 14 0 13 Q9 12 10 2 M19 0 Q19 5 24 5 Q19 6 19 10 Q18 6 14 5 Q18 5 19 0"; }
-                        }
-                        Text { x: 74px; text: "Drippy"; font-size: 22px; font-weight: 800; color: Theme.accent-text; } }
-                    Text { text: "Só a pergunta e o resumo numérico vão ao servidor. Os arquivos e caminhos ficam aqui."; color: Theme.text2; wrap: word-wrap; }
-                    SearchBar { placeholder: "O que posso limpar?"; text <=> root.question; }
-                    Button { text: "Enviar à Drippy"; enabled: !root.busy && !root.review; clicked => { root.clean("ask",0); } }
+                    Text { text: "Perguntar à Drippy"; font-size: 22px; font-weight: 800; color: Theme.text; }
+                    Text { text: "Vai só a pergunta e a contagem. Nomes e caminhos ficam neste computador."; color: Theme.text2; wrap: word-wrap; }
+                    SearchBar { placeholder: "Ex.: dá para apagar os vídeos de 2023?"; label: "Pergunta para a Drippy"; text <=> root.question; }
+                    Button { text: "Enviar"; enabled: !root.busy && !root.review; clicked => { root.clean("ask",0); } }
                     if root.showing: Image { source: root.preview; height: 184px; image-fit: contain; }
                     if root.showing: LinkButton { text: "Fechar prévia"; clicked => { root.showing = false; } }
                     answers := ScrollView {
@@ -550,14 +609,15 @@ export component AppWindow inherits Window {
             }
             // ---------- center ----------
             Rectangle {
-                visible: !root.special; width: root.special ? 0px : root.width - 544px;
-                background: @linear-gradient(155deg, Theme.side, Theme.bg 35%, Theme.bg);
+                visible: !root.special; width: root.special ? 0px : root.width - root.left-w - root.right-w;
+                background: Theme.bg;
                 VerticalLayout {
                     padding: 20px;
                     padding-bottom: 12px;
                     spacing: 14px;
                     search := SearchBar {
-                        placeholder: "Buscar em todo o computador   (Ctrl K)";
+                        placeholder: "Buscar pelo nome em todos os discos   (Ctrl K)";
+                        label: "Buscar arquivos pelo nome";
                         text <=> root.search-text;
                         edited(t) => { root.search-edited(t); }
                     }
@@ -574,25 +634,19 @@ export component AppWindow inherits Window {
                     }
                     if root.view != "ia": HorizontalLayout {
                         spacing: 10px;
-                        if root.view == "arquivos" && root.search-text == "" && root.category == "": Button { text: "‹"; pad: 14px; clicked => { root.go-up(); } }
+                        if root.view == "arquivos" && root.search-text == "" && root.category == "": Button { text: "‹  Voltar"; hint: "Voltar para a pasta de cima"; pad: 12px; clicked => { root.go-up(); } }
                         VerticalLayout {
                             alignment: center;
                             horizontal-stretch: 1;
-                            Text { text: root.title-text; font-size: 20px; font-weight: 700; color: Theme.text; overflow: elide; }
+                            Text { text: root.title-text; font-size: 22px; font-weight: 800; color: Theme.text; overflow: elide; }
                             Text { text: root.list-info; font-size: 12px; color: Theme.text3; overflow: elide; }
                         }
-                        if root.windows && root.view == "arquivos" && root.search-text == "": Button { text: ">_  Terminal"; clicked => {root.terminal();} }
-                        if root.width < 1060px && root.view != "limpar": Button { text: root.show-panel ? "Ocultar IA" : "IA"; clicked => { root.show-panel = !root.show-panel; } }
-                        Rectangle {
-                            width: 140px;
-                            height: 40px;
-                            border-radius: 16px;
-                            background: so.has-hover ? Theme.fill2 : Theme.fill;
-                            Text { text: "Ordenar: " + (root.sort == "nome" ? "nome" : root.sort == "data" ? "data" : root.sort == "tamanho" ? "tamanho" : "tipo");
-                                font-size: 13px; color: Theme.text2; horizontal-alignment: center; vertical-alignment: center; }
-                            so := TouchArea { mouse-cursor: pointer; clicked => {
-                                root.set-sort(root.sort == "nome" ? "data" : root.sort == "data" ? "tamanho" : root.sort == "tamanho" ? "tipo" : "nome");
-                            } }
+                        if root.windows && root.view == "arquivos" && root.search-text == "": Button { text: ">_  Terminal"; hint: "Abrir o Terminal nesta pasta"; clicked => {root.terminal();} }
+                        if root.width < 1060px && root.view != "limpar": Button { text: root.show-panel ? "Fechar painel da IA" : "Painel da IA"; clicked => { root.show-panel = !root.show-panel; } }
+                        Button {
+                            text: "Ordem: " + (root.sort == "nome" ? "nome" : root.sort == "data" ? "data" : root.sort == "tamanho" ? "tamanho" : "tipo");
+                            hint: "Ordenar por " + (root.sort == "nome" ? "nome" : root.sort == "data" ? "data" : root.sort == "tamanho" ? "tamanho" : "tipo") + ". Pressione para trocar";
+                            clicked => { root.set-sort(root.sort == "nome" ? "data" : root.sort == "data" ? "tamanho" : root.sort == "tamanho" ? "tipo" : "nome"); }
                         }
                     }
                     if root.view == "arquivos" && ((root.search-text == "" && root.category == "") || root.selected-count > 0): tbsv := ScrollView {
@@ -606,7 +660,7 @@ export component AppWindow inherits Window {
                         Button { text: "Recortar"; enabled: root.selected-count > 0; clicked => { root.do-cut(); } }
                         Button { text: root.clipboard-count > 0 ? "Colar (" + root.clipboard-count + ")" : "Colar"; enabled: root.clipboard-count > 0; clicked => { root.do-paste(); } }
                         Button { text: "Renomear"; enabled: root.selected-count == 1; clicked => { root.dialog = "rename"; } }
-                        Button { text: "Lixeira"; enabled: root.selected-count > 0; clicked => { root.do-trash(); } }
+                        Button { text: "Mandar para a lixeira"; enabled: root.selected-count > 0; clicked => { root.do-trash(); } }
                     } }
                     if root.view != "ia": ListView {
                         vertical-stretch: 1;
@@ -620,7 +674,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.view != "ia" && root.files.length == 0: Text {
-                        text: root.search-text != "" ? "Nada encontrado com esse nome." : root.view == "lixeira" ? "A lixeira está vazia." : "Pasta vazia.";
+                        text: root.search-text != "" ? "Nenhum arquivo com esse nome." : root.view == "lixeira" ? "Lixeira vazia." : "Esta pasta está vazia.";
                         color: Theme.text3; horizontal-alignment: center; font-size: 14px;
                     }
 
@@ -631,22 +685,22 @@ export component AppWindow inherits Window {
                             width: iasv.visible-width - 8px;
                             spacing: 16px;
                             alignment: start;
-                            Text { text: "Kukylink: a IA neste computador"; font-size: 22px; font-weight: 700; color: Theme.text; }
-                            Text { text: "A sua IA (ChatGPT, Claude) usa só a pasta escolhida abaixo. Você vê tudo o que ela fez e pode desfazer."; color: Theme.text2; wrap: word-wrap; }
+                            Text { text: "Até onde a IA vai neste computador"; font-size: 30px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+                            Text { text: "O ChatGPT ou o Claude da sua conta mexem só na pasta abaixo, a não ser que você libere o modo admin. Cada coisa que fizerem aparece no registro à direita, com Desfazer."; color: Theme.text2; wrap: word-wrap; }
                             if !root.paired: Card {
                                 VerticalLayout {
                                     padding: 20px;
                                     spacing: 12px;
-                                    Text { text: "Conectar à sua conta"; font-size: 17px; font-weight: 700; color: Theme.text; }
-                                    if root.pair-code == "": Text { text: "Gere um código e confirme no site com a sua conta Kukylink."; color: Theme.text2; wrap: word-wrap; }
-                                    if root.pair-code != "": Text { text: root.pair-code; font-size: 34px; font-weight: 800; color: Theme.accent-text; letter-spacing: 3px; }
+                                    Text { text: "1. Ligar à sua conta"; font-size: 17px; font-weight: 700; color: Theme.text; }
+                                    if root.pair-code == "": Text { text: "O app mostra um código de 8 letras. Você confirma esse código no site, já logado na sua conta, e pronto."; color: Theme.text2; wrap: word-wrap; }
+                                    if root.pair-code != "": Text { text: root.pair-code; font-size: 44px; font-weight: 800; color: Theme.accent-text; letter-spacing: 4px; font-family: "Consolas"; accessible-label: "Código: " + root.pair-code; }
                                     if root.pair-status != "": Text { text: root.pair-status; color: Theme.text2; wrap: word-wrap; }
                                     HorizontalLayout {
                                         spacing: 8px;
                                         alignment: start;
-                                        Button { text: root.pair-code == "" ? "Gerar código" : "Gerar outro"; primary: root.pair-code == ""; clicked => { root.pair(); } }
-                                        if root.pair-code != "": Button { text: "Abrir o site para confirmar"; primary: true; clicked => { root.open-pair-url(); } }
-                                        Button { text: "Servidor"; clicked => { root.dialog-text = root.server; root.dialog = "server"; } }
+                                        Button { text: root.pair-code == "" ? "Mostrar o código" : "Outro código"; primary: root.pair-code == ""; clicked => { root.pair(); } }
+                                        if root.pair-code != "": Button { text: "Confirmar no site"; primary: true; clicked => { root.open-pair-url(); } }
+                                        Button { text: "Servidor"; hint: "Trocar o endereço do servidor"; clicked => { root.dialog-text = root.server; root.dialog = "server"; } }
                                     }
                                 }
                             }
@@ -655,45 +709,45 @@ export component AppWindow inherits Window {
                                     padding: 20px;
                                     spacing: 6px;
                                     Text { text: "Pasta da IA"; font-size: 15px; font-weight: 700; color: Theme.text; }
-                                    Text { text: root.workspace == "" ? "Nenhuma pasta escolhida" : root.workspace; color: Theme.text2; overflow: elide; }
-                                    Text { text: "Para trocar: abra a pasta em Arquivos e toque em \"Usar a pasta aberta\"."; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
-                                    HorizontalLayout { alignment: start; padding-top: 6px;
-                                        Button { text: "Usar a pasta aberta: " + root.current-path; clicked => { root.use-current-as-workspace(); } } }
+                                    Text { text: root.workspace == "" ? "Nenhuma pasta escolhida" : root.workspace; color: Theme.accent-text; font-family: "Consolas"; font-size: 15px; overflow: elide; }
+                                    Text { text: "Para trocar, abra outra pasta na lista da esquerda e volte aqui."; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
+                                    if root.current-path != root.workspace: HorizontalLayout { alignment: start; padding-top: 6px;
+                                        Button { text: "Trocar para " + root.current-path; clicked => { root.use-current-as-workspace(); } } }
                                 }
                             }
                             Card {
                                 VerticalLayout {
                                     padding: 20px;
                                     spacing: 14px;
-                                    Text { text: "Permissões"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                                    Text { text: "O que ela pode fazer"; font-size: 15px; font-weight: 700; color: Theme.text; }
                                     HorizontalLayout { spacing: 12px;
-                                        VerticalLayout { Text { text: "Editar arquivos"; color: Theme.text; font-weight: 600; } Text { text: "Criar, alterar, mover e apagar (vai para a lixeira)"; color: Theme.text3; font-size: 12px; } }
-                                        Toggle { checked: root.allow-write; toggled(v) => { root.set-perm("allow_write", v ? "true" : "false"); } } }
+                                        VerticalLayout { Text { text: "Mexer nos arquivos"; color: Theme.text; font-weight: 600; } Text { text: "Criar, mudar, mover e apagar. O que ela apaga vai para a lixeira."; color: Theme.text3; font-size: 12px; wrap: word-wrap; } }
+                                        Toggle { label: "Mexer nos arquivos"; checked: root.allow-write; toggled(v) => { root.set-perm("allow_write", v ? "true" : "false"); } } }
                                     HorizontalLayout { spacing: 12px;
-                                        VerticalLayout { Text { text: "Rodar comandos"; color: Theme.text; font-weight: 600; } Text { text: "Só dentro da pasta da IA"; color: Theme.text3; font-size: 12px; } }
-                                        Toggle { checked: root.allow-commands; toggled(v) => { root.set-perm("allow_commands", v ? "true" : "false"); } } }
+                                        VerticalLayout { Text { text: "Rodar comandos"; color: Theme.text; font-weight: 600; } Text { text: "Como npm ou python, dentro da pasta da IA"; color: Theme.text3; font-size: 12px; wrap: word-wrap; } }
+                                        Toggle { label: "Rodar comandos"; checked: root.allow-commands; toggled(v) => { root.set-perm("allow_commands", v ? "true" : "false"); } } }
                                     HorizontalLayout { spacing: 12px;
-                                        VerticalLayout { Text { text: "Pedir aprovação para cada comando"; color: Theme.text; font-weight: 600; } Text { text: "O pedido aparece aqui, à direita"; color: Theme.text3; font-size: 12px; } }
-                                        Toggle { checked: root.ask-commands; toggled(v) => { root.set-perm("command_approval", v ? "ask" : "always"); } } }
+                                        VerticalLayout { Text { text: "Me perguntar antes de cada comando"; color: Theme.text; font-weight: 600; } Text { text: "O pedido aparece no painel da direita"; color: Theme.text3; font-size: 12px; wrap: word-wrap; } }
+                                        Toggle { label: "Me perguntar antes de cada comando"; checked: root.ask-commands; toggled(v) => { root.set-perm("command_approval", v ? "ask" : "always"); } } }
                                     HorizontalLayout { spacing: 8px; alignment: start;
-                                        Text { text: "Modo admin (o computador todo):"; color: Theme.text; font-weight: 600; vertical-alignment: center; }
-                                        Chip { text: "Desligado"; active: root.admin-mode == "off"; clicked => { root.set-perm("admin", "off"); } }
-                                        Chip { text: "Pedir"; active: root.admin-mode == "ask"; clicked => { root.set-perm("admin", "ask"); } }
+                                        Text { text: "Computador inteiro (modo admin):"; color: Theme.text; font-weight: 600; vertical-alignment: center; }
+                                        Chip { text: "Nunca"; active: root.admin-mode == "off"; clicked => { root.set-perm("admin", "off"); } }
+                                        Chip { text: "Perguntar"; active: root.admin-mode == "ask"; clicked => { root.set-perm("admin", "ask"); } }
                                         Chip { text: "Sempre"; active: root.admin-mode == "always"; clicked => { root.set-perm("admin", "always"); } } }
                                     if root.has-tela: HorizontalLayout { spacing: 12px;
-                                        VerticalLayout { Text { text: "Controle de tela"; color: Theme.text; font-weight: 600; } Text { text: "A IA pode pedir para ver ou controlar a tela. Cada vez você aprova no site, por até 30 minutos; Esc duas vezes para parar."; color: Theme.text3; font-size: 12px; wrap: word-wrap; } }
-                                        Toggle { checked: root.tela-mode == "ask"; toggled(v) => { root.set-perm("tela", v ? "ask" : "off"); } } }
-                                    if root.tela-ativa != "": Text { text: root.tela-ativa; color: #d93025; font-weight: 700; }
-                                    Text { text: "As mudanças valem em até 30 segundos e aparecem também no site."; color: Theme.text3; font-size: 12px; }
+                                        VerticalLayout { Text { text: "Ver e usar a tela"; color: Theme.text; font-weight: 600; } Text { text: "A IA pode pedir. Você aprova no site toda vez, e vale por até 30 minutos. Esc duas vezes para na hora."; color: Theme.text3; font-size: 12px; wrap: word-wrap; } }
+                                        Toggle { label: "Ver e usar a tela"; checked: root.tela-mode == "ask"; toggled(v) => { root.set-perm("tela", v ? "ask" : "off"); } } }
+                                    if root.tela-ativa != "": Text { text: root.tela-ativa; color: Theme.danger; font-weight: 700; }
+                                    Text { text: "Leva até 30 segundos para valer. O site mostra a mesma coisa."; color: Theme.text3; font-size: 12px; }
                                 }
                             }
                             if root.has-tela: Card {
                                 VerticalLayout {
                                     padding: 20px;
                                     spacing: 10px;
-                                    Text { text: "Assistente do app"; font-size: 15px; font-weight: 700; color: Theme.text; }
-                                    Text { text: "Diga o que fazer e uma IA, com a sua própria chave, usa a tela deste computador. Os prints vão direto daqui para o provedor escolhido, sem passar pelo Kukylink. Esc duas vezes ou Parar interrompe na hora. Antes de enviar, pagar ou apagar algo, ela deve pedir a sua confirmação."; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
-                                    if root.tela-mode != "ask": Text { text: "Ligue o Controle de tela acima para usar o assistente."; color: Theme.accent-text; font-weight: 600; wrap: word-wrap; }
+                                    Text { text: "Pedir direto daqui"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                                    Text { text: "Escreva o pedido e a IA usa a tela deste computador com a sua chave de API. Os prints saem daqui direto para o provedor, sem passar pelo Kukylink. Antes de enviar, pagar ou apagar, ela tem que perguntar. Esc duas vezes ou Parar interrompe."; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
+                                    if root.tela-mode != "ask": Text { text: "Para usar, ligue \"Ver e usar a tela\" logo acima."; color: Theme.accent-text; font-weight: 600; wrap: word-wrap; }
                                     HorizontalLayout { spacing: 6px; alignment: start;
                                         Chip { text: "Claude"; active: root.cer-preset == "claude"; clicked => { root.cer-preset-set("claude"); } }
                                         Chip { text: "OpenAI"; active: root.cer-preset == "openai"; clicked => { root.cer-preset-set("openai"); } }
@@ -701,36 +755,39 @@ export component AppWindow inherits Window {
                                         Chip { text: "OpenRouter"; active: root.cer-preset == "openrouter"; clicked => { root.cer-preset-set("openrouter"); } }
                                         Chip { text: "Ollama"; active: root.cer-preset == "ollama"; clicked => { root.cer-preset-set("ollama"); } } }
                                     HorizontalLayout { spacing: 8px;
-                                        LineEdit { text <=> root.cer-modelo; placeholder-text: "Modelo (por exemplo, o nome que o provedor mostra)"; }
-                                        if root.cer-provedor == "openai": LineEdit { text <=> root.cer-base; placeholder-text: "Endereço da API (https://...)"; } }
+                                        LineEdit { text <=> root.cer-modelo; placeholder-text: "Modelo, do jeito que o provedor escreve"; accessible-label: "Modelo"; }
+                                        if root.cer-provedor == "openai": LineEdit { text <=> root.cer-base; placeholder-text: "Endereço da API (https://...)"; accessible-label: "Endereço da API"; } }
                                     if root.cer-preset != "ollama": HorizontalLayout { spacing: 8px;
-                                        LineEdit { input-type: password; text <=> root.cer-chave; placeholder-text: root.cer-tem-chave ? "Chave salva (cifrada neste computador)" : "Cole a sua chave de API"; }
+                                        LineEdit { input-type: password; text <=> root.cer-chave; accessible-label: "Chave de API"; placeholder-text: root.cer-tem-chave ? "Chave guardada, cifrada neste computador" : "Cole a sua chave de API"; }
                                         Button { text: "Salvar chave"; clicked => { root.cer-salvar(); } }
                                         if root.cer-tem-chave: Button { text: "Apagar chave"; clicked => { root.cer-apagar-chave(); } } }
                                     for l in root.cer-log: Text {
                                         text: (l.quem == "voce" ? "Você: " : l.quem == "ia" ? "IA: " : l.quem == "acao" ? "  › " : "Aviso: ") + l.texto;
-                                        color: l.quem == "erro" ? #d93025 : l.quem == "acao" ? Theme.text3 : Theme.text;
+                                        color: l.quem == "erro" ? Theme.danger : l.quem == "acao" ? Theme.text3 : Theme.text;
                                         font-size: l.quem == "acao" ? 12px : 14px;
                                         wrap: word-wrap;
                                     }
-                                    if root.cer-rodando: Text { text: "Trabalhando... " + root.cer-passos + " passo(s)"; color: Theme.text2; }
+                                    if root.cer-rodando: Text { text: "Fazendo, passo " + root.cer-passos; color: Theme.text2; }
                                     if root.cer-aviso != "": Text { text: root.cer-aviso; color: Theme.text2; wrap: word-wrap; }
                                     HorizontalLayout { spacing: 8px;
-                                        LineEdit { text <=> root.cer-texto; placeholder-text: "O que a IA deve fazer? (Win+H para ditar)"; accepted => { if !root.cer-rodando { root.cer-enviar(); } } }
+                                        LineEdit { text <=> root.cer-texto; accessible-label: "Pedido para a IA"; placeholder-text: "Ex.: abre o Excel e soma a coluna B (Win+H dita)"; accepted => { if !root.cer-rodando { root.cer-enviar(); } } }
                                         if !root.cer-rodando: Button { primary: true; text: "Enviar"; enabled: root.tela-mode == "ask"; clicked => { root.cer-enviar(); } }
                                         if root.cer-rodando: Button { text: "Parar"; clicked => { root.cer-parar(); } }
                                         if !root.cer-rodando && root.cer-log.length > 0: Button { text: "Nova conversa"; clicked => { root.cer-limpar(); } } }
                                 }
                             }
-                            if root.paired: HorizontalLayout { alignment: start; Button { text: "Desconectar este computador"; clicked => { root.unpair(); } } }
+                            if root.paired: HorizontalLayout { alignment: start; Button { text: "Tirar este computador da conta"; clicked => { root.unpair(); } } }
                         }
                     }
 
                     // ---------- operations in progress ----------
                     for o in root.ops: Rectangle {
                         height: 44px;
-                        border-radius: 16px;
+                        border-radius: 3px;
                         background: Theme.side;
+                        accessible-role: progress-indicator;
+                        accessible-label: o.label + ", " + o.state;
+                        accessible-value: Math.round(o.progress * 100) + "%";
                         HorizontalLayout {
                             padding-left: 14px;
                             padding-right: 14px;
@@ -750,73 +807,65 @@ export component AppWindow inherits Window {
             }
 
             // ---------- right: the AI ----------
+            // The question this panel answers: is the AI here now, and what did it touch today?
             Rectangle {
                 visible: root.panel-on; width: root.right-w;
                 background: Theme.side;
+                Rectangle { x: 0; width: 1px; background: Theme.edge; }
                 rsv := ScrollView {
                     VerticalLayout {
                         width: rsv.visible-width;
                         padding: 20px;
-                        spacing: 14px;
+                        spacing: 12px;
                         alignment: start;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Text { text: "IA"; font-size: 18px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
-                            Rectangle {
-                                height: 24px;
-                                width: st.preferred-width + 18px;
-                                border-radius: 12px;
-                                background: root.connected ? #dcfce7 : Theme.fill2;
-                                st := Text { text: root.connected ? "conectada" : root.paused ? "pausada" : "desconectada"; font-size: 12px; font-weight: 600;
-                                    color: root.connected ? #15803d : Theme.text2; horizontal-alignment: center; vertical-alignment: center; }
-                            }
+                        Text { text: "a IA aqui"; font-size: 12px; color: Theme.text3; }
+                        Text {
+                            text: root.connected ? "ligada" : root.paused ? "pausada" : root.paired ? "fora do ar" : "sem conta";
+                            font-size: 40px; font-weight: 800; color: root.connected ? Theme.accent-text : Theme.dull;
+                            accessible-label: "IA " + self.text;
                         }
-                        if root.ai-detail != "": Text { text: root.ai-detail; color: Theme.text3; font-size: 12px; wrap: word-wrap; }
+                        if root.ai-detail != "": Text { text: root.ai-detail; color: Theme.text2; font-size: 13px; wrap: word-wrap; }
 
                         if root.approval-id != "": Rectangle {
-                            background: Theme.bg;
-                            border-radius: 14px;
-                            drop-shadow-blur: 12px;
-                            drop-shadow-color: #0000001a;
+                            background: Theme.tint;
+                            border-width: 2px;
+                            border-color: Theme.accent;
+                            border-radius: 3px;
+                            accessible-role: groupbox;
+                            accessible-label: "A IA pede para rodar um comando";
                             VerticalLayout {
-                                padding: 16px;
+                                padding: 14px;
                                 spacing: 10px;
-                                Text { text: "A IA quer rodar um comando"; font-weight: 700; color: Theme.text; }
-                                Rectangle {
-                                    background: Theme.fill;
-                                    border-radius: 8px;
-                                    VerticalLayout { padding: 10px;
-                                        Text { text: root.approval-command; font-family: "monospace"; font-size: 13px; color: Theme.text; wrap: char-wrap; } }
-                                }
-                                Text { text: "na pasta: " + root.approval-cwd; color: Theme.text3; font-size: 12px; }
+                                Text { text: "Ela quer rodar:"; font-weight: 700; color: Theme.text; }
+                                Text { text: root.approval-command; font-family: "Consolas"; font-size: 14px; color: Theme.text; wrap: char-wrap; }
+                                Text { text: "em " + root.approval-cwd; color: Theme.text2; font-size: 12px; wrap: char-wrap; }
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Button { text: "Recusar"; horizontal-stretch: 1; clicked => { root.approve(root.approval-id, false); } }
-                                    Button { text: "Aprovar"; primary: true; horizontal-stretch: 1; clicked => { root.approve(root.approval-id, true); } }
+                                    Button { text: "Não"; hint: "Recusar o comando"; horizontal-stretch: 1; clicked => { root.approve(root.approval-id, false); } }
+                                    Button { text: "Pode rodar"; hint: "Aprovar o comando"; primary: true; horizontal-stretch: 1; clicked => { root.approve(root.approval-id, true); } }
                                 }
                             }
                         }
 
                         HorizontalLayout {
                             spacing: 8px;
-                            Button { text: root.paused ? "Retomar agora" : "Pausar 1 hora"; horizontal-stretch: 1; clicked => { root.pause-toggle(); } }
-                            Button { text: "Permissões"; horizontal-stretch: 1; clicked => { root.view = "ia"; } }
+                            if root.paired: Button { text: root.paused ? "Voltar agora" : "Pausar 1 hora"; horizontal-stretch: 1; clicked => { root.pause-toggle(); } }
+                            Button { text: root.paired ? "Permissões" : "Ligar à conta"; primary: !root.paired; horizontal-stretch: 1; clicked => { root.view = "ia"; } }
                         }
 
-                        Text { text: "O que a IA fez"; font-size: 15px; font-weight: 700; color: Theme.text; }
-                        if root.activity.length == 0: Text { text: "Nada ainda. Quando a IA usar seus arquivos, aparece aqui."; color: Theme.text3; font-size: 13px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Theme.edge; }
+                        Text { text: "Hoje"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                        if root.activity.length == 0: Text { text: "A IA não mexeu em nada hoje."; color: Theme.text3; font-size: 13px; wrap: word-wrap; }
                         for a in root.activity: Rectangle {
-                            border-radius: 16px;
-                            background: Theme.bg;
+                            accessible-role: list-item;
+                            accessible-label: a.time + ", " + a.text + (a.undone ? ", desfeito" : !a.ok ? ", falhou" : "");
                             HorizontalLayout {
-                                padding: 10px;
-                                spacing: 8px;
-                                VerticalLayout {
-                                    spacing: 2px;
-                                    Text { text: a.text; color: a.undone ? Theme.text3 : Theme.text; font-size: 13px; wrap: word-wrap; }
-                                    Text { text: a.time + (a.undone ? "  · desfeito" : !a.ok ? "  · não deu certo" : ""); color: Theme.text3; font-size: 11px; }
-                                }
-                                if a.can-undo: LinkButton { text: "Desfazer"; clicked => { root.undo(a.id); } }
+                                padding-top: 6px;
+                                padding-bottom: 6px;
+                                spacing: 10px;
+                                Text { text: a.time; width: 40px; color: Theme.text3; font-size: 12px; font-family: "Consolas"; accessible-role: none; }
+                                Text { text: a.text + (a.undone ? "  (desfeito)" : !a.ok ? "  (falhou)" : ""); color: a.undone ? Theme.text3 : !a.ok ? Theme.danger : Theme.text; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; accessible-role: none; }
+                                if a.can-undo: LinkButton { text: "Desfazer"; hint: "Desfazer: " + a.text; clicked => { root.undo(a.id); } }
                             }
                         }
                     }
@@ -831,8 +880,12 @@ export component AppWindow inherits Window {
             Rectangle {
                 width: 420px;
                 height: 196px;
-                border-radius: 14px;
+                border-radius: 4px;
                 background: Theme.bg;
+                border-width: 1px;
+                border-color: Theme.edge;
+                accessible-role: groupbox;
+                accessible-label: root.dialog == "rename" ? "Renomear" : root.dialog == "mkdir" ? "Nova pasta" : "Endereço do servidor";
                 TouchArea { }
                 VerticalLayout {
                     padding: 20px;
@@ -840,9 +893,12 @@ export component AppWindow inherits Window {
                     Text { text: root.dialog == "rename" ? "Renomear" : root.dialog == "mkdir" ? "Nova pasta" : "Endereço do servidor"; font-size: 17px; font-weight: 700; color: Theme.text; }
                     Rectangle {
                         height: 44px;
-                        border-radius: 16px;
+                        border-radius: 3px;
                         background: Theme.fill;
+                        border-width: 2px;
+                        border-color: Theme.accent;
                         di := TextInput {
+                            accessible-label: root.dialog == "rename" ? "Novo nome" : root.dialog == "mkdir" ? "Nome da pasta" : "Endereço do servidor";
                             x: 12px;
                             width: parent.width - 24px;
                             text <=> root.dialog-text;
@@ -858,7 +914,7 @@ export component AppWindow inherits Window {
                         spacing: 8px;
                         alignment: end;
                         Button { text: "Cancelar"; clicked => { root.dialog = ""; } }
-                        Button { text: "OK"; primary: true; clicked => { root.do-dialog(root.dialog, root.dialog-text); } }
+                        Button { text: root.dialog == "rename" ? "Renomear" : root.dialog == "mkdir" ? "Criar" : "Salvar"; primary: true; clicked => { root.do-dialog(root.dialog, root.dialog-text); } }
                     }
                 }
             }
@@ -868,10 +924,13 @@ export component AppWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: parent.height - self.height - 24px;
             width: min(tt.preferred-width + 40px, parent.width - 40px);
-            height: 44px;
-            border-radius: 12px;
+            height: max(44px, tt.preferred-height + 20px);
+            border-radius: 3px;
             background: Theme.text;
-            tt := Text { text: root.toast; color: white; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+            accessible-role: text;
+            accessible-label: root.toast;
+            Rectangle { x: 0; width: 4px; background: Theme.accent; }
+            tt := Text { x: 20px; width: parent.width - 40px; text: root.toast; color: Theme.bg; font-size: 14px; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
         }
     }
 }
@@ -892,10 +951,13 @@ export component TelaAviso inherits Window {
         Text { text: root.controlar ? "A IA está controlando a tela · Esc 2x para parar" : "A IA está vendo a tela"; color: white; font-size: 14px; font-weight: 700; vertical-alignment: center; wrap: word-wrap; }
         Rectangle {
             width: 90px;
-            border-radius: 8px;
+            border-radius: 3px;
             background: ta.has-hover ? #ffffff : #ffe8e6;
-            Text { text: "Parar"; color: #a50e0e; font-weight: 700; font-size: 14px; }
-            ta := TouchArea { clicked => { root.parar(); } }
+            accessible-role: button;
+            accessible-label: "Parar o controle de tela";
+            accessible-action-default => { root.parar(); }
+            Text { text: "Parar"; color: #a50e0e; font-weight: 700; font-size: 14px; accessible-role: none; }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.parar(); } }
         }
     }
 }

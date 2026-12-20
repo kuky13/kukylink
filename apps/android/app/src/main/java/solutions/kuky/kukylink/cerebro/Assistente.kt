@@ -108,11 +108,11 @@ fun AssistenteCard(telaLigada: Boolean) {
         for (x in PRESETS) FilterChip(selected = preset == x[0], onClick = { salvarPrefs(); preset = x[0]; aviso = "" }, label = { Text(x[1], fontSize = 14.sp) },
             modifier = Modifier.heightIn(min = 44.dp))
     }
-    OutlinedTextField(modelo, { modelo = it.trim() }, label = { Text("Modelo") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-    if (p[2] == "openai") OutlinedTextField(base, { base = it.trim() }, label = { Text("Endereço da API") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+    OutlinedTextField(modelo, { modelo = it.trim() }, label = { Text("Modelo") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp))
+    if (p[2] == "openai") OutlinedTextField(base, { base = it.trim() }, label = { Text("Endereço da API") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp))
     OutlinedTextField(chave, { chave = it.trim() }, label = { Text(if (temChave) "Chave salva (cifrada no celular)" else "Chave de API") }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Btn("Salvar chave", enabled = chave.isNotEmpty()) {
             runCatching { Cofre.salvar(ctx, preset, chave) }.onSuccess { chave = ""; temChave = true; aviso = "Chave salva, cifrada neste celular." }.onFailure { aviso = "Não deu para salvar a chave." }
@@ -125,11 +125,11 @@ fun AssistenteCard(telaLigada: Boolean) {
         val l = log.getJSONObject(i)
         val q = l.optString("quem")
         Text((when (q) { "voce" -> "Você: "; "ia" -> "IA: "; "acao" -> "  › "; else -> "Aviso: " }) + l.optString("texto"),
-            fontSize = if (q == "acao") 13.sp else 14.sp, color = when (q) { "erro" -> Color(0xFFD93025); "acao" -> K.text3; else -> K.text })
+            fontSize = if (q == "acao") 13.sp else 14.sp, color = when (q) { "erro" -> K.danger; "acao" -> K.text3; else -> K.text })
     }
     if (rodando) Text("Trabalhando... ${estado.optInt("passos")} passo(s)", color = K.text2, fontSize = 14.sp)
     if (aviso.isNotEmpty()) Text(aviso, color = K.text2, fontSize = 14.sp)
-    OutlinedTextField(texto, { texto = it.take(2000) }, placeholder = { Text("O que a IA deve fazer?") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+    OutlinedTextField(texto, { texto = it.take(2000) }, placeholder = { Text("Ex.: abre o WhatsApp e lê a última mensagem") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Btn("Falar") {
             val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)

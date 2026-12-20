@@ -134,8 +134,53 @@ pub fn list_dir(dir: &Path, by: Sort, desc: bool, hidden: bool) -> Result<Vec<En
     Ok(v)
 }
 
+/// A short Portuguese sentence for a disk error, without the raw "(os error N)" tail the system adds.
 pub fn msg(e: &std::io::Error) -> String {
-    kukylink::workspace::io_msg(e)
+    use std::io::ErrorKind as K;
+    match e.raw_os_error() {
+        Some(32) | Some(33) if cfg!(windows) => return "o arquivo está aberto em outro programa; feche e tente de novo".into(),
+        Some(206) if cfg!(windows) => return "o caminho ficou longo demais para o Windows".into(),
+        Some(112) if cfg!(windows) => return "o disco está cheio".into(),
+        Some(17) if cfg!(windows) => return "não dá para mover entre discos assim; copie e depois apague".into(),
+        _ => {}
+    }
+    match e.kind() {
+        K::PermissionDenied => "o sistema não deixou mexer aqui (sem permissão)".into(),
+        K::NotFound => "esse item não existe mais".into(),
+        K::AlreadyExists => "já existe um item com esse nome".into(),
+        K::StorageFull => "o disco está cheio".into(),
+        K::ReadOnlyFilesystem => "esse disco é só leitura".into(),
+        K::DirectoryNotEmpty => "a pasta não está vazia".into(),
+        K::InvalidFilename => "nome inválido".into(),
+        _ => {
+            let t = e.to_string();
+            let t = t.split(" (os error").next().unwrap_or(&t).trim().trim_end_matches('.').to_string();
+            if t.is_empty() { "erro de disco".into() } else { t }
+        }
+    }
+}
+
+/// A short Portuguese sentence for a network error. The raw library text (TLS, DNS, socket) never reaches the screen.
+pub fn net_msg(e: &kukylink::net::NetErr) -> String {
+    use kukylink::net::NetErr;
+    match e {
+        NetErr::Status(429) => "muitas tentativas; espere um minuto".into(),
+        NetErr::Status(401) | NetErr::Status(403) => "o site recusou este aparelho; conecte de novo".into(),
+        NetErr::Status(s) if *s >= 500 => "o site está fora do ar agora; o app tenta de novo sozinho".into(),
+        NetErr::Status(s) => format!("o site respondeu com erro {s}"),
+        NetErr::Transport(t) => {
+            let t = t.to_lowercase();
+            if t.contains("dns") || t.contains("resolve") || t.contains("lookup") || t.contains("no such host") {
+                "sem internet, ou o endereço do servidor está errado".into()
+            } else if t.contains("timed out") || t.contains("timeout") {
+                "o site demorou demais para responder".into()
+            } else if t.contains("certificate") || t.contains("tls") || t.contains("ssl") {
+                "a conexão segura falhou; confira se a data e a hora do computador estão certas".into()
+            } else {
+                "sem conexão com o site".into()
+            }
+        }
+    }
 }
 
 fn check_name(name: &str) -> Result<&str, String> {
@@ -420,20 +465,36 @@ pub fn purge(item: &Path) -> Result<(), String> {
 
 /// Opens a file or folder with the system's default app (desktop). Android opens files from Kotlin.
 pub fn open_system(p: &Path) -> Result<(), String> {
-    let mut cmd = if cfg!(windows) {
-        let mut c = std::process::Command::new("explorer");
-        c.arg(p);
-        c
-    } else if cfg!(target_os = "macos") {
-        let mut c = std::process::Command::new("open");
-        c.arg(p);
-        c
-    } else {
-        let mut c = std::process::Command::new("xdg-open");
-        c.arg(p);
-        c
-    };
-    cmd.spawn().map(|_| ()).map_err(|e| format!("não foi possível abrir: {}", msg(&e)))
+    // Windows: ShellExecuteW, the same call a double click uses. `explorer.exe <url>` breaks on "?" and "&" and opens Documents instead.
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "shell32")]
+        extern "system" {
+            fn ShellExecuteW(hwnd: isize, op: *const u16, file: *const u16, params: *const u16, dir: *const u16, show: i32) -> isize;
+        }
+        if p.as_os_str().is_empty() {
+            return Err("nada para abrir".into());
+        }
+        let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (op, file) = (wide("open".as_ref()), wide(p.as_os_str()));
+        let r = unsafe { ShellExecuteW(0, op.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
+        return match r {
+            r if r > 32 => Ok(()),
+            31 => Err("nenhum programa abre esse tipo de arquivo".into()),
+            2 | 3 => Err("esse item não existe mais".into()),
+            5 => Err("o Windows não deixou abrir (sem permissão)".into()),
+            _ => Err("não foi possível abrir".into()),
+        };
+    }
+    #[cfg(not(windows))]
+    {
+        if p.as_os_str().is_empty() {
+            return Err("nada para abrir".into());
+        }
+        let prog = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        std::process::Command::new(prog).arg(p).spawn().map(|_| ()).map_err(|e| format!("não foi possível abrir: {}", msg(&e)))
+    }
 }
 
 /// "532 B", "1,2 MB", "3,4 GB" (comma as decimal separator, as in pt-BR).

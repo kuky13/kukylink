@@ -330,10 +330,20 @@ impl Agent {
         if let Some(t) = c.token() {
             body["device_token"] = json!(t);
         }
-        let r = http.post(&format!("{server}/api/pair/start"), &body, None, Duration::from_secs(15)).map_err(|e| match e {
-            NetErr::Status(429) => "muitas tentativas; espere um pouco".to_string(),
-            e => format!("não foi possível falar com o servidor ({e})"),
-        })?;
+        let mut r = http.post(&format!("{server}/api/pair/start"), &body, None, Duration::from_secs(15));
+        if matches!(r, Err(NetErr::Status(401))) && body.get("device_token").is_some() {
+            // The computer was removed on the site: forget the old token and pair as a new computer.
+            let mut c = self.conf();
+            c.0.remove("token");
+            c.0.remove("ai_token");
+            let _ = self.save_conf(&c);
+            body.as_object_mut().map(|o| o.remove("device_token"));
+            r = http.post(&format!("{server}/api/pair/start"), &body, None, Duration::from_secs(15));
+        }
+        let r = r.map_err(|e| crate::fsops::net_msg(&e))?;
+        if r["user_code"].as_str().unwrap_or("").is_empty() {
+            return Err("o site não mandou o código; tente de novo".into());
+        }
         let p = Pairing {
             code: r["user_code"].as_str().unwrap_or("").into(),
             url: r["verification_uri_complete"].as_str().unwrap_or("").into(),
@@ -457,7 +467,7 @@ impl Agent {
                     w
                 }
                 Err(e) => {
-                    self.set_error(&format!("pasta inválida: {e}"));
+                    self.set_error(&format!("a pasta da IA não abriu: {e}"));
                     std::thread::sleep(Duration::from_secs(3));
                     continue;
                 }
@@ -508,7 +518,7 @@ impl Agent {
                     }
                     connected = false;
                     self.sh.connected.store(false, Ordering::Relaxed);
-                    self.set_error(&match e { NetErr::Status(s) => format!("HTTP {s}"), _ => "sem conexão".into() });
+                    self.set_error(&crate::fsops::net_msg(&e));
                     let wait = backoff(failures);
                     failures = failures.saturating_add(1);
                     let end = Instant::now() + wait;

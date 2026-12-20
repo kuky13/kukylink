@@ -198,18 +198,18 @@ impl Ui {
                     Err(e) => {
                         st.entries = vec![];
                         drop(st);
-                        self.toast(&format!("Não foi possível abrir: {e}"));
+                        self.toast(&format!("Não abriu: {e}"));
                         st = self.st.borrow_mut();
                     }
                 }
                 title = st.dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| st.dir.to_string_lossy().into_owned());
-                info = format!("{}  ·  {} itens", st.dir.display(), st.entries.len());
+                info = format!("{}   ·   {} itens", st.dir.display(), st.entries.len());
             }
             Mode::Search | Mode::Recent => {
                 st.entries = if st.mode == Mode::Recent { app.index.recent(200) } else { app.search(&st.query, st.category, 400) };
                 app.mark_ai(&mut st.entries);
                 let n = app.index.count();
-                let idx = if app.index.building() { format!("indexando… {n} itens até agora") } else { format!("{n} itens indexados") };
+                let idx = if app.index.building() { format!("ainda lendo os discos, {n} nomes até agora") } else { format!("{n} nomes conhecidos") };
                 title = match (&st.mode, st.category) {
                     (Mode::Recent, _) => "Recentes".into(),
                     (_, Some(c)) if st.query.is_empty() => cat_label(c).into(),
@@ -222,7 +222,7 @@ impl Ui {
                 st.trash_original = items.iter().map(|t| t.original.clone()).collect();
                 st.entries = items.into_iter().map(|t| t.entry).collect();
                 title = "Lixeira".into();
-                info = format!("{} itens  ·  o que a IA ou você apagou fica aqui até você apagar de vez", st.entries.len());
+                info = format!("{} itens. Fica tudo aqui até você apagar de vez.", st.entries.len());
             }
         }
         st.selected.clear();
@@ -290,16 +290,20 @@ impl Ui {
         self.w.set_connected(s.connected);
         self.w.set_paused(s.paused_until > 0);
         self.w.set_device_name(s.name.as_str().into());
-        self.w.set_ai_status(if s.connected { "IA conectada" } else if s.paused_until > 0 { "IA pausada" } else if s.paired { "IA desconectada" } else { "Conectar a IA" }.into());
+        self.w.set_ai_status(if s.connected { "ligada" } else if s.paused_until > 0 { "pausada" } else if s.paired { "fora do ar" } else { "sem conta" }.into());
         let tz = self.st.borrow().tz_offset_ms;
         let detail = if s.paused_until > 0 {
             format!("Pausada até {}", &kukylink::util::iso(s.paused_until as i64 + tz)[11..16])
         } else if !s.paired {
-            "Conecte este computador à sua conta para a IA usar a pasta da IA.".into()
+            "Ligue este computador à sua conta Kukylink para o ChatGPT ou o Claude enxergarem a pasta da IA.".into()
         } else if !s.error.is_empty() && !s.connected {
-            s.error.clone()
+            let mut e = s.error.clone();
+            if let Some(c) = e.get_mut(0..1) { c.make_ascii_uppercase(); }
+            format!("{e}.")
+        } else if !s.connected {
+            "Ligando ao site...".into()
         } else {
-            format!("Pasta: {}", s.workspace)
+            format!("Mexe só em {}", s.workspace)
         };
         self.w.set_ai_detail(detail.into());
         self.w.set_workspace(s.workspace.as_str().into());
@@ -314,9 +318,9 @@ impl Ui {
             Some(p) if !s.paired || p.status != "ok" => {
                 self.w.set_pair_code(p.code.as_str().into());
                 self.w.set_pair_status(match p.status.as_str() {
-                    "aguardando" => "Confirme este código no site. Esta tela atualiza sozinha.".to_string(),
-                    "recusado" => "O pedido foi recusado no site.".into(),
-                    "expirado" => "O código expirou. Gere outro.".into(),
+                    "aguardando" => "Toque em Confirmar no site e aprove este código lá. Esta tela muda sozinha quando der certo.".to_string(),
+                    "recusado" => "Você recusou no site. Se foi sem querer, peça outro código.".into(),
+                    "expirado" => "Passaram 10 minutos e o código venceu. Peça outro.".into(),
                     o => o.to_string(),
                 }.into());
             }
@@ -366,7 +370,7 @@ impl Ui {
                 Done => finished = true,
                 Failed(e) => {
                     finished = true;
-                    self.toast(&format!("Não deu certo: {e}"));
+                    self.toast(&format!("Parou no meio: {e}"));
                 }
                 Cancelled => finished = true,
             }
@@ -448,7 +452,22 @@ fn setup_tela(ui: &Rc<Ui>, app: &App) {
     app.agent.set_tela_backend(std::sync::Arc::new(tela::WinTela::new(on_estado)));
 }
 
+/// A panic in a worker thread used to close the app with no word. Now it leaves a line in falhas.log
+/// (next to the settings) so the next bug report has something to read.
+fn log_panics() {
+    let file = data_dir().join("falhas.log");
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        let _ = std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")));
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+            let _ = writeln!(f, "{} v{} {}", kukylink::util::iso(kukylink::util::now_ms() as i64), kl_core::VERSION, info);
+        }
+        eprintln!("{info}");
+    }));
+}
+
 fn main() {
+    log_panics();
     let capture = arg("--captura");
     let (cw, ch) = arg("--tamanho").and_then(|s| s.split_once('x').map(|(a, b)| (a.parse().unwrap_or(1280), b.parse().unwrap_or(800)))).unwrap_or((1280u32, 800u32));
     let window = capture.as_ref().map(|_| headless::install(cw, ch));
@@ -596,7 +615,7 @@ fn main() {
             st.cut = false;
         }
         u.push_rows();
-        u.toast(&format!("{n} item(ns) copiado(s). Abra outra pasta e toque em Colar."));
+        u.toast(&if n == 1 { "Copiado. Abra a pasta de destino e toque em Colar.".to_string() } else { format!("{n} itens copiados. Abra a pasta de destino e toque em Colar.") });
     });
     let u = ui.clone();
     w.on_do_cut(move || {
@@ -611,7 +630,7 @@ fn main() {
             st.cut = true;
         }
         u.push_rows();
-        u.toast(&format!("{n} item(ns) recortado(s). Abra outra pasta e toque em Colar."));
+        u.toast(&if n == 1 { "Recortado. Abra a pasta de destino e toque em Colar.".to_string() } else { format!("{n} itens recortados. Abra a pasta de destino e toque em Colar.") });
     });
     let u = ui.clone();
     w.on_do_paste(move || {
@@ -639,7 +658,7 @@ fn main() {
         let n = sel.len();
         let id = u.st.borrow().app.ops.submit(kl_core::ops::OpKind::Trash, sel, None);
         u.submit(id);
-        u.toast(&format!("{n} item(ns) na lixeira. Dá para restaurar em Lixeira."));
+        u.toast(&if n == 1 { "Foi para a lixeira. Dá para restaurar de lá.".to_string() } else { format!("{n} itens foram para a lixeira. Dá para restaurar de lá.") });
     });
     let u = ui.clone();
     w.on_do_dialog(move |kind, text| {
@@ -648,7 +667,7 @@ fn main() {
             "mkdir" => fsops::new_folder(&u.st.borrow().dir.clone(), &text).map(|_| "Pasta criada".to_string()),
             "rename" => match u.selection().first() {
                 Some(p) => fsops::rename(p, &text).map(|_| "Renomeado".to_string()),
-                None => Err("nada selecionado".into()),
+                None => Err("Escolha um item primeiro".into()),
             },
             "server" => app.agent.set_server(&text).map(|_| "Servidor salvo".to_string()),
             _ => Ok(String::new()),
@@ -687,7 +706,7 @@ fn main() {
     let u = ui.clone();
     w.on_approve(move |id, ok| {
         u.st.borrow().app.agent.decide(&id, ok);
-        u.toast(if ok { "Comando aprovado" } else { "Comando recusado" });
+        u.toast(if ok { "Liberado. O comando vai rodar." } else { "Recusado. A IA recebe o não." });
         u.tick();
     });
     let u = ui.clone();
@@ -705,10 +724,10 @@ fn main() {
         let a = u.st.borrow().app.agent.clone();
         if a.paused() {
             a.pause(0);
-            u.toast("A IA voltou a ter acesso");
+            u.toast("A IA voltou.");
         } else {
             a.pause(60);
-            u.toast("IA pausada por 1 hora");
+            u.toast("A IA fica parada por 1 hora.");
         }
         u.tick();
     });
@@ -717,9 +736,11 @@ fn main() {
         let a = u.st.borrow().app.agent.clone();
         match a.pair_start() {
             Ok(p) => {
-                let _ = fsops::open_system(Path::new(&p.url));
+                if let Err(e) = fsops::open_system(Path::new(&p.url)) {
+                    u.toast(&format!("O navegador não abriu ({e}). Entre em {} e digite o código.", p.url.split('?').next().unwrap_or("")));
+                }
             }
-            Err(e) => u.toast(&e),
+            Err(e) => u.toast(&format!("Não deu para pedir o código: {e}")),
         }
         u.tick();
     });
@@ -728,15 +749,18 @@ fn main() {
     });
     let u = ui.clone();
     w.on_open_pair_url(move || {
-        if let Some(p) = u.st.borrow().app.agent.status().pairing {
-            let _ = fsops::open_system(Path::new(&p.url));
+        let pairing = u.st.borrow().app.agent.status().pairing;
+        if let Some(p) = pairing {
+            if let Err(e) = fsops::open_system(Path::new(&p.url)) {
+                u.toast(&format!("O navegador não abriu ({e}). Entre em {} e digite o código.", p.url.split('?').next().unwrap_or("")));
+            }
         }
     });
     let u = ui.clone();
     w.on_set_perm(move |k, v| {
         let r = u.st.borrow().app.agent.set_permission(&k, &v);
         match r {
-            Ok(()) => u.toast("Salvo. Vale em até 30 segundos."),
+            Ok(()) => u.toast("Salvo. Leva até 30 segundos para valer."),
             Err(e) => u.toast(&e),
         }
         u.tick();
@@ -747,7 +771,7 @@ fn main() {
         match app.agent.set_workspace(&dir) {
             Ok(()) => {
                 u.w.set_nav(ModelRc::new(VecModel::from(places(&app))));
-                u.toast("Pasta da IA trocada");
+                u.toast("Agora a IA mexe nesta pasta.");
             }
             Err(e) => u.toast(&e),
         }
@@ -756,7 +780,7 @@ fn main() {
     let u = ui.clone();
     w.on_unpair(move || {
         u.st.borrow().app.agent.unpair();
-        u.toast("Computador desconectado da conta");
+        u.toast("Este computador saiu da conta. No site ele some quando você remover lá.");
         u.tick();
     });
     let u = ui.clone();

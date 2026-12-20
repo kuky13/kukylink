@@ -38,7 +38,7 @@ private class Checks(val dev: Boolean, val wifi: Boolean, val adb: Boolean, val 
 @Composable
 private fun Item(ok: Boolean, atual: Boolean, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(if (ok) "✓" else if (atual) "→" else "○", color = if (ok) Color(0xFF34A853) else if (atual) K.accentText else K.text3, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(if (ok) "✓" else if (atual) "→" else "○", color = if (ok) K.ok else if (atual) K.accentText else K.text3, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text(text, color = if (ok) K.text2 else K.text, fontWeight = if (atual) FontWeight.SemiBold else FontWeight.Normal, fontSize = 14.sp)
     }
 }
@@ -91,7 +91,7 @@ fun PrivSetup(state: String, why: String) {
                 Item(c.adb, atual == 2, "Depuração sem fio ligada")
                 Item(atual > 3, atual == 3, "Janela Parear dispositivo com código aberta")
                 Item(false, atual == 4, "Código digitado")
-                if (Guia.erro.isNotEmpty()) Text(Guia.erro, color = Color(0xFFD93025), fontSize = 14.sp)
+                if (Guia.erro.isNotEmpty()) Text(Guia.erro, color = K.danger, fontSize = 14.sp)
                 when (atual) {
                     0 -> Btn("Abrir Sobre o telefone", true, Modifier.fillMaxWidth()) { guiar() }
                     1 -> Btn("Abrir Wi-Fi", true, Modifier.fillMaxWidth()) { guiando = true; Guia.iniciar(ctx); open(Settings.ACTION_WIFI_SETTINGS) }
@@ -101,7 +101,7 @@ fun PrivSetup(state: String, why: String) {
                 if (atual == 4) {
                     // Also here, for split screen: the code works only while that window is open.
                     OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, label = { Text("Código de 6 números") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp))
                     Btn(if (busy) "Pareando…" else "Parear", true, Modifier.fillMaxWidth(), enabled = code.length == 6 && !busy) {
                         busy = true; msg = ""
                         scope.launch { msg = withContext(Dispatchers.IO) { Guia.parear(ctx, code) }; code = ""; busy = false }

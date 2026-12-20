@@ -12,6 +12,8 @@ Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 - Mesmas proteções do controle de tela: aviso sempre visível, parar na hora, nada de campos de senha, e a IA pede confirmação antes de enviar, pagar ou apagar
 Para quem usa: atualize os apps para a 0.6.0; o assistente fica em Ajustes, junto do Controle de tela.
 
+Na 0.6.3 dos apps: o botão de confirmar o pareamento no Windows abria a pasta Documentos em vez do site (corrigido); os erros agora aparecem em frases curtas em português, sem códigos do sistema; um computador removido no site consegue parear de novo sem travar; visual novo nos dois apps, com textos mais diretos; e acessibilidade: Tab e Enter em todos os botões no Windows, nomes e estados lidos pelo leitor de tela nos dois apps, áreas de toque de 48 dp no Android.
+
 Também na 0.6.1 do Android: o pareamento do acesso ADB virou um passo a passo ao vivo (mostra o que falta, abre a tela certa e só pede o código quando a janela do código está aberta; código errado pede de novo na hora), inicia sozinho depois de reiniciar o celular (na 0.6.2, corrigido o erro "Falha no pareamento" que fechava a janela do código), e explica como resolver o aviso "Acesso negado ao app" da Acessibilidade, com um botão que liga tudo num toque quando o acesso ADB está ativo.
 
 ## 3.25.0 · 20/12/2026 · **importante**

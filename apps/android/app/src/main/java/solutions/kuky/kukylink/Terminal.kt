@@ -43,7 +43,7 @@ fun TerminalScreen(folder:String, onClose:()->Unit) {
             Text("Terminal",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=22.sp,color=K.text)
             TextButton(onClick=onClose) { Text("Fechar") }
         }
-        Row(Modifier.padding(horizontal=16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.side).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(horizontal=16.dp).fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(K.side).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             for((label,on) in listOf("Normal" to false,"ADB" to true)) {
                 val sel=adb==on
                 Box(Modifier.weight(1f).heightIn(min=44.dp).clip(RoundedCornerShape(10.dp)).background(if(sel) K.accent else K.side)
@@ -83,7 +83,7 @@ private fun AdbTerminal(start:String) {
                 if(note.isNotEmpty()) Text(note,color=K.text)
             }
         } else {
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.side).padding(12.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(K.side).padding(12.dp)) {
                 SelectionContainer {
                     Text(output.ifEmpty {"Modo ADB pronto. Cada comando pede sua confirmação antes de rodar."},
                         modifier=Modifier.verticalScroll(scroll),fontFamily=FontFamily.Monospace,color=K.text,fontSize=13.sp,lineHeight=18.sp)
@@ -96,7 +96,7 @@ private fun AdbTerminal(start:String) {
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(command,{command=it.replace('\n',' ').replace('\r',' ').take(4096)},
-                    modifier=Modifier.weight(1f),singleLine=true,shape=RoundedCornerShape(18.dp),enabled=!busy,
+                    modifier=Modifier.weight(1f),singleLine=true,shape=RoundedCornerShape(4.dp),enabled=!busy,
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii,imeAction=ImeAction.Send),
                     keyboardActions=KeyboardActions(onSend={ if(command.isNotBlank()) pending=command.trim() }),placeholder={Text(if(busy) "Rodando…" else "Comando ADB")})
                 Btn("Enviar",true,enabled=!busy && command.isNotBlank()) { pending=command.trim() }
@@ -167,7 +167,7 @@ private fun NormalTerminal(folder:String) {
                 Btn("Iniciar sessão",true,Modifier.fillMaxWidth()) {session=ShellSession(File(folder))}
             }
         } else {
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.side).padding(12.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(K.side).padding(12.dp)) {
                 SelectionContainer {
                     Text(output.ifEmpty {if(ready) "Pronto. Digite pwd ou ls." else "Iniciando…"},
                         modifier=Modifier.verticalScroll(scroll),fontFamily=FontFamily.Monospace,color=K.text,fontSize=13.sp,lineHeight=18.sp)
@@ -181,7 +181,7 @@ private fun NormalTerminal(folder:String) {
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(command,{command=it.replace('\n',' ').replace('\r',' ').take(4096)},
-                    modifier=Modifier.weight(1f),singleLine=true,shape=RoundedCornerShape(18.dp),
+                    modifier=Modifier.weight(1f),singleLine=true,shape=RoundedCornerShape(4.dp),
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii,imeAction=ImeAction.Send),
                     keyboardActions=KeyboardActions(onSend={runLine()}),placeholder={Text("Comando")})
                 Btn("Enviar",true,enabled=ready && command.isNotBlank()) {runLine()}

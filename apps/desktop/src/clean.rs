@@ -65,23 +65,22 @@ impl Ui {
         w.set_amount(v["size"].as_str().unwrap_or_default().into());
         let rows = v["rows"]
             .as_array()
-            .unwrap()
+            .map(|a| a.as_slice())
+            .unwrap_or_default()
             .iter()
-            .map(|r| CopyRow {
-                idx: r["index"].as_i64().unwrap() as i32,
-                file: r["file"].as_str().unwrap().into(),
-                keep: r["keep"].as_str().unwrap().into(),
-                size: r["size"].as_str().unwrap().into(),
-                photo: matches!(
-                    Path::new(r["file"].as_str().unwrap())
-                        .extension()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .to_lowercase()
-                        .as_str(),
-                    "jpg" | "jpeg" | "webp" | "png"
-                ),
-                chosen: r["checked"] == true,
+            .map(|r| {
+                let file = r["file"].as_str().unwrap_or_default();
+                CopyRow {
+                    idx: r["index"].as_i64().unwrap_or_default() as i32,
+                    file: file.into(),
+                    keep: r["keep"].as_str().unwrap_or_default().into(),
+                    size: r["size"].as_str().unwrap_or_default().into(),
+                    photo: matches!(
+                        Path::new(file).extension().unwrap_or_default().to_string_lossy().to_lowercase().as_str(),
+                        "jpg" | "jpeg" | "webp" | "png"
+                    ),
+                    chosen: r["checked"] == true,
+                }
             })
             .collect::<Vec<_>>();
         w.set_copies(ModelRc::new(VecModel::from(rows)));

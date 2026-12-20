@@ -2596,7 +2596,7 @@ dependencies = [
 
 [[package]]
 name = "kl-core"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "anthropic",
  "base64 0.22.1",
@@ -2611,7 +2611,7 @@ dependencies = [
 
 [[package]]
 name = "kl-desktop"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "image",
  "kl-controle",
@@ -2628,7 +2628,7 @@ dependencies = [
 
 [[package]]
 name = "kl-ffi"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "jni 0.21.1",
  "kl-core",
@@ -2638,7 +2638,7 @@ dependencies = [
 
 [[package]]
 name = "kl-installer"
-version = "0.6.2"
+version = "0.6.3"
 
 [[package]]
 name = "kukylink"
