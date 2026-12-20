@@ -556,6 +556,7 @@ fun AiScreen(status: JSONObject, approvals: List<JSONObject>) {
             Text(if (svcOn) "Serviço de acessibilidade ligado." else "Para tocar e digitar, ligue \"Kukylink: controle de tela\" em Acessibilidade. Sem ele, o app usa o acesso ADB do Kukylink, se estiver ativo.", fontSize = 13.sp, color = K.text2)
             if (!svcOn) Btn("Abrir Acessibilidade", modifier = Modifier.fillMaxWidth()) {
                 runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
+            if (!svcOn) solutions.kuky.kukylink.priv.AcessibilidadeAjuda(solutions.kuky.kukylink.priv.rememberPrivState() == "ready")
             if (tela != null) {
                 Text(if (tela.optBoolean("controlar")) "A IA está controlando a tela agora." else "A IA está vendo a tela agora.", color = K.accentText, fontWeight = FontWeight.Bold)
                 Btn("Parar agora", true, Modifier.fillMaxWidth()) { solutions.kuky.kukylink.tela.Tela.userStop(ctx) }

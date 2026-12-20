@@ -57,17 +57,22 @@ object Priv {
     }
 
     /** Pairs with the code shown in Wireless debugging > Pair device with pairing code. Blocks: off the main thread. */
-    fun pair(ctx: Context, code: String): String {
+    fun pair(ctx: Context, code: String, known: Int? = null): String {
         if (!supported()) return "Este aparelho não é compatível (precisa de Android 11 ou mais novo, 64 bits)."
         val clean = code.filter { it.isDigit() }
-        if (clean.length != 6) return "O código tem 6 números."
-        val port = Ports.find(ctx, Ports.PAIRING, 15_000) ?: return "Não achei o pareamento. Deixe aberta a janela \"Parear dispositivo com código\" na Depuração sem fio e tente de novo."
+        if (clean.length != 6) return "O código tem 6 números. Digite só os números que aparecem na janela."
+        val port = known?.takeIf { listening(it) } ?: Ports.find(ctx, Ports.PAIRING, 8_000)
+            ?: return "A janela do código não está aberta. Na Depuração sem fio, toque em Parear dispositivo com código e digite o código novo."
         return try {
             Native.pair(port, clean, Keys.load(ctx))
             ctx.getSharedPreferences(PREFS, 0).edit().putBoolean("paired", true).apply()
             ""
-        } catch (e: NativeException) { "Não deu certo (${e.code}). Confira o código e tente de novo." }
+        } catch (e: NativeException) { "Código errado ou vencido. Confira os 6 números que estão na janela agora e digite de novo." }
     }
+
+    private fun listening(port: Int) = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 800) }
+    }.isSuccess
 
     /** Starts the helper through the app's own ADB connection. "" when it is running. Blocks: off the main thread. */
     fun start(ctx: Context): String {
@@ -86,6 +91,22 @@ object Priv {
         }
         repeat(30) { if (ping(ctx)) return ""; Thread.sleep(200) }
         return "O ajudante não respondeu. Tente de novo."
+    }
+
+    /**
+     * Turns on the screen-control accessibility service through the ADB helper (the person taps a button for it).
+     * Also lifts Android's "restricted setting" block for apps installed outside the Play Store.
+     */
+    fun ligarAcessibilidade(ctx: Context): String {
+        val pkg = ctx.packageName
+        val comp = "$pkg/${solutions.kuky.kukylink.tela.TelaService::class.java.name}"
+        val cmd = "appops set $pkg ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null; cur=\$(settings get secure enabled_accessibility_services); " +
+            "case \"\$cur\" in *'$comp'*) ;; null|'') settings put secure enabled_accessibility_services '$comp' ;; *) settings put secure enabled_accessibility_services \"\$cur:$comp\" ;; esac; " +
+            "settings put secure accessibility_enabled 1"
+        return runCatching {
+            val r = call(ctx, JSONObject().put("op", "run").put("command", cmd).put("folder", "/sdcard").put("timeout", 20))
+            if (r.optInt("code", 1) == 0) "" else "Não deu: " + r.optString("out").take(200)
+        }.getOrElse { "O acesso ADB não está ativo." }
     }
 
     fun stop(ctx: Context) { runCatching { call(ctx, JSONObject().put("op", "stop")) } }
@@ -135,16 +156,31 @@ object Priv {
 
     // ---------- pairing through a notification (the code is typed while the Settings screen stays open) ----------
 
-    fun askCode(ctx: Context) {
+    private fun channel(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Acesso ADB do Kukylink", NotificationManager.IMPORTANCE_HIGH))
+        return nm
+    }
+
+    /** Guide notification for the current step (silent updates; no code field yet: the code only works later). */
+    fun guide(ctx: Context, p: Guia.Passo, erro: String) {
+        val t = (if (erro.isNotEmpty()) "$erro\n\n" else "") + Guia.texto(p)
+        channel(ctx).notify(NOTE, android.app.Notification.Builder(ctx, CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("Parear o Kukylink").setContentText(t).setStyle(android.app.Notification.BigTextStyle().bigText(t))
+            .setOnlyAlertOnce(true).setOngoing(true).build())
+    }
+
+    /** The pairing window is open: ask for the code now (heads-up, with a reply field). */
+    fun askCode(ctx: Context, erro: String = "") {
+        val nm = channel(ctx)
         val reply = PendingIntent.getBroadcast(ctx, 1, Intent(ctx, CodeReceiver::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val input = RemoteInput.Builder(KEY_CODE).setLabel("Código de 6 números").build()
         val action = android.app.Notification.Action.Builder(null, "Digitar código", reply).addRemoteInput(input).build()
         nm.notify(NOTE, android.app.Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle("Parear o Kukylink")
-            .setContentText("Na Depuração sem fio, toque em \"Parear dispositivo com código\" e digite o código aqui.")
+            .setContentTitle(if (erro.isEmpty()) "Digite o código de pareamento" else "Tente de novo")
+            .setContentText((if (erro.isNotEmpty()) "$erro " else "") + "Toque em Digitar código e escreva os 6 números que aparecem na janela.")
+            .setStyle(android.app.Notification.BigTextStyle().bigText((if (erro.isNotEmpty()) "$erro\n\n" else "") + "Toque em Digitar código e escreva os 6 números que aparecem na janela (deixe a janela aberta)."))
             .addAction(action).setOngoing(true).build())
     }
 
@@ -162,10 +198,12 @@ class CodeReceiver : BroadcastReceiver() {
         Priv.note(ctx, "Pareando…")
         Thread {
             try {
-                val err = Priv.pair(ctx, code)
-                if (err.isNotEmpty()) { Priv.note(ctx, err); return@Thread }
-                val s = Priv.start(ctx)
-                Priv.note(ctx, if (s.isEmpty()) "Pronto! O Kukylink tem acesso ADB. Pode voltar ao app." else "Pareado. $s")
+                val err = Guia.parear(ctx, code)
+                when {
+                    err.isEmpty() -> Priv.note(ctx, "Pronto! O Kukylink tem acesso ADB. Pode voltar ao app.")
+                    Priv.paired(ctx) -> Priv.note(ctx, err)
+                    else -> { Priv.askCode(ctx, err); Guia.iniciar(ctx) } // wrong or expired code: ask again right here
+                }
             } finally { pending.finish() }
         }.start()
     }
