@@ -3,6 +3,8 @@
 pub mod Job
 pub mod Trust
 pub mod Admin
+pub mod Tela
 pub mod Transfer
 pub mod Dispatch
 pub mod Diff
+pub mod DiffTela

@@ -1,0 +1,209 @@
+-- Screen control (sessão de tela): src/hub.mjs telaBlocked, requestTela, endTela, decide, setPaused.
+-- One device, its owner and the newest pending request. The computer must allow it (cap ask); every session needs
+-- the owner's approval in the dashboard (no key skips it, not even the full-access one); a session is 'ver'
+-- (screenshots) or 'controlar' (screenshots, clicks, typing).
+from Prim.Native.Nat use ℕ, ◌≤◌
+from native.Bool use eqb, ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌≢◌
+from std.Path use refl, ◌≡◌
+
+pub data Cap : Type 0 where
+  off : Cap
+  ask : Cap
+
+pub data Sess : Type 0 where
+  none : Sess
+  ver : Sess
+  controlar : Sess
+
+pub record T : Type 0 where
+  pub owner : ℕ
+  pub cap : Cap
+  pub sess : Sess
+  pub pend : Sess
+
+-- The number is the user who acts. req_* are always the owner's AI (another account does not even find the device).
+-- pause = the owner pauses the device in the dashboard (and turns it back on).
+pub data Ev : Type 0 where
+  req_ver : Ev
+  req_ctl : Ev
+  approve : ℕ → Ev
+  refuse : ℕ → Ev
+  pause : Ev
+  stop : ℕ → Ev
+  cap_off : Ev
+  cap_on : Ev
+
+unfoldable pub on_req_ver : Cap → Sess → Sess → Sess
+on_req_ver off s p = p
+on_req_ver ask none p = ver
+on_req_ver ask ver p = p
+on_req_ver ask controlar p = p
+
+unfoldable pub on_req_ctl : Cap → Sess → Sess → Sess
+on_req_ctl off s p = p
+on_req_ctl ask none p = controlar
+on_req_ctl ask ver p = controlar
+on_req_ctl ask controlar p = p
+
+-- approving a pending request opens a session of that mode; with nothing pending it changes nothing
+unfoldable pub granted : Sess → Sess → Sess
+granted none s = s
+granted ver s = ver
+granted controlar s = controlar
+
+unfoldable pub step : T → Ev → T
+step t req_ver = record t { pend = on_req_ver t.cap t.sess t.pend }
+step t req_ctl = record t { pend = on_req_ctl t.cap t.sess t.pend }
+step t (approve u) = cond (eqb u t.owner) (record t { sess = granted t.pend t.sess; pend = none }) t
+step t (refuse u) = cond (eqb u t.owner) (record t { pend = none }) t
+step t pause = record t { sess = none; pend = none }
+step t (stop u) = cond (eqb u t.owner) (record t { sess = none }) t
+step t cap_off = record t { cap = off }
+step t cap_on = record t { cap = ask }
+
+unfoldable pub run : T → List Ev → T
+run t [] = t
+run t (e ∷ es) = run (step t e) es
+
+-- What the AI of user u can do now.
+unfoldable pub sees : Sess → Bool
+sees none = false
+sees ver = true
+sees controlar = true
+
+unfoldable pub acts : Sess → Bool
+acts none = false
+acts ver = false
+acts controlar = true
+
+unfoldable pub can_view : T → ℕ → Bool
+can_view t u = cond (eqb u t.owner) (cond (eqb_cap t.cap) (sees t.sess) false) false
+  where
+    eqb_cap : Cap → Bool
+    eqb_cap off = false
+    eqb_cap ask = true
+
+unfoldable pub can_act : T → ℕ → Bool
+can_act t u = cond (eqb u t.owner) (cond (on t.cap) (acts t.sess) false) false
+  where
+    on : Cap → Bool
+    on off = false
+    on ask = true
+
+-- What the AI of user u can do, in one word (what the differential test observes): none, ver or controlar.
+unfoldable pub level : T → ℕ → Sess
+level t u = cond (can_act t u) controlar (cond (can_view t u) ver none)
+
+-- ===================== theorems =====================
+
+-- Turned off on the device, nothing is seen or done, whatever the server holds.
+pub off_sees_nothing : (t : T) (u : ℕ) → t.cap ≡ off → can_view t u ≡ false
+unfolding can_view
+off_sees_nothing t u h = grind_qf
+
+pub off_does_nothing : (t : T) (u : ℕ) → t.cap ≡ off → can_act t u ≡ false
+unfolding can_act
+off_does_nothing t u h = grind_qf
+
+-- Another account never sees or acts.
+pub other_user_sees_nothing : (t : T) (u : ℕ) → eqb u t.owner ≡ false → can_view t u ≡ false
+unfolding can_view
+other_user_sees_nothing t u h = rw h refl
+
+pub other_user_does_nothing : (t : T) (u : ℕ) → eqb u t.owner ≡ false → can_act t u ≡ false
+unfolding can_act
+other_user_does_nothing t u h = rw h refl
+
+-- A 'ver' session never clicks or types.
+pub ver_never_acts : (t : T) (u : ℕ) → t.sess ≡ ver → can_act t u ≡ false
+unfolding can_act acts
+ver_never_acts t u h = grind_qf
+
+-- Pausing ends the session and the pending request; the owner's stop ends the session.
+pub pause_ends : (t : T) → (step t pause).sess ≡ none
+unfolding step
+pause_ends t = refl
+
+pub owner_stop_ends : (t : T) → (step t (stop t.owner)).sess ≡ none
+unfolding step
+owner_stop_ends t = grind_qf
+
+-- Another account can neither approve, refuse nor stop.
+pub other_cannot_approve : (t : T) (u : ℕ) → eqb u t.owner ≡ false → step t (approve u) ≡ t
+unfolding step
+other_cannot_approve t u h = rw h refl
+
+pub other_cannot_stop : (t : T) (u : ℕ) → eqb u t.owner ≡ false → step t (stop u) ≡ t
+unfolding step
+other_cannot_stop t u h = rw h refl
+
+pub approves : ℕ → Ev → Bool
+approves o req_ver = false
+approves o req_ctl = false
+approves o (approve u) = eqb u o
+approves o (refuse u) = false
+approves o pause = false
+approves o (stop u) = false
+approves o cap_off = false
+approves o cap_on = false
+
+pub approved_by : ℕ → List Ev → Bool
+approved_by o [] = false
+approved_by o (e ∷ es) = cond (approves o e) true (approved_by o es)
+
+-- Without the owner's approval an event never opens a session, and never changes the owner.
+step_keeps_closed : (t : T) (e : Ev) → t.sess ≡ none → approves t.owner e ≡ false
+  → ((step t e).sess ≡ none) × ((step t e).owner ≡ t.owner)
+unfolding step approves
+step_keeps_closed t req_ver h a = (h, refl)
+step_keeps_closed t req_ctl h a = (h, refl)
+step_keeps_closed t (approve u) h a = (rw a h, rw a refl)
+step_keeps_closed t (refuse u) h a = go (eqb u t.owner) refl
+  where
+    go : (b : Bool) → eqb u t.owner ≡ b → ((step t (refuse u)).sess ≡ none) × ((step t (refuse u)).owner ≡ t.owner)
+    go true e = (rw e h, rw e refl)
+    go false e = (rw e h, rw e refl)
+step_keeps_closed t pause h a = (refl, refl)
+step_keeps_closed t (stop u) h a = go (eqb u t.owner) refl
+  where
+    go : (b : Bool) → eqb u t.owner ≡ b → ((step t (stop u)).sess ≡ none) × ((step t (stop u)).owner ≡ t.owner)
+    go true e = (rw e refl, rw e refl)
+    go false e = (rw e h, rw e refl)
+step_keeps_closed t cap_off h a = (h, refl)
+step_keeps_closed t cap_on h a = (h, refl)
+
+-- The central rule: starting with no session, the AI sees the screen at the end only if the owner approved
+-- somewhere in the sequence, however requests, refusals, pauses, stops and switches mix.
+pub no_screen_without_owner_approval : (t : T) (es : List Ev) → t.sess ≡ none → sees ((run t es).sess) ≡ true → approved_by t.owner es ≡ true
+unfolding run approved_by sees
+no_screen_without_owner_approval t [] h r = absurd (grind_qf)
+no_screen_without_owner_approval t (e ∷ es) h r = go (λ k. no_screen_without_owner_approval k es) (approves t.owner e) refl
+  where
+    go : ((k : T) → k.sess ≡ none → sees ((run k es).sess) ≡ true → approved_by k.owner es ≡ true)
+      → (b : Bool) → approves t.owner e ≡ b → approved_by t.owner (e ∷ es) ≡ true
+    go ih true a = rw a refl
+    go ih false a = rw (a, ← (step_keeps_closed t e h a).1) (ih (step t e) (step_keeps_closed t e h a).0 r)
+
+-- Time: the server's check of a live session (telaBlocked). su, until, mode: the approved session; need_ctl: the
+-- action clicks or types. There is no parameter for the full-access key: it gets no shortcut.
+pub live_allows : (c : Cap) (mode : Sess) (su until now u : ℕ) (need_ctl : Bool) → Bool
+live_allows off mode su until now u need_ctl = false
+live_allows ask mode su until now u need_ctl = cond (eqb su u) (cond (ltb now until) (cond need_ctl (acts mode) (sees mode)) false) false
+
+pub session_expires : (c : Cap) (mode : Sess) (su until now u : ℕ) (n : Bool) → until ≤ now → live_allows c mode su until now u n ≡ false
+unfolding live_allows
+session_expires off mode su until now u n h = refl
+session_expires ask mode su until now u n h = grind
+
+pub session_is_personal : (c : Cap) (mode : Sess) (su until now u : ℕ) (n : Bool) → su ≢ u → live_allows c mode su until now u n ≡ false
+unfolding live_allows
+session_is_personal off mode su until now u n h = refl
+session_is_personal ask mode su until now u n h = grind
+
+pub ver_session_never_acts : (c : Cap) (su until now u : ℕ) → live_allows c ver su until now u true ≡ false
+unfolding live_allows acts
+ver_session_never_acts off su until now u = refl
+ver_session_never_acts ask su until now u = grind_qf

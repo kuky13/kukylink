@@ -93,7 +93,11 @@ if (box) {
     lastSig = sig;
     box.hidden = !list.length;
     document.title = list.length ? `(${list.length}) Aprovar pedido · Kukylink` : baseTitle;
-    box.innerHTML = list.map(a => a.kind === 'admin' ? `<div class="approval admin"><b>⚠ A IA pediu o MODO ADMIN em "${esc(a.device)}"</b>
+    box.innerHTML = list.map(a => a.kind === 'tela' ? `<div class="approval admin"><b>⚠ A IA pediu para ${a.mode === 'controlar' ? 'VER E CONTROLAR A TELA' : 'VER A TELA'} de "${esc(a.device)}"</b>
+      <p>${a.mode === 'controlar' ? 'Por 30 minutos ela poderá ver a tela, clicar e digitar nesse aparelho. Ela não digita senhas e pede sua confirmação antes de enviar, pagar ou apagar.' : 'Por 30 minutos ela poderá tirar prints da tela desse aparelho, sem clicar nem digitar.'} Os prints não ficam guardados no servidor. No aparelho, um aviso fica visível o tempo todo e você pode parar quando quiser.</p>
+      ${a.reason ? `<p class="muted">Motivo: ${esc(a.reason)}</p>` : ''}
+      <div class="actions"><button class="btn sm" data-decide="${esc(a.id)}" data-v="aprovar">Liberar por 30 min</button>
+      <button class="btn sm ghost" data-decide="${esc(a.id)}" data-v="recusar">Recusar</button></div></div>` : a.kind === 'admin' ? `<div class="approval admin"><b>⚠ A IA pediu o MODO ADMIN em "${esc(a.device)}"</b>
       <p>Por 30 minutos ela poderá mexer no computador inteiro (fora da pasta compartilhada) e rodar comandos sem pedir de novo.</p>
       ${a.reason ? `<p class="muted">Motivo: ${esc(a.reason)}</p>` : ''}
       <div class="actions"><button class="btn sm" data-decide="${esc(a.id)}" data-v="aprovar">Liberar por 30 min</button>

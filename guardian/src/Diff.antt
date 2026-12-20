@@ -4452,1602 +4452,1602 @@ pub diff_1110 : (run j0 [ pause 1, pause 1, pause 1 ]).status ≡ awaiting
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1110 = refl
 
-pub diff_1111 : (run j0 [ approve 0, approve 0, refuse 0, approve 0, result 0 ]).status ≡ queued
+pub diff_1111 : (run j0 [ approve 0, refuse 0, refuse 0, result 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1111 = refl
 
-pub diff_1112 : (run j0 [ result 0, refuse 0, result 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1112 : (run j0 [ refuse 0, refuse 0, refuse 0, pause 0, approve 0, refuse 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1112 = refl
 
-pub diff_1113 : (run j0 [ deliver 0, approve 0, approve 0, result 0, approve 0, refuse 0, deliver 0 ]).status ≡ delivered
+pub diff_1113 : (run j0 [ approve 0, result 0, refuse 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1113 = refl
 
-pub diff_1114 : (run j0 [ pause 0, deliver 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1114 : (run j0 [ pause 0, deliver 0, approve 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1114 = refl
 
-pub diff_1115 : (run j0 [ approve 0, pause 0, deliver 0, approve 0, deliver 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1115 : (run j0 [ pause 0, deliver 0, deliver 0, result 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1115 = refl
 
-pub diff_1116 : (run j0 [ deliver 0, refuse 0, approve 0, refuse 0, deliver 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1116 : (run j0 [ pause 0, refuse 0, pause 0, pause 0, result 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1116 = refl
 
-pub diff_1117 : (run j0 [ approve 0, deliver 0, pause 0, pause 0, pause 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1117 : (run j0 [ pause 0, approve 0, refuse 0, approve 0, pause 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1117 = refl
 
-pub diff_1118 : (run j0 [ refuse 0, pause 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1118 : (run j0 [ approve 0, deliver 0, deliver 0, approve 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1118 = refl
 
-pub diff_1119 : (run j0 [ approve 0, deliver 0, refuse 0, approve 0 ]).status ≡ delivered
+pub diff_1119 : (run j0 [ approve 0, approve 0, refuse 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1119 = refl
 
-pub diff_1120 : (run j0 [ approve 0, approve 0, approve 0, refuse 0, refuse 0, refuse 0 ]).status ≡ queued
+pub diff_1120 : (run j0 [ pause 0, deliver 0, pause 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1120 = refl
 
-pub diff_1121 : (run j0 [ pause 0, refuse 0, result 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1121 : (run j0 [ deliver 0, result 0, approve 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1121 = refl
 
-pub diff_1122 : (run j0 [ approve 0, result 0, approve 0, approve 0, result 0 ]).status ≡ queued
+pub diff_1122 : (run j0 [ refuse 0, deliver 0, result 0, refuse 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1122 = refl
 
-pub diff_1123 : (run j0 [ deliver 0, approve 0, refuse 1, result 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1123 : (run j0 [ refuse 0, pause 0, pause 0, deliver 0, approve 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1123 = refl
 
-pub diff_1124 : (run j0 [ pause 0, deliver 0, result 0, refuse 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1124 : (run j0 [ approve 0, approve 0, refuse 0, approve 0, deliver 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1124 = refl
 
-pub diff_1125 : (run j0 [ result 0, approve 0, approve 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1125 : (run j0 [ deliver 0, approve 0, result 0, refuse 0, result 0, result 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1125 = refl
 
-pub diff_1126 : (run j0 [ pause 0, deliver 0, approve 0, refuse 0, approve 1, result 0, deliver 0 ]).status ≡ finished
+pub diff_1126 : (run j0 [ refuse 0, result 0, result 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1126 = refl
 
-pub diff_1127 : (run j0 [ approve 0, result 0, refuse 0, refuse 0, result 0 ]).status ≡ queued
+pub diff_1127 : (run j0 [ refuse 0, deliver 0, approve 0, pause 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1127 = refl
 
-pub diff_1128 : (run j0 [ deliver 0, pause 0, refuse 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1128 : (run j0 [ approve 0, result 0, deliver 0, deliver 0, refuse 0, result 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1128 = refl
 
-pub diff_1129 : (run j0 [ result 0, approve 0, refuse 0, deliver 0, result 0, deliver 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1129 : (run j0 [ deliver 0, approve 0, approve 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1129 = refl
 
-pub diff_1130 : (run j0 [ result 0, deliver 0, approve 0, pause 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1130 : (run j0 [ deliver 0, result 0, deliver 0, approve 0, result 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1130 = refl
 
-pub diff_1131 : (run j0 [ approve 0, approve 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1131 : (run j0 [ approve 0, pause 0, approve 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1131 = refl
 
-pub diff_1132 : (run j0 [ result 0, refuse 0, approve 0, approve 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1132 : (run j0 [ refuse 0, approve 0, approve 0, refuse 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1132 = refl
 
-pub diff_1133 : (run j0 [ pause 0, deliver 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1133 : (run j0 [ approve 0, result 0, refuse 0, refuse 0, result 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1133 = refl
 
-pub diff_1134 : (run j0 [ deliver 0, deliver 0, refuse 0, approve 0, refuse 0, approve 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1134 : (run j0 [ pause 0, refuse 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1134 = refl
 
-pub diff_1135 : (run j0 [ result 0, refuse 0, result 0, deliver 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1135 : (run j0 [ refuse 0, pause 0, pause 0, pause 0, pause 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1135 = refl
 
-pub diff_1136 : (run j0 [ refuse 0, pause 0, pause 0, deliver 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1136 : (run j0 [ approve 0, deliver 0, refuse 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1136 = refl
 
-pub diff_1137 : (run j0 [ result 0, pause 0, deliver 0, deliver 0, pause 0, deliver 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1137 : (run j0 [ approve 0, deliver 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1137 = refl
 
-pub diff_1138 : (run j0 [ pause 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1138 : (run j0 [ refuse 0, result 0, deliver 0, pause 0, result 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1138 = refl
 
-pub diff_1139 : (run j0 [ deliver 0, result 0, refuse 0, result 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1139 : (run j0 [ result 0, deliver 0, refuse 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1139 = refl
 
-pub diff_1140 : (run j0 [ result 0, pause 0, deliver 0, deliver 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1140 : (run j0 [ refuse 0, pause 0, refuse 0, approve 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1140 = refl
 
-pub diff_1141 : (run j0 [ approve 0, result 0, refuse 1, deliver 0, result 0 ]).status ≡ finished
+pub diff_1141 : (run j0 [ pause 0, approve 0, approve 0, approve 0, refuse 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1141 = refl
 
-pub diff_1142 : (run j0 [ deliver 0, result 0, deliver 0, result 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1142 : (run j0 [ deliver 0, approve 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1142 = refl
 
-pub diff_1143 : (run j0 [ refuse 0, refuse 0, deliver 0, approve 0, deliver 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1143 : (run j0 [ pause 0, refuse 0, refuse 0, refuse 0, approve 0, deliver 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1143 = refl
 
-pub diff_1144 : (run j0 [ pause 0, pause 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1144 : (run j0 [ deliver 0, deliver 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1144 = refl
 
-pub diff_1145 : (run j0 [ approve 0, pause 0, approve 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1145 : (run j0 [ approve 0, approve 0, result 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1145 = refl
 
-pub diff_1146 : (run j0 [ refuse 0, pause 0, pause 0, result 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1146 : (run j0 [ refuse 0, approve 0, deliver 0, pause 0, refuse 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1146 = refl
 
-pub diff_1147 : (run j0 [ result 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1147 : (run j0 [ refuse 0, deliver 0, pause 0, result 0, result 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1147 = refl
 
-pub diff_1148 : (run j0 [ deliver 0, pause 0, result 0, result 0, deliver 0, pause 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1148 : (run j0 [ approve 0, refuse 0, refuse 0, refuse 0, result 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1148 = refl
 
-pub diff_1149 : (run j0 [ result 0, result 0, deliver 0, deliver 0 ]).status ≡ awaiting
+pub diff_1149 : (run j0 [ result 0, approve 0, deliver 0, approve 0, deliver 0, deliver 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1149 = refl
 
-pub diff_1150 : (run j0 [ result 0, deliver 0, deliver 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1150 : (run j0 [ refuse 0, approve 0, result 0, approve 0, deliver 0, deliver 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1150 = refl
 
-pub diff_1151 : (run j0 [ pause 0, refuse 0, result 0, deliver 0, deliver 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1151 : (run j0 [ refuse 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1151 = refl
 
-pub diff_1152 : (run j0 [ refuse 0, result 0, result 0, pause 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1152 : (run j0 [ result 0, deliver 0, deliver 0, approve 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1152 = refl
 
-pub diff_1153 : (run j0 [ approve 0, deliver 0, deliver 0, refuse 0, approve 0 ]).status ≡ delivered
+pub diff_1153 : (run j0 [ result 0, pause 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1153 = refl
 
-pub diff_1154 : (run j0 [ deliver 0, approve 0, refuse 0, refuse 0 ]).status ≡ queued
+pub diff_1154 : (run j0 [ deliver 0, result 0, deliver 0, deliver 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1154 = refl
 
-pub diff_1155 : (run j0 [ approve 0, result 0, pause 0, refuse 0, result 0, refuse 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1155 : (run j0 [ result 0, approve 0, refuse 0, result 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1155 = refl
 
-pub diff_1156 : (run j0 [ result 0, result 0, refuse 0, approve 0, result 0, result 0, result 0 ]).status ≡ finished
+pub diff_1156 : (run j0 [ deliver 0, result 0, refuse 0, pause 0, pause 0, deliver 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1156 = refl
 
-pub diff_1157 : (run j0 [ refuse 0, approve 0, approve 0, pause 0, approve 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1157 : (run j0 [ refuse 0, deliver 0, result 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1157 = refl
 
-pub diff_1158 : (run j0 [ result 0, deliver 0, approve 0, deliver 0, refuse 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1158 : (run j0 [ pause 0, refuse 0, deliver 0, deliver 0, approve 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1158 = refl
 
-pub diff_1159 : (run j0 [ approve 0, deliver 0, approve 0, approve 0, pause 0, approve 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1159 : (run j0 [ result 0, result 0, result 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1159 = refl
 
-pub diff_1160 : (run j0 [ approve 0, refuse 0, approve 0, result 0 ]).status ≡ queued
+pub diff_1160 : (run j0 [ approve 0, deliver 0, deliver 0, pause 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1160 = refl
 
-pub diff_1161 : (run j0 [ result 0, result 0, refuse 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1161 : (run j0 [ approve 0, refuse 0, result 0, approve 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1161 = refl
 
-pub diff_1162 : (run j0 [ deliver 0, pause 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1162 : (run j0 [ approve 0, deliver 0, deliver 0, result 0, refuse 0, pause 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1162 = refl
 
-pub diff_1163 : (run j0 [ refuse 0, result 0, approve 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1163 : (run j0 [ result 0, refuse 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1163 = refl
 
-pub diff_1164 : (run j0 [ pause 0, refuse 0, result 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1164 : (run j0 [ result 0, deliver 0, result 0, approve 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1164 = refl
 
-pub diff_1165 : (run j0 [ refuse 0, approve 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1165 : (run j0 [ result 0, result 0, approve 0, refuse 0, deliver 0, pause 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1165 = refl
 
-pub diff_1166 : (run j0 [ deliver 0, deliver 0, approve 0, pause 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1166 : (run j0 [ approve 0, result 0, result 0, pause 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1166 = refl
 
-pub diff_1167 : (run j0 [ approve 0, deliver 0, result 0, result 0 ]).status ≡ finished
+pub diff_1167 : (run j0 [ refuse 0, refuse 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1167 = refl
 
-pub diff_1168 : (run j0 [ result 0, refuse 0, deliver 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1168 : (run j0 [ deliver 0, pause 0, pause 0, refuse 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1168 = refl
 
-pub diff_1169 : (run j0 [ result 0, result 0, approve 0, result 0, refuse 0 ]).status ≡ queued
+pub diff_1169 : (run j0 [ refuse 0, refuse 0, refuse 0, deliver 0, approve 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1169 = refl
 
-pub diff_1170 : (run j0 [ pause 0, approve 0, refuse 0, approve 0, result 0, pause 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1170 : (run j0 [ deliver 0, pause 0, result 0, pause 0, approve 0, refuse 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1170 = refl
 
-pub diff_1171 : (run j0 [ result 0, pause 0, refuse 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1171 : (run j0 [ approve 0, refuse 0, pause 0, result 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1171 = refl
 
-pub diff_1172 : (run j0 [ refuse 0, refuse 1, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1172 : (run j0 [ refuse 0, pause 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1172 = refl
 
-pub diff_1173 : (run j0 [ refuse 0, deliver 0, result 0, result 0, deliver 0, result 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1173 : (run j0 [ deliver 0, pause 0, deliver 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1173 = refl
 
-pub diff_1174 : (run j0 [ result 0, pause 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1174 : (run j0 [ result 0, approve 0, refuse 0, refuse 0, deliver 0, refuse 1 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1174 = refl
 
-pub diff_1175 : (run j0 [ deliver 0, approve 0, result 0, approve 0, approve 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1175 : (run j0 [ result 0, refuse 0, result 0, result 0, refuse 0, approve 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1175 = refl
 
-pub diff_1176 : (run j0 [ deliver 0, pause 0, result 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1176 : (run j0 [ refuse 0, result 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1176 = refl
 
-pub diff_1177 : (run j0 [ pause 0, pause 0, refuse 0, approve 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1177 : (run j0 [ deliver 0, result 0, pause 0, refuse 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1177 = refl
 
-pub diff_1178 : (run j0 [ approve 0, pause 0, result 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1178 : (run j0 [ refuse 0, pause 0, refuse 0, deliver 0, result 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1178 = refl
 
-pub diff_1179 : (run j0 [ pause 0, approve 0, deliver 0, approve 0, refuse 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1179 : (run j0 [ result 0, deliver 0, pause 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1179 = refl
 
-pub diff_1180 : (run j0 [ approve 0, refuse 0, result 0, result 1, result 0, result 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1180 : (run j0 [ refuse 0, refuse 0, deliver 0, refuse 0, result 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1180 = refl
 
-pub diff_1181 : (run j0 [ result 0, deliver 0, pause 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1181 : (run j0 [ result 0, result 0, pause 0, result 0, refuse 0, pause 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1181 = refl
 
-pub diff_1182 : (run j0 [ deliver 0, deliver 0, pause 0, deliver 0, refuse 0, result 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1182 : (run j0 [ result 0, deliver 0, pause 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1182 = refl
 
-pub diff_1183 : (run j0 [ deliver 0, pause 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1183 : (run j0 [ approve 0, pause 0, result 0, refuse 0, result 0, pause 1, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1183 = refl
 
-pub diff_1184 : (run j0 [ pause 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1184 : (run j0 [ pause 0, approve 0, approve 0, result 1, refuse 0, deliver 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1184 = refl
 
-pub diff_1185 : (run j0 [ approve 0, refuse 0, refuse 0, approve 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1185 : (run j0 [ pause 0, refuse 0, result 0, refuse 0, refuse 0, deliver 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1185 = refl
 
-pub diff_1186 : (run j0 [ deliver 0, approve 0, refuse 0, pause 0, pause 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1186 : (run j0 [ pause 0, deliver 0, result 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1186 = refl
 
-pub diff_1187 : (run j0 [ refuse 0, approve 0, result 0, result 0 ]).status ≡ finished
+pub diff_1187 : (run j0 [ result 0, approve 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1187 = refl
 
-pub diff_1188 : (run j0 [ result 0, deliver 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1188 : (run j0 [ result 0, approve 0, refuse 0, pause 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1188 = refl
 
-pub diff_1189 : (run j0 [ pause 0, refuse 0, approve 0, pause 0, approve 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1189 : (run j0 [ pause 0, refuse 0, refuse 0, refuse 0, result 0, pause 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1189 = refl
 
-pub diff_1190 : (run j0 [ deliver 0, deliver 0, approve 0, refuse 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1190 : (run j0 [ approve 0, result 0, result 0, pause 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1190 = refl
 
-pub diff_1191 : (run j0 [ approve 0, deliver 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1191 : (run j0 [ refuse 0, pause 0, deliver 0, result 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1191 = refl
 
-pub diff_1192 : (run j0 [ result 0, pause 0, deliver 0, refuse 0, approve 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1192 : (run j0 [ result 0, pause 0, pause 0, approve 0, deliver 0, approve 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1192 = refl
 
-pub diff_1193 : (run j0 [ refuse 0, pause 0, pause 0, approve 0, approve 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1193 : (run j0 [ pause 0, refuse 0, pause 0, approve 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1193 = refl
 
-pub diff_1194 : (run j0 [ approve 0, refuse 0, pause 0, deliver 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1194 : (run j0 [ result 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1194 = refl
 
-pub diff_1195 : (run j0 [ pause 0, pause 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1195 : (run j0 [ refuse 0, pause 0, result 0, result 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1195 = refl
 
-pub diff_1196 : (run j0 [ approve 0, approve 0, approve 0, refuse 0, result 0, deliver 0 ]).status ≡ delivered
+pub diff_1196 : (run j0 [ refuse 0, deliver 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1196 = refl
 
-pub diff_1197 : (run j0 [ approve 0, refuse 0, result 0, pause 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1197 : (run j0 [ deliver 0, refuse 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1197 = refl
 
-pub diff_1198 : (run j0 [ refuse 0, refuse 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1198 : (run j0 [ pause 0, result 0, pause 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1198 = refl
 
-pub diff_1199 : (run j0 [ deliver 0, deliver 0, refuse 0, deliver 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1199 : (run j0 [ result 0, approve 0, refuse 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1199 = refl
 
-pub diff_1200 : (run j0 [ approve 0, approve 0, refuse 0, refuse 0 ]).status ≡ queued
+pub diff_1200 : (run j0 [ result 0, approve 0, result 0, refuse 0, result 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1200 = refl
 
-pub diff_1201 : (run j0 [ pause 0, deliver 0, refuse 0, refuse 0, result 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1201 : (run j0 [ refuse 0, refuse 0, result 0, result 0, deliver 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1201 = refl
 
-pub diff_1202 : (run j0 [ result 0, deliver 0, deliver 0, deliver 0 ]).status ≡ awaiting
+pub diff_1202 : (run j0 [ refuse 0, deliver 0, result 0, refuse 0, refuse 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1202 = refl
 
-pub diff_1203 : (run j0 [ result 0, result 0, pause 0, pause 0, result 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1203 : (run j0 [ pause 0, pause 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1203 = refl
 
-pub diff_1204 : (run j0 [ approve 0, pause 0, approve 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1204 : (run j0 [ result 0, deliver 0, approve 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1204 = refl
 
-pub diff_1205 : (run j0 [ result 0, deliver 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1205 : (run j0 [ deliver 0, result 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1205 = refl
 
-pub diff_1206 : (run j0 [ result 0, approve 0, deliver 0, refuse 0, deliver 0, deliver 0, refuse 0, deliver 0 ]).status ≡ delivered
+pub diff_1206 : (run j0 [ refuse 0, pause 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1206 = refl
 
-pub diff_1207 : (run j0 [ deliver 0, deliver 0, pause 0, result 0, result 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1207 : (run j0 [ pause 0, refuse 0, result 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1207 = refl
 
-pub diff_1208 : (run j0 [ pause 0, pause 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1208 : (run j0 [ pause 0, result 0, pause 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1208 = refl
 
-pub diff_1209 : (run j0 [ pause 0, result 0, deliver 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1209 : (run j0 [ deliver 0, pause 0, approve 0, approve 0, refuse 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1209 = refl
 
-pub diff_1210 : (run j0 [ pause 0, pause 0, result 0, result 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1210 : (run j0 [ deliver 0, pause 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1210 = refl
 
-pub diff_1211 : (run j0 [ pause 0, approve 0, refuse 0, refuse 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1211 : (run j0 [ pause 0, result 0, approve 0, pause 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1211 = refl
 
-pub diff_1212 : (run j0 [ pause 0, approve 0, result 0, refuse 0, approve 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1212 : (run j0 [ result 0, deliver 0, result 0, deliver 0, pause 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1212 = refl
 
-pub diff_1213 : (run j0 [ pause 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1213 : (run j0 [ result 0, pause 0, refuse 0, approve 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1213 = refl
 
-pub diff_1214 : (run j0 [ approve 0, pause 0, refuse 0, pause 0, refuse 1 ]).status ≡ finished
+pub diff_1214 : (run j0 [ pause 0, pause 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1214 = refl
 
-pub diff_1215 : (run j0 [ refuse 0, result 0, deliver 0, pause 0, approve 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1215 : (run j0 [ pause 0, deliver 0, pause 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1215 = refl
 
-pub diff_1216 : (run j0 [ deliver 0, approve 0, pause 0, result 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1216 : (run j0 [ approve 0, pause 0, refuse 0, result 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1216 = refl
 
-pub diff_1217 : (run j0 [ result 0, deliver 0, refuse 0, approve 0, approve 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1217 : (run j0 [ result 0, pause 0, approve 0, approve 0, result 0, deliver 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1217 = refl
 
-pub diff_1218 : (run j0 [ deliver 0, refuse 0, refuse 0, approve 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1218 : (run j0 [ approve 0, pause 0, result 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1218 = refl
 
-pub diff_1219 : (run j0 [ refuse 0, deliver 0, deliver 0, deliver 0, result 0, pause 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1219 : (run j0 [ deliver 0, pause 0, pause 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1219 = refl
 
-pub diff_1220 : (run j0 [ refuse 0, deliver 0, pause 0, approve 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1220 : (run j0 [ refuse 0, result 0, result 0, approve 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1220 = refl
 
-pub diff_1221 : (run j0 [ pause 0, pause 0, pause 0, deliver 0, approve 0, approve 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1221 : (run j0 [ pause 0, pause 0, pause 0, result 0, deliver 0, approve 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1221 = refl
 
-pub diff_1222 : (run j0 [ result 0, result 0, pause 0, refuse 0, refuse 0, approve 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1222 : (run j0 [ result 0, refuse 0, refuse 0, refuse 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1222 = refl
 
-pub diff_1223 : (run j0 [ deliver 0, result 0, approve 0, approve 0 ]).status ≡ queued
+pub diff_1223 : (run j0 [ result 0, result 0, approve 0, result 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1223 = refl
 
-pub diff_1224 : (run j0 [ pause 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1224 : (run j0 [ result 0, pause 0, pause 0, deliver 0, deliver 0, deliver 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1224 = refl
 
-pub diff_1225 : (run j0 [ refuse 0, deliver 0, pause 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1225 : (run j0 [ refuse 0, result 0, deliver 0, pause 0, refuse 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1225 = refl
 
-pub diff_1226 : (run j0 [ approve 0, deliver 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1226 : (run j0 [ approve 0, pause 0, approve 0, approve 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1226 = refl
 
-pub diff_1227 : (run j0 [ refuse 0, result 0, refuse 0, approve 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1227 : (run j0 [ pause 0, approve 0, refuse 0, result 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1227 = refl
 
-pub diff_1228 : (run j0 [ pause 0, approve 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1228 : (run j0 [ result 0, refuse 0, pause 0, refuse 0, result 0, refuse 0, deliver 1, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1228 = refl
 
-pub diff_1229 : (run j0 [ approve 0, result 0, deliver 0, result 0, approve 1 ]).status ≡ finished
+pub diff_1229 : (run j0 [ refuse 0, result 0, deliver 0, approve 0, deliver 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1229 = refl
 
-pub diff_1230 : (run j0 [ pause 0, pause 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1230 : (run j0 [ refuse 0, result 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1230 = refl
 
-pub diff_1231 : (run j0 [ result 0, approve 0, deliver 0, deliver 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1231 : (run j0 [ deliver 0, result 0, approve 0, approve 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1231 = refl
 
-pub diff_1232 : (run j0 [ deliver 0, deliver 0, deliver 0, deliver 0, result 0, approve 0 ]).status ≡ queued
+pub diff_1232 : (run j0 [ approve 0, deliver 0, approve 0, approve 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1232 = refl
 
-pub diff_1233 : (run j0 [ result 0, result 0, deliver 0, result 0, refuse 0, approve 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1233 : (run j0 [ result 0, approve 0, pause 0, refuse 1, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1233 = refl
 
-pub diff_1234 : (run j0 [ result 0, pause 0, result 0, result 0, refuse 0, approve 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1234 : (run j0 [ approve 0, deliver 0, pause 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1234 = refl
 
-pub diff_1235 : (run j0 [ deliver 0, result 0, result 0, approve 0, result 0, approve 0 ]).status ≡ queued
+pub diff_1235 : (run j0 [ deliver 0, refuse 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1235 = refl
 
-pub diff_1236 : (run j0 [ deliver 0, pause 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1236 : (run j0 [ approve 0, result 0, deliver 0, pause 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1236 = refl
 
-pub diff_1237 : (run j0 [ deliver 0, refuse 0, refuse 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1237 : (run j0 [ deliver 0, result 0, refuse 0, pause 0, approve 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1237 = refl
 
-pub diff_1238 : (run j0 [ result 0, result 0, pause 0, approve 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1238 : (run j0 [ refuse 0, result 0, result 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1238 = refl
 
-pub diff_1239 : (run j0 [ result 0, approve 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1239 : (run j0 [ pause 0, result 0, approve 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1239 = refl
 
-pub diff_1240 : (run j0 [ approve 0, refuse 0, deliver 0, refuse 0, deliver 0 ]).status ≡ delivered
+pub diff_1240 : (run j0 [ result 0, deliver 0, result 0, pause 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1240 = refl
 
-pub diff_1241 : (run j0 [ pause 0, refuse 0, pause 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1241 : (run j0 [ pause 0, result 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1241 = refl
 
-pub diff_1242 : (run j0 [ deliver 0, approve 0, approve 0, refuse 0, result 0, refuse 0 ]).status ≡ queued
+pub diff_1242 : (run j0 [ refuse 0, result 0, approve 0, approve 0, approve 0, approve 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1242 = refl
 
-pub diff_1243 : (run j0 [ result 0, refuse 0, approve 0, deliver 0, refuse 0, result 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1243 : (run j0 [ pause 0, approve 0, refuse 0, result 0, pause 0, result 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1243 = refl
 
-pub diff_1244 : (run j0 [ approve 0, pause 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1244 : (run j0 [ deliver 0, refuse 0, result 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1244 = refl
 
-pub diff_1245 : (run j0 [ deliver 0, approve 0, approve 0, deliver 0, approve 0 ]).status ≡ delivered
+pub diff_1245 : (run j0 [ approve 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1245 = refl
 
-pub diff_1246 : (run j0 [ pause 0, refuse 0, deliver 0, deliver 0, result 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1246 : (run j0 [ refuse 0, approve 0, result 0, deliver 0, pause 1, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1246 = refl
 
-pub diff_1247 : (run j0 [ approve 0, result 0, refuse 0, result 0 ]).status ≡ queued
+pub diff_1247 : (run j0 [ pause 0, result 0, pause 0, deliver 0, pause 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1247 = refl
 
-pub diff_1248 : (run j0 [ refuse 0, pause 0, approve 0, approve 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1248 : (run j0 [ result 0, refuse 0, deliver 0, pause 0, approve 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1248 = refl
 
-pub diff_1249 : (run j0 [ approve 0, result 0, pause 0, refuse 0, approve 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1249 : (run j0 [ deliver 0, result 0, approve 0, pause 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1249 = refl
 
-pub diff_1250 : (run j0 [ refuse 0, approve 0, approve 0, result 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1250 : (run j0 [ result 0, result 0, result 0, pause 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1250 = refl
 
-pub diff_1251 : (run j0 [ result 0, result 0, refuse 0, pause 0, approve 0, approve 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1251 : (run j0 [ result 0, deliver 0, approve 0, approve 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1251 = refl
 
-pub diff_1252 : (run j0 [ deliver 0, refuse 0, deliver 0, deliver 0, pause 0, deliver 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1252 : (run j0 [ result 0, deliver 0, refuse 0, result 0, result 0, pause 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1252 = refl
 
-pub diff_1253 : (run j0 [ approve 0, deliver 0, pause 0, deliver 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1253 : (run j0 [ refuse 0, result 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1253 = refl
 
-pub diff_1254 : (run j0 [ refuse 0, result 0, result 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1254 : (run j0 [ deliver 0, result 0, result 0, refuse 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1254 = refl
 
-pub diff_1255 : (run j0 [ result 0, deliver 0, result 0, result 0, approve 0, refuse 0, deliver 0, deliver 0 ]).status ≡ delivered
+pub diff_1255 : (run j0 [ approve 0, result 0, approve 0, deliver 0, refuse 0, approve 0, approve 0, refuse 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1255 = refl
 
-pub diff_1256 : (run j0 [ refuse 0, approve 0, refuse 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1256 : (run j0 [ deliver 0, refuse 0, approve 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1256 = refl
 
-pub diff_1257 : (run j0 [ refuse 0, deliver 0, approve 0, result 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1257 : (run j0 [ refuse 0, approve 0, result 0, refuse 0, pause 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1257 = refl
 
-pub diff_1258 : (run j0 [ deliver 0, result 0, pause 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1258 : (run j0 [ approve 0, pause 0, approve 0, refuse 0, approve 0, approve 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1258 = refl
 
-pub diff_1259 : (run j0 [ result 0, pause 0, approve 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1259 : (run j0 [ refuse 0, deliver 0, deliver 0, result 0, result 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1259 = refl
 
-pub diff_1260 : (run j0 [ refuse 0, refuse 0, pause 0, refuse 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1260 : (run j0 [ refuse 0, approve 0, pause 0, pause 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1260 = refl
 
-pub diff_1261 : (run j0 [ approve 0, approve 0, result 0, approve 0, result 0, approve 0, approve 0, result 0 ]).status ≡ queued
+pub diff_1261 : (run j0 [ approve 0, approve 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1261 = refl
 
-pub diff_1262 : (run j0 [ result 0, result 1, approve 0, approve 0, refuse 0 ]).status ≡ queued
+pub diff_1262 : (run j0 [ deliver 0, deliver 0, deliver 0, approve 0, approve 0, result 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1262 = refl
 
-pub diff_1263 : (run j0 [ approve 0, approve 0, refuse 0, deliver 0 ]).status ≡ delivered
+pub diff_1263 : (run j0 [ refuse 0, deliver 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1263 = refl
 
-pub diff_1264 : (run j0 [ pause 0, deliver 0, deliver 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1264 : (run j0 [ pause 0, pause 0, approve 0, deliver 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1264 = refl
 
-pub diff_1265 : (run j0 [ result 0, approve 0, approve 0, result 0, approve 0, approve 0, refuse 0 ]).status ≡ queued
+pub diff_1265 : (run j0 [ pause 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1265 = refl
 
-pub diff_1266 : (run j0 [ deliver 0, approve 0, pause 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1266 : (run j0 [ approve 0, deliver 0, pause 0, result 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1266 = refl
 
-pub diff_1267 : (run j0 [ pause 0, pause 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1267 : (run j0 [ result 0, approve 0, pause 0, deliver 0, deliver 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1267 = refl
 
-pub diff_1268 : (run j0 [ approve 0, approve 0, deliver 0, result 0, pause 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1268 : (run j0 [ deliver 0, result 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1268 = refl
 
-pub diff_1269 : (run j0 [ deliver 0, pause 0, refuse 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1269 : (run j0 [ deliver 0, deliver 0, result 0, deliver 0, result 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1269 = refl
 
-pub diff_1270 : (run j0 [ result 0, refuse 0, approve 0, pause 0, refuse 0, deliver 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1270 : (run j0 [ result 0, deliver 0, pause 0, pause 0, result 0, deliver 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1270 = refl
 
-pub diff_1271 : (run j0 [ result 0, pause 0, deliver 0, deliver 0, pause 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1271 : (run j0 [ approve 0, refuse 0, pause 0, refuse 0, refuse 0, result 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1271 = refl
 
-pub diff_1272 : (run j0 [ result 0, result 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1272 : (run j0 [ result 0, pause 0, result 0, approve 0, refuse 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1272 = refl
 
-pub diff_1273 : (run j0 [ approve 0, deliver 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1273 : (run j0 [ refuse 0, pause 0, deliver 0, deliver 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1273 = refl
 
-pub diff_1274 : (run j0 [ result 0, pause 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1274 : (run j0 [ deliver 0, result 0, deliver 0, refuse 0, pause 0, pause 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1274 = refl
 
-pub diff_1275 : (run j0 [ deliver 0, refuse 0, refuse 0, refuse 0, deliver 0, approve 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1275 : (run j0 [ refuse 0, result 0, deliver 0, deliver 0, pause 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1275 = refl
 
-pub diff_1276 : (run j0 [ result 0, approve 0, refuse 0, result 0, refuse 0, deliver 1, pause 0 ]).status ≡ finished
+pub diff_1276 : (run j0 [ result 0, approve 0, pause 0, deliver 0, refuse 0, approve 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1276 = refl
 
-pub diff_1277 : (run j0 [ result 0, deliver 0, result 0, pause 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1277 : (run j0 [ refuse 0, deliver 0, deliver 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1277 = refl
 
-pub diff_1278 : (run j0 [ refuse 0, approve 0, refuse 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1278 : (run j0 [ result 0, result 0, approve 0, approve 0, approve 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1278 = refl
 
-pub diff_1279 : (run j0 [ pause 0, refuse 0, result 0, pause 0, approve 0, approve 1, result 0 ]).status ≡ finished
+pub diff_1279 : (run j0 [ deliver 0, approve 0, refuse 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1279 = refl
 
-pub diff_1280 : (run j0 [ deliver 0, result 0, approve 0, approve 0, deliver 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1280 : (run j0 [ approve 0, approve 0, approve 0, result 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1280 = refl
 
-pub diff_1281 : (run j0 [ approve 0, result 0, result 0, refuse 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1281 : (run j0 [ approve 0, refuse 0, refuse 0, refuse 0, pause 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1281 = refl
 
-pub diff_1282 : (run j0 [ approve 0, result 0, refuse 0, refuse 0, refuse 0 ]).status ≡ queued
+pub diff_1282 : (run j0 [ result 0, refuse 0, result 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1282 = refl
 
-pub diff_1283 : (run j0 [ pause 0, refuse 0, pause 0, refuse 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1283 : (run j0 [ result 0, refuse 0, pause 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1283 = refl
 
-pub diff_1284 : (run j0 [ result 0, refuse 0, pause 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1284 : (run j0 [ deliver 0, result 0, approve 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1284 = refl
 
-pub diff_1285 : (run j0 [ pause 0, approve 0, refuse 0, result 0, refuse 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1285 : (run j0 [ deliver 0, deliver 0, pause 0, result 0, refuse 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1285 = refl
 
-pub diff_1286 : (run j0 [ deliver 0, pause 0, deliver 0, result 0, deliver 0, refuse 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1286 : (run j0 [ deliver 0, deliver 0, result 0, approve 0, result 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1286 = refl
 
-pub diff_1287 : (run j0 [ refuse 0, refuse 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1287 : (run j0 [ result 0, deliver 0, deliver 0, approve 0, refuse 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1287 = refl
 
-pub diff_1288 : (run j0 [ approve 0, result 0, deliver 0, approve 0, deliver 0 ]).status ≡ delivered
+pub diff_1288 : (run j0 [ deliver 0, approve 0, approve 0, approve 0, approve 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1288 = refl
 
-pub diff_1289 : (run j0 [ refuse 1, result 0, deliver 0, refuse 0, refuse 0, approve 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1289 : (run j0 [ pause 0, pause 0, refuse 0, result 0, approve 0, refuse 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1289 = refl
 
-pub diff_1290 : (run j0 [ result 0, deliver 0, approve 0, refuse 0, refuse 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1290 : (run j0 [ deliver 0, deliver 0, refuse 0, result 0, refuse 0, approve 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1290 = refl
 
-pub diff_1291 : (run j0 [ refuse 0, approve 0, deliver 1, deliver 0, refuse 0, refuse 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1291 : (run j0 [ pause 0, result 0, pause 0, result 0, approve 0, approve 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1291 = refl
 
-pub diff_1292 : (run j0 [ refuse 0, result 0, approve 0, deliver 0, approve 0, approve 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1292 : (run j0 [ result 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1292 = refl
 
-pub diff_1293 : (run j0 [ pause 0, deliver 0, pause 0, approve 0, result 0, refuse 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1293 : (run j0 [ pause 0, pause 0, deliver 0, result 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1293 = refl
 
-pub diff_1294 : (run j0 [ pause 0, deliver 0, result 0, pause 0, refuse 0, refuse 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1294 : (run j0 [ result 0, approve 0, approve 0, deliver 0, refuse 1, result 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1294 = refl
 
-pub diff_1295 : (run j0 [ approve 0, result 0, pause 0, approve 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1295 : (run j0 [ deliver 0, pause 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1295 = refl
 
-pub diff_1296 : (run j0 [ refuse 0, deliver 0, deliver 0, result 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1296 : (run j0 [ refuse 0, approve 0, refuse 0, approve 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1296 = refl
 
-pub diff_1297 : (run j0 [ deliver 0, approve 0, approve 0, refuse 0, deliver 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1297 : (run j0 [ approve 0, result 0, deliver 0, pause 0, result 0, deliver 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1297 = refl
 
-pub diff_1298 : (run j0 [ pause 0, refuse 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1298 : (run j0 [ deliver 0, refuse 0, approve 0, result 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1298 = refl
 
-pub diff_1299 : (run j0 [ approve 0, pause 0, approve 0, approve 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1299 : (run j0 [ deliver 0, approve 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1299 = refl
 
-pub diff_1300 : (run j0 [ deliver 0, approve 0, refuse 0, deliver 0, deliver 0, deliver 0 ]).status ≡ delivered
+pub diff_1300 : (run j0 [ approve 0, deliver 0, result 0, result 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1300 = refl
 
-pub diff_1301 : (run j0 [ pause 0, refuse 0, approve 0, deliver 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1301 : (run j0 [ pause 0, result 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1301 = refl
 
-pub diff_1302 : (run j0 [ pause 0, refuse 0, approve 0, pause 0, refuse 0, refuse 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1302 : (run j0 [ refuse 0, pause 0, deliver 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1302 = refl
 
-pub diff_1303 : (run j0 [ deliver 0, pause 0, pause 0, deliver 0, approve 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1303 : (run j0 [ result 0, pause 0, approve 0, pause 0, result 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1303 = refl
 
-pub diff_1304 : (run j0 [ pause 0, pause 0, pause 0, result 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1304 : (run j0 [ deliver 0, deliver 0, result 0, result 0, result 0, deliver 0, result 0 ]).status ≡ awaiting
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1304 = refl
 
-pub diff_1305 : (run j0 [ approve 0, pause 0, approve 0, pause 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1305 : (run j0 [ refuse 0, refuse 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1305 = refl
 
-pub diff_1306 : (run j0 [ refuse 0, approve 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1306 : (run j0 [ result 0, deliver 0, refuse 0, approve 0, refuse 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1306 = refl
 
-pub diff_1307 : (run j0 [ result 0, deliver 0, pause 0, refuse 0, approve 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1307 : (run j0 [ refuse 0, refuse 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1307 = refl
 
-pub diff_1308 : (run j0 [ result 0, pause 0, result 0, deliver 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1308 : (run j0 [ approve 0, refuse 0, deliver 0, pause 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1308 = refl
 
-pub diff_1309 : (run j0 [ approve 0, deliver 0, approve 0, approve 0, refuse 0, refuse 0 ]).status ≡ delivered
+pub diff_1309 : (run j0 [ deliver 0, deliver 0, approve 0, pause 0, approve 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1309 = refl
 
-pub diff_1310 : (run j0 [ approve 0, pause 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1310 : (run j0 [ deliver 0, approve 0, refuse 0, deliver 0, deliver 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1310 = refl
 
-pub diff_1311 : (run j0 [ approve 0, approve 0, refuse 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1311 : (run j0 [ result 0, refuse 0, result 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1311 = refl
 
-pub diff_1312 : (run j0 [ deliver 0, pause 0, result 0, pause 0, approve 0, result 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1312 : (run j0 [ pause 0, result 0, approve 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1312 = refl
 
-pub diff_1313 : (run j0 [ refuse 0, pause 0, result 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1313 : (run j0 [ result 0, pause 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1313 = refl
 
-pub diff_1314 : (run j0 [ result 0, refuse 0, deliver 0, approve 0, deliver 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1314 : (run j0 [ refuse 0, pause 0, approve 0, pause 0, deliver 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1314 = refl
 
-pub diff_1315 : (run j0 [ refuse 0, refuse 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1315 : (run j0 [ approve 0, refuse 0, pause 0, result 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1315 = refl
 
-pub diff_1316 : (run j0 [ result 0, refuse 0, refuse 0, refuse 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1316 : (run j0 [ result 0, pause 0, approve 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1316 = refl
 
-pub diff_1317 : (run j0 [ result 0, deliver 0, pause 0, deliver 0, pause 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1317 : (run j0 [ result 0, pause 0, result 0, refuse 0, pause 0, refuse 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1317 = refl
 
-pub diff_1318 : (run j0 [ refuse 0, result 0, approve 0, approve 0, approve 0, deliver 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1318 : (run j0 [ pause 0, deliver 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1318 = refl
 
-pub diff_1319 : (run j0 [ pause 0, deliver 0, result 0, result 0, refuse 0, refuse 0, result 0, result 0 ]).status ≡ finished
+pub diff_1319 : (run j0 [ pause 0, approve 0, refuse 0, refuse 0, result 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1319 = refl
 
-pub diff_1320 : (run j0 [ result 0, deliver 0, refuse 0, refuse 0, approve 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1320 : (run j0 [ deliver 0, pause 0, refuse 0, pause 0, deliver 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1320 = refl
 
-pub diff_1321 : (run j0 [ deliver 0, approve 0, pause 0, pause 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1321 : (run j0 [ approve 0, approve 0, approve 0, deliver 0, approve 0, refuse 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1321 = refl
 
-pub diff_1322 : (run j0 [ approve 0, pause 0, deliver 0, deliver 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1322 : (run j0 [ approve 0, deliver 0, result 0, pause 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1322 = refl
 
-pub diff_1323 : (run j0 [ refuse 0, deliver 0, refuse 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1323 : (run j0 [ approve 0, pause 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1323 = refl
 
-pub diff_1324 : (run j0 [ pause 0, deliver 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1324 : (run j0 [ result 0, approve 0, pause 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1324 = refl
 
-pub diff_1325 : (run j0 [ approve 0, refuse 0, result 0, refuse 0, deliver 0, approve 0 ]).status ≡ delivered
+pub diff_1325 : (run j0 [ approve 0, approve 0, refuse 0, refuse 0, refuse 0, result 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1325 = refl
 
-pub diff_1326 : (run j0 [ approve 0, refuse 0, pause 0, deliver 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1326 : (run j0 [ deliver 0, deliver 0, approve 0, result 0, result 0, result 0, refuse 0, result 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1326 = refl
 
-pub diff_1327 : (run j0 [ result 0, result 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1327 : (run j0 [ pause 0, deliver 0, result 0, deliver 0, result 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1327 = refl
 
-pub diff_1328 : (run j0 [ pause 0, approve 1, approve 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1328 : (run j0 [ deliver 0, approve 0, approve 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1328 = refl
 
-pub diff_1329 : (run j0 [ pause 0, approve 0, deliver 0, refuse 0, refuse 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1329 : (run j0 [ pause 0, approve 0, refuse 0, approve 0, deliver 0, approve 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1329 = refl
 
-pub diff_1330 : (run j0 [ result 0, deliver 0, approve 0, deliver 0, pause 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1330 : (run j0 [ refuse 0, pause 0, deliver 1, result 0, approve 0, pause 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1330 = refl
 
-pub diff_1331 : (run j0 [ deliver 0, approve 0, result 0, result 0, refuse 0 ]).status ≡ queued
+pub diff_1331 : (run j0 [ deliver 0, approve 0, refuse 0, result 0, result 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1331 = refl
 
-pub diff_1332 : (run j0 [ result 0, refuse 0, deliver 0, deliver 0, approve 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1332 : (run j0 [ pause 0, pause 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1332 = refl
 
-pub diff_1333 : (run j0 [ deliver 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1333 : (run j0 [ approve 0, pause 0, result 0, deliver 0, deliver 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1333 = refl
 
-pub diff_1334 : (run j0 [ pause 0, approve 0, approve 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1334 : (run j0 [ pause 0, refuse 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1334 = refl
 
-pub diff_1335 : (run j0 [ pause 0, result 0, deliver 0, deliver 0, refuse 0, result 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1335 : (run j0 [ approve 0, approve 0, approve 0, result 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1335 = refl
 
-pub diff_1336 : (run j0 [ pause 0, result 0, result 0, result 0, refuse 0, refuse 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1336 : (run j0 [ result 0, result 0, refuse 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1336 = refl
 
-pub diff_1337 : (run j0 [ deliver 0, refuse 0, result 0, refuse 0, approve 0, approve 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1337 : (run j0 [ deliver 0, pause 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1337 = refl
 
-pub diff_1338 : (run j0 [ result 0, approve 0, pause 0, pause 0, result 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1338 : (run j0 [ pause 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1338 = refl
 
-pub diff_1339 : (run j0 [ pause 0, pause 0, deliver 0, deliver 0, pause 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1339 : (run j0 [ deliver 0, pause 0, result 0, approve 0, result 0, deliver 1, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1339 = refl
 
-pub diff_1340 : (run j0 [ refuse 0, result 0, result 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1340 : (run j0 [ approve 0, refuse 0, refuse 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1340 = refl
 
-pub diff_1341 : (run j0 [ approve 0, result 0, approve 0, refuse 0, pause 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1341 : (run j0 [ pause 0, approve 0, deliver 0, deliver 0, deliver 0, refuse 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1341 = refl
 
-pub diff_1342 : (run j0 [ refuse 0, result 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1342 : (run j0 [ approve 0, result 0, approve 0, approve 0, refuse 0, refuse 0, refuse 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1342 = refl
 
-pub diff_1343 : (run j0 [ pause 0, pause 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1343 : (run j0 [ approve 0, pause 0, refuse 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1343 = refl
 
-pub diff_1344 : (run j0 [ deliver 0, pause 0, deliver 0, deliver 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1344 : (run j0 [ result 0, deliver 0, deliver 0, approve 0, refuse 0, refuse 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1344 = refl
 
-pub diff_1345 : (run j0 [ approve 0, result 0, deliver 0, pause 0, result 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1345 : (run j0 [ refuse 0, refuse 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1345 = refl
 
-pub diff_1346 : (run j0 [ refuse 0, result 0, deliver 0, refuse 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1346 : (run j0 [ result 0, refuse 0, result 0, deliver 0, pause 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1346 = refl
 
-pub diff_1347 : (run j0 [ approve 0, result 0, approve 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1347 : (run j0 [ result 0, deliver 0, result 0, deliver 0, approve 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1347 = refl
 
-pub diff_1348 : (run j0 [ result 0, pause 0, approve 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1348 : (run j0 [ deliver 0, result 0, pause 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1348 = refl
 
-pub diff_1349 : (run j0 [ deliver 0, deliver 0, result 0, deliver 0, refuse 0, refuse 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1349 : (run j0 [ approve 0, approve 0, approve 0, approve 0, approve 0, result 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1349 = refl
 
-pub diff_1350 : (run j0 [ approve 0, deliver 0, pause 0, approve 0, approve 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1350 : (run j0 [ refuse 0, result 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1350 = refl
 
-pub diff_1351 : (run j0 [ result 0, pause 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1351 : (run j0 [ deliver 0, pause 0, refuse 0, refuse 0, refuse 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1351 = refl
 
-pub diff_1352 : (run j0 [ deliver 0, result 0, deliver 0, deliver 0 ]).status ≡ awaiting
+pub diff_1352 : (run j0 [ refuse 0, refuse 0, deliver 0, result 0, deliver 0, result 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1352 = refl
 
-pub diff_1353 : (run j0 [ deliver 0, result 0, refuse 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1353 : (run j0 [ approve 0, deliver 0, refuse 0, pause 0, deliver 0, deliver 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1353 = refl
 
-pub diff_1354 : (run j0 [ refuse 0, pause 0, result 0, approve 0, approve 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1354 : (run j0 [ deliver 0, result 0, result 0, result 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1354 = refl
 
-pub diff_1355 : (run j0 [ result 0, refuse 0, result 0, approve 0, deliver 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1355 : (run j0 [ deliver 0, approve 0, deliver 0, approve 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1355 = refl
 
-pub diff_1356 : (run j0 [ deliver 0, approve 0, approve 0, result 0, refuse 0, result 0 ]).status ≡ queued
+pub diff_1356 : (run j0 [ deliver 0, pause 0, refuse 0, approve 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1356 = refl
 
-pub diff_1357 : (run j0 [ refuse 0, pause 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1357 : (run j0 [ approve 0, deliver 0, deliver 0, approve 0, result 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1357 = refl
 
-pub diff_1358 : (run j0 [ refuse 0, refuse 0, pause 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1358 : (run j0 [ result 0, approve 0, refuse 0, approve 0, refuse 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1358 = refl
 
-pub diff_1359 : (run j0 [ result 0, deliver 0, result 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1359 : (run j0 [ approve 0, approve 0, approve 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1359 = refl
 
-pub diff_1360 : (run j0 [ refuse 0, approve 0, refuse 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1360 : (run j0 [ pause 0, deliver 0, deliver 0, approve 0, refuse 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1360 = refl
 
-pub diff_1361 : (run j0 [ deliver 0, pause 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1361 : (run j0 [ pause 0, deliver 0, approve 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1361 = refl
 
-pub diff_1362 : (run j0 [ approve 0, result 0, refuse 0, deliver 0, pause 0, result 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1362 : (run j0 [ result 0, deliver 0, deliver 0, approve 0, refuse 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1362 = refl
 
-pub diff_1363 : (run j0 [ pause 0, deliver 0, approve 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1363 : (run j0 [ deliver 0, refuse 0, deliver 0, deliver 0, approve 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1363 = refl
 
-pub diff_1364 : (run j0 [ deliver 0, approve 0, result 0, deliver 0 ]).status ≡ delivered
+pub diff_1364 : (run j0 [ approve 0, pause 0, approve 0, result 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1364 = refl
 
-pub diff_1365 : (run j0 [ approve 0, deliver 0, refuse 0, refuse 0, deliver 0, deliver 0, approve 0 ]).status ≡ delivered
+pub diff_1365 : (run j0 [ deliver 0, refuse 0, approve 0, approve 0, approve 0, result 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1365 = refl
 
-pub diff_1366 : (run j0 [ result 0, refuse 0, refuse 0, deliver 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1366 : (run j0 [ refuse 0, pause 0, result 0, result 0, pause 1, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1366 = refl
 
-pub diff_1367 : (run j0 [ deliver 0, result 0, result 0, refuse 0, pause 0, refuse 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1367 : (run j0 [ deliver 0, refuse 0, approve 0, result 0, approve 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1367 = refl
 
-pub diff_1368 : (run j0 [ deliver 0, deliver 0, deliver 0, pause 0, pause 0, result 0, result 0 ]).status ≡ finished
+pub diff_1368 : (run j0 [ result 0, pause 0, refuse 0, refuse 0, approve 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1368 = refl
 
-pub diff_1369 : (run j0 [ deliver 0, approve 0, refuse 0, pause 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1369 : (run j0 [ deliver 0, pause 0, approve 0, approve 0, refuse 0, approve 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1369 = refl
 
-pub diff_1370 : (run j0 [ refuse 0, result 0, approve 0, pause 0, approve 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1370 : (run j0 [ pause 0, pause 0, result 0, pause 0, approve 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1370 = refl
 
-pub diff_1371 : (run j0 [ pause 0, deliver 0, pause 0, result 0, pause 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1371 : (run j0 [ result 0, pause 0, deliver 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1371 = refl
 
-pub diff_1372 : (run j0 [ refuse 0, deliver 0, pause 0, result 0, pause 0, approve 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1372 : (run j0 [ refuse 0, pause 0, result 0, result 0, result 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1372 = refl
 
-pub diff_1373 : (run j0 [ deliver 0, pause 0, result 0, approve 0, deliver 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1373 : (run j0 [ deliver 0, approve 0, deliver 0, pause 0, pause 0, approve 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1373 = refl
 
-pub diff_1374 : (run j0 [ approve 0, result 0, refuse 0, refuse 0, deliver 0, refuse 0 ]).status ≡ delivered
+pub diff_1374 : (run j0 [ pause 0, result 0, pause 0, deliver 0, refuse 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1374 = refl
 
-pub diff_1375 : (run j0 [ refuse 0, approve 0, deliver 0, approve 1, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1375 : (run j0 [ pause 0, approve 0, approve 0, pause 0, deliver 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1375 = refl
 
-pub diff_1376 : (run j0 [ refuse 0, refuse 0, approve 0, deliver 0, approve 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1376 : (run j0 [ refuse 0, approve 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1376 = refl
 
-pub diff_1377 : (run j0 [ deliver 0, result 0, deliver 0, approve 0, approve 0, result 0, refuse 0 ]).status ≡ queued
+pub diff_1377 : (run j0 [ refuse 0, deliver 0, deliver 0, result 0, deliver 0, pause 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1377 = refl
 
-pub diff_1378 : (run j0 [ refuse 0, pause 0, result 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1378 : (run j0 [ refuse 0, pause 0, pause 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1378 = refl
 
-pub diff_1379 : (run j0 [ result 0, pause 0, result 0, result 0, deliver 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1379 : (run j0 [ refuse 0, deliver 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1379 = refl
 
-pub diff_1380 : (run j0 [ result 0, deliver 0, result 0, pause 0, approve 0, result 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1380 : (run j0 [ deliver 0, result 0, result 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1380 = refl
 
-pub diff_1381 : (run j0 [ refuse 0, refuse 0, result 0, pause 0, result 0, result 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1381 : (run j0 [ refuse 0, pause 0, pause 0, refuse 0, refuse 0, result 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1381 = refl
 
-pub diff_1382 : (run j0 [ result 0, result 0, deliver 0, deliver 0, pause 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1382 : (run j0 [ approve 0, refuse 0, result 0, result 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1382 = refl
 
-pub diff_1383 : (run j0 [ pause 0, pause 0, result 0, approve 0, result 0, result 0 ]).status ≡ finished
+pub diff_1383 : (run j0 [ pause 0, deliver 0, deliver 0, deliver 0, approve 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1383 = refl
 
-pub diff_1384 : (run j0 [ deliver 0, result 0, result 0, deliver 0, deliver 0, approve 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1384 : (run j0 [ pause 0, pause 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1384 = refl
 
-pub diff_1385 : (run j0 [ result 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1385 : (run j0 [ approve 0, result 0, refuse 0, result 0, approve 0, result 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1385 = refl
 
-pub diff_1386 : (run j0 [ result 0, approve 0, refuse 0, approve 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1386 : (run j0 [ approve 0, pause 0, refuse 0, result 0, refuse 0, pause 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1386 = refl
 
-pub diff_1387 : (run j0 [ result 0, deliver 0, refuse 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1387 : (run j0 [ refuse 0, deliver 0, approve 0, result 0, pause 0, approve 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1387 = refl
 
-pub diff_1388 : (run j0 [ pause 0, approve 0, refuse 0, pause 0, pause 0, result 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1388 : (run j0 [ refuse 0, pause 0, approve 0, result 0, pause 0, deliver 0, deliver 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1388 = refl
 
-pub diff_1389 : (run j0 [ result 0, pause 0, deliver 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1389 : (run j0 [ result 0, approve 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1389 = refl
 
-pub diff_1390 : (run j0 [ result 0, result 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1390 : (run j0 [ refuse 0, deliver 0, deliver 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1390 = refl
 
-pub diff_1391 : (run j0 [ refuse 0, approve 0, deliver 0, result 0, deliver 0 ]).status ≡ finished
+pub diff_1391 : (run j0 [ refuse 0, refuse 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1391 = refl
 
-pub diff_1392 : (run j0 [ refuse 0, deliver 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1392 : (run j0 [ result 0, refuse 0, result 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1392 = refl
 
-pub diff_1393 : (run j0 [ approve 0, deliver 0, refuse 0, pause 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1393 : (run j0 [ pause 0, approve 0, refuse 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1393 = refl
 
-pub diff_1394 : (run j0 [ deliver 0, refuse 0, refuse 0, result 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1394 : (run j0 [ deliver 0, deliver 0, deliver 0, approve 0, refuse 0, deliver 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1394 = refl
 
-pub diff_1395 : (run j0 [ approve 0, result 0, pause 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1395 : (run j0 [ result 0, approve 0, approve 0, result 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1395 = refl
 
-pub diff_1396 : (run j0 [ result 0, refuse 0, refuse 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1396 : (run j0 [ approve 0, refuse 0, refuse 0, deliver 0, refuse 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1396 = refl
 
-pub diff_1397 : (run j0 [ refuse 0, deliver 0, deliver 0, approve 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1397 : (run j0 [ approve 0, deliver 0, approve 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1397 = refl
 
-pub diff_1398 : (run j0 [ deliver 0, deliver 0, refuse 0, deliver 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1398 : (run j0 [ refuse 0, pause 0, deliver 0, deliver 0, pause 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1398 = refl
 
-pub diff_1399 : (run j0 [ deliver 0, deliver 0, refuse 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1399 : (run j0 [ approve 0, result 0, result 0, pause 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1399 = refl
 
-pub diff_1400 : (run j0 [ pause 0, approve 0, result 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1400 : (run j0 [ result 0, refuse 0, refuse 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1400 = refl
 
-pub diff_1401 : (run j0 [ approve 0, approve 0, approve 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1401 : (run j0 [ refuse 0, pause 0, refuse 0, approve 0, refuse 0, refuse 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1401 = refl
 
-pub diff_1402 : (run j0 [ deliver 0, deliver 0, approve 0, result 0, deliver 0, deliver 0 ]).status ≡ delivered
+pub diff_1402 : (run j0 [ pause 0, pause 0, pause 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1402 = refl
 
-pub diff_1403 : (run j0 [ pause 0, result 0, approve 0, pause 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1403 : (run j0 [ pause 0, pause 0, deliver 0, deliver 0, refuse 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1403 = refl
 
-pub diff_1404 : (run j0 [ pause 0, pause 0, pause 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1404 : (run j0 [ result 0, deliver 0, deliver 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1404 = refl
 
-pub diff_1405 : (run j0 [ pause 0, result 0, result 0, deliver 0, pause 0, approve 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1405 : (run j0 [ result 0, deliver 0, pause 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1405 = refl
 
-pub diff_1406 : (run j0 [ pause 0, result 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1406 : (run j0 [ deliver 0, result 0, deliver 0, deliver 0, result 0, pause 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1406 = refl
 
-pub diff_1407 : (run j0 [ result 0, deliver 0, refuse 0, result 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1407 : (run j0 [ pause 0, refuse 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1407 = refl
 
-pub diff_1408 : (run j0 [ approve 0, approve 0, result 0, approve 0, approve 0 ]).status ≡ queued
+pub diff_1408 : (run j0 [ pause 0, refuse 0, refuse 0, refuse 0, deliver 0, result 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1408 = refl
 
-pub diff_1409 : (run j0 [ pause 0, approve 0, pause 0, approve 0, result 0, pause 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1409 : (run j0 [ refuse 0, result 0, deliver 0, result 0, result 0, pause 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1409 = refl
 
-pub diff_1410 : (run j0 [ approve 0, refuse 0, refuse 0, result 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1410 : (run j0 [ approve 0, pause 0, refuse 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1410 = refl
 
-pub diff_1411 : (run j0 [ result 0, pause 0, deliver 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1411 : (run j0 [ deliver 0, deliver 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1411 = refl
 
-pub diff_1412 : (run j0 [ pause 0, pause 0, result 0, result 0, approve 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1412 : (run j0 [ pause 0, pause 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1412 = refl
 
-pub diff_1413 : (run j0 [ refuse 0, deliver 0, pause 0, result 0, approve 1, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1413 : (run j0 [ approve 0, deliver 0, deliver 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1413 = refl
 
-pub diff_1414 : (run j0 [ result 0, pause 0, deliver 0, refuse 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1414 : (run j0 [ refuse 0, pause 0, deliver 0, pause 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1414 = refl
 
-pub diff_1415 : (run j0 [ refuse 0, deliver 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1415 : (run j0 [ approve 0, deliver 0, deliver 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1415 = refl
 
-pub diff_1416 : (run j0 [ deliver 0, refuse 0, approve 0, deliver 0, approve 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1416 : (run j0 [ result 0, deliver 0, approve 0, deliver 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1416 = refl
 
-pub diff_1417 : (run j0 [ pause 0, approve 0, result 0, result 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1417 : (run j0 [ approve 0, deliver 0, approve 0, refuse 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1417 = refl
 
-pub diff_1418 : (run j0 [ pause 0, result 0, result 0, deliver 0, deliver 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1418 : (run j0 [ result 0, result 0, approve 0, refuse 0, result 0, approve 0, approve 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1418 = refl
 
-pub diff_1419 : (run j0 [ refuse 0, pause 0, approve 0, refuse 0, deliver 0, refuse 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1419 : (run j0 [ pause 0, approve 0, refuse 0, refuse 0, deliver 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1419 = refl
 
-pub diff_1420 : (run j0 [ pause 0, deliver 0, deliver 0, deliver 0, refuse 0, pause 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1420 : (run j0 [ refuse 0, pause 0, approve 0, result 0, approve 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1420 = refl
 
-pub diff_1421 : (run j0 [ deliver 0, deliver 0, result 0, refuse 0, refuse 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1421 : (run j0 [ result 0, deliver 0, result 0, deliver 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1421 = refl
 
-pub diff_1422 : (run j0 [ deliver 0, pause 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1422 : (run j0 [ pause 0, refuse 0, approve 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1422 = refl
 
-pub diff_1423 : (run j0 [ result 0, result 0, approve 0, result 0, refuse 0, refuse 0 ]).status ≡ queued
+pub diff_1423 : (run j0 [ refuse 0, pause 0, result 0, deliver 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1423 = refl
 
-pub diff_1424 : (run j0 [ refuse 0, approve 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1424 : (run j0 [ deliver 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1424 = refl
 
-pub diff_1425 : (run j0 [ pause 0, refuse 0, pause 0, refuse 0, approve 0, refuse 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1425 : (run j0 [ result 0, deliver 0, deliver 0, approve 0, approve 0, result 0, result 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1425 = refl
 
-pub diff_1426 : (run j0 [ deliver 0, deliver 0, deliver 0, approve 0, deliver 0, result 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1426 : (run j0 [ deliver 0, approve 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1426 = refl
 
-pub diff_1427 : (run j0 [ approve 0, pause 0, result 0, result 0, result 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1427 : (run j0 [ deliver 0, refuse 0, deliver 0, result 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1427 = refl
 
-pub diff_1428 : (run j0 [ refuse 0, deliver 0, refuse 0, approve 0, result 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1428 : (run j0 [ refuse 0, result 0, approve 0, deliver 0, refuse 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1428 = refl
 
-pub diff_1429 : (run j0 [ approve 0, pause 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1429 : (run j0 [ deliver 0, approve 0, result 0, deliver 0, refuse 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1429 = refl
 
-pub diff_1430 : (run j0 [ approve 0, approve 0, pause 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1430 : (run j0 [ refuse 0, pause 0, result 0, pause 0, deliver 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1430 = refl
 
-pub diff_1431 : (run j0 [ deliver 0, pause 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1431 : (run j0 [ refuse 0, deliver 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1431 = refl
 
-pub diff_1432 : (run j0 [ pause 0, result 0, deliver 0, result 0, pause 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1432 : (run j0 [ refuse 0, pause 0, deliver 0, result 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1432 = refl
 
-pub diff_1433 : (run j0 [ result 0, refuse 0, result 0, pause 0, refuse 0, deliver 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1433 : (run j0 [ refuse 0, deliver 0, refuse 0, refuse 0, approve 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1433 = refl
 
-pub diff_1434 : (run j0 [ deliver 0, pause 0, deliver 0, result 0, refuse 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1434 : (run j0 [ deliver 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1434 = refl
 
-pub diff_1435 : (run j0 [ result 0, approve 0, refuse 0, pause 0, deliver 0, approve 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1435 : (run j0 [ result 0, deliver 0, refuse 0, pause 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1435 = refl
 
-pub diff_1436 : (run j0 [ result 0, result 0, deliver 0, result 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1436 : (run j0 [ result 0, refuse 0, pause 0, approve 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1436 = refl
 
-pub diff_1437 : (run j0 [ approve 0, deliver 0, deliver 0, result 0, result 0 ]).status ≡ finished
+pub diff_1437 : (run j0 [ approve 0, deliver 0, refuse 0, deliver 0, refuse 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1437 = refl
 
-pub diff_1438 : (run j0 [ pause 0, pause 0, deliver 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1438 : (run j0 [ deliver 0, deliver 0, pause 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1438 = refl
 
-pub diff_1439 : (run j0 [ approve 0, deliver 0, pause 0, approve 0, deliver 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1439 : (run j0 [ result 0, approve 0, pause 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1439 = refl
 
-pub diff_1440 : (run j0 [ deliver 0, result 0, result 0, deliver 0 ]).status ≡ awaiting
+pub diff_1440 : (run j0 [ deliver 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1440 = refl
 
-pub diff_1441 : (run j0 [ deliver 0, deliver 0, deliver 0, pause 0, approve 0, refuse 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1441 : (run j0 [ deliver 0, pause 0, refuse 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1441 = refl
 
-pub diff_1442 : (run j0 [ result 0, pause 0, result 0, deliver 0, deliver 0, approve 0, refuse 0, approve 0 ]).status ≡ finished
+pub diff_1442 : (run j0 [ result 0, refuse 0, pause 0, approve 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1442 = refl
 
-pub diff_1443 : (run j0 [ result 0, refuse 0, deliver 0, result 1, refuse 0 ]).status ≡ finished
+pub diff_1443 : (run j0 [ approve 0, approve 0, result 0, deliver 0, result 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1443 = refl
 
-pub diff_1444 : (run j0 [ deliver 0, deliver 0, deliver 0, refuse 0, approve 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1444 : (run j0 [ deliver 0, result 0, pause 0, deliver 0, approve 0, result 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1444 = refl
 
-pub diff_1445 : (run j0 [ approve 0, deliver 0, refuse 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1445 : (run j0 [ result 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1445 = refl
 
-pub diff_1446 : (run j0 [ result 0, pause 0, refuse 0, refuse 0, approve 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1446 : (run j0 [ refuse 0, deliver 0, deliver 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1446 = refl
 
-pub diff_1447 : (run j0 [ deliver 0, refuse 0, deliver 0, approve 0, result 0, pause 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1447 : (run j0 [ refuse 0, pause 0, approve 0, refuse 0, pause 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1447 = refl
 
-pub diff_1448 : (run j0 [ approve 0, deliver 0, pause 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1448 : (run j0 [ pause 0, approve 0, deliver 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1448 = refl
 
-pub diff_1449 : (run j0 [ result 0, deliver 0, refuse 0, pause 0, result 0, pause 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1449 : (run j0 [ pause 0, result 0, refuse 0, approve 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1449 = refl
 
-pub diff_1450 : (run j0 [ result 0, result 0, approve 0, pause 0, result 0, result 0 ]).status ≡ finished
+pub diff_1450 : (run j0 [ pause 0, refuse 0, result 0, pause 0, result 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1450 = refl
 
-pub diff_1451 : (run j0 [ deliver 0, pause 0, result 0, approve 0, result 0, refuse 0, pause 0 ]).status ≡ finished
+pub diff_1451 : (run j0 [ deliver 0, pause 0, result 0, result 0, deliver 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1451 = refl
 
-pub diff_1452 : (run j0 [ result 0, deliver 0, deliver 0, refuse 0, result 0, approve 0, result 0 ]).status ≡ finished
+pub diff_1452 : (run j0 [ deliver 0, deliver 0, result 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1452 = refl
 
-pub diff_1453 : (run j0 [ approve 0, approve 0, deliver 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1453 : (run j0 [ refuse 0, approve 0, approve 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1453 = refl
 
-pub diff_1454 : (run j0 [ approve 0, pause 0, approve 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1454 : (run j0 [ pause 0, deliver 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1454 = refl
 
-pub diff_1455 : (run j0 [ refuse 0, result 0, refuse 0, pause 0, result 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1455 : (run j0 [ result 0, refuse 0, approve 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1455 = refl
 
-pub diff_1456 : (run j0 [ result 0, pause 0, refuse 0, result 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1456 : (run j0 [ deliver 0, refuse 0, pause 0, refuse 0, refuse 0, approve 0, refuse 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1456 = refl
 
-pub diff_1457 : (run j0 [ pause 0, pause 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1457 : (run j0 [ refuse 0, deliver 0, result 0, deliver 0, refuse 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1457 = refl
 
-pub diff_1458 : (run j0 [ approve 0, deliver 0, pause 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1458 : (run j0 [ refuse 0, result 0, refuse 0, pause 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1458 = refl
 
-pub diff_1459 : (run j0 [ refuse 0, refuse 0, refuse 0, result 0, deliver 0, approve 0, pause 0, deliver 0 ]).status ≡ finished
+pub diff_1459 : (run j0 [ pause 0, approve 0, result 0, refuse 0, approve 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1459 = refl
 
-pub diff_1460 : (run j0 [ deliver 0, pause 0, result 0, deliver 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1460 : (run j0 [ approve 0, refuse 0, pause 0, deliver 0, result 0, refuse 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1460 = refl
 
-pub diff_1461 : (run j0 [ result 0, deliver 0, pause 0, pause 0, refuse 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1461 : (run j0 [ pause 0, approve 0, approve 0, pause 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1461 = refl
 
-pub diff_1462 : (run j0 [ pause 0, result 0, result 0, pause 0, pause 0, deliver 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1462 : (run j0 [ deliver 0, result 0, approve 0, approve 0, approve 0, pause 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1462 = refl
 
-pub diff_1463 : (run j0 [ pause 0, pause 0, result 0, result 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1463 : (run j0 [ pause 0, approve 0, approve 0, pause 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1463 = refl
 
-pub diff_1464 : (run j0 [ refuse 0, refuse 0, result 0, refuse 0, approve 0, pause 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1464 : (run j0 [ pause 0, result 0, result 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1464 = refl
 
-pub diff_1465 : (run j0 [ approve 0, pause 0, deliver 0, deliver 0, refuse 0, refuse 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1465 : (run j0 [ deliver 0, result 0, result 0, pause 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1465 = refl
 
-pub diff_1466 : (run j0 [ deliver 0, deliver 0, result 0, approve 0 ]).status ≡ queued
+pub diff_1466 : (run j0 [ deliver 0, result 0, refuse 0, approve 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1466 = refl
 
-pub diff_1467 : (run j0 [ pause 0, pause 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1467 : (run j0 [ result 0, refuse 0, approve 0, result 0, approve 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1467 = refl
 
-pub diff_1468 : (run j0 [ pause 0, approve 0, result 0, result 0, refuse 0, deliver 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1468 : (run j0 [ refuse 0, result 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1468 = refl
 
-pub diff_1469 : (run j0 [ approve 0, deliver 0, pause 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1469 : (run j0 [ refuse 0, approve 0, approve 0, deliver 0, approve 0, approve 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1469 = refl
 
-pub diff_1470 : (run j0 [ result 0, refuse 0, pause 0, approve 0, approve 0, approve 0 ]).status ≡ finished
+pub diff_1470 : (run j0 [ refuse 0, result 0, pause 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1470 = refl
 
-pub diff_1471 : (run j0 [ pause 0, deliver 0, approve 0, pause 0, deliver 0, result 0, result 0 ]).status ≡ finished
+pub diff_1471 : (run j0 [ approve 0, result 0, deliver 0, approve 1, pause 0, refuse 0, approve 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1471 = refl
 
-pub diff_1472 : (run j0 [ deliver 0, result 0, pause 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1472 : (run j0 [ pause 0, refuse 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1472 = refl
 
-pub diff_1473 : (run j0 [ deliver 0, refuse 0, deliver 0, deliver 0, refuse 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1473 : (run j0 [ approve 0, deliver 0, result 0, approve 0, deliver 0, deliver 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1473 = refl
 
-pub diff_1474 : (run j0 [ deliver 0, pause 0, refuse 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1474 : (run j0 [ refuse 0, refuse 0, approve 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1474 = refl
 
-pub diff_1475 : (run j0 [ result 0, approve 0, deliver 0, approve 0, result 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1475 : (run j0 [ approve 0, pause 0, approve 0, deliver 0, result 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1475 = refl
 
-pub diff_1476 : (run j0 [ deliver 0, result 0, approve 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1476 : (run j0 [ pause 0, refuse 0, deliver 0, pause 0, result 0, pause 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1476 = refl
 
-pub diff_1477 : (run j0 [ refuse 0, result 0, refuse 0, pause 0, approve 0, deliver 0, refuse 0 ]).status ≡ finished
+pub diff_1477 : (run j0 [ pause 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1477 = refl
 
-pub diff_1478 : (run j0 [ result 0, result 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1478 : (run j0 [ deliver 0, refuse 0, refuse 0, approve 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1478 = refl
 
-pub diff_1479 : (run j0 [ deliver 0, pause 0, result 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1479 : (run j0 [ deliver 0, pause 0, approve 0, refuse 0, approve 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1479 = refl
 
-pub diff_1480 : (run j0 [ result 0, result 0, pause 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1480 : (run j0 [ approve 0, pause 0, refuse 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1480 = refl
 
-pub diff_1481 : (run j0 [ deliver 0, deliver 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1481 : (run j0 [ pause 0, pause 0, deliver 0, pause 0, deliver 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1481 = refl
 
-pub diff_1482 : (run j0 [ approve 0, result 0, deliver 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1482 : (run j0 [ result 0, result 1, pause 0, result 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1482 = refl
 
-pub diff_1483 : (run j0 [ result 0, deliver 0, deliver 0, approve 0, deliver 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1483 : (run j0 [ deliver 0, approve 0, deliver 0, deliver 0, approve 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1483 = refl
 
-pub diff_1484 : (run j0 [ result 0, result 0, refuse 0, refuse 0 ]).status ≡ finished
+pub diff_1484 : (run j0 [ pause 0, refuse 0, refuse 0, refuse 0, pause 0, approve 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1484 = refl
 
-pub diff_1485 : (run j0 [ deliver 0, result 0, deliver 0, refuse 0, pause 0, approve 0 ]).status ≡ finished
+pub diff_1485 : (run j0 [ result 0, deliver 0, refuse 0, approve 0, refuse 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1485 = refl
 
-pub diff_1486 : (run j0 [ result 0, pause 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1486 : (run j0 [ deliver 0, result 0, result 0, approve 0 ]).status ≡ queued
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1486 = refl
 
-pub diff_1487 : (run j0 [ result 0, approve 0, approve 0, approve 0, pause 0, refuse 0 ]).status ≡ finished
+pub diff_1487 : (run j0 [ deliver 0, result 0, refuse 0, result 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1487 = refl
 
-pub diff_1488 : (run j0 [ pause 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
+pub diff_1488 : (run j0 [ approve 0, refuse 0, refuse 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1488 = refl
 
-pub diff_1489 : (run j0 [ result 0, pause 0, result 0, pause 0, result 0, refuse 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1489 : (run j0 [ pause 0, refuse 0, pause 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1489 = refl
 
-pub diff_1490 : (run j0 [ approve 0, approve 0, result 0, refuse 0, refuse 0, deliver 0 ]).status ≡ delivered
+pub diff_1490 : (run j0 [ deliver 0, result 0, deliver 0, result 0 ]).status ≡ awaiting
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1490 = refl
 
-pub diff_1491 : (run j0 [ approve 0, approve 0, pause 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1491 : (run j0 [ approve 0, result 0, approve 0, deliver 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1491 = refl
 
-pub diff_1492 : (run j0 [ result 0, refuse 0, refuse 0, result 0, result 0, refuse 0 ]).status ≡ finished
+pub diff_1492 : (run j0 [ pause 0, result 0, pause 0, deliver 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1492 = refl
 
-pub diff_1493 : (run j0 [ deliver 0, deliver 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1493 : (run j0 [ refuse 0, approve 0, result 0, refuse 0, deliver 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1493 = refl
 
-pub diff_1494 : (run j0 [ approve 0, deliver 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1494 : (run j0 [ approve 0, deliver 0, approve 0, pause 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1494 = refl
 
-pub diff_1495 : (run j0 [ approve 0, refuse 0, pause 0, result 0, approve 0 ]).status ≡ finished
+pub diff_1495 : (run j0 [ refuse 0, deliver 0, deliver 0, deliver 0, result 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1495 = refl
 
-pub diff_1496 : (run j0 [ pause 0, refuse 0, result 0, pause 0, refuse 0, approve 0, refuse 0, result 0 ]).status ≡ finished
+pub diff_1496 : (run j0 [ result 0, deliver 0, deliver 0, approve 0, deliver 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1496 = refl
 
-pub diff_1497 : (run j0 [ deliver 0, refuse 0, deliver 0, approve 0, deliver 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1497 : (run j0 [ pause 0, pause 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1497 = refl
 
-pub diff_1498 : (run j0 [ deliver 0, deliver 0, result 0, result 0, approve 0, pause 0, result 0, result 0 ]).status ≡ finished
+pub diff_1498 : (run j0 [ pause 0, refuse 0, pause 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1498 = refl
 
-pub diff_1499 : (run j0 [ result 0, approve 0, refuse 0, result 0, approve 0, result 0 ]).status ≡ queued
+pub diff_1499 : (run j0 [ refuse 0, refuse 0, deliver 0, pause 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1499 = refl
 
-pub diff_1500 : (run j0 [ deliver 0, refuse 0, refuse 0, approve 0, deliver 0, deliver 0, approve 0, refuse 0 ]).status ≡ finished
+pub diff_1500 : (run j0 [ approve 0, deliver 0, refuse 0, result 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1500 = refl
 
-pub diff_1501 : (run j0 [ pause 0, pause 0, deliver 0, refuse 0, approve 0, deliver 0, pause 0 ]).status ≡ finished
+pub diff_1501 : (run j0 [ approve 0, refuse 0, refuse 0, pause 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1501 = refl
 
-pub diff_1502 : (run j0 [ refuse 0, approve 0, deliver 0, deliver 0, pause 0, result 0 ]).status ≡ finished
+pub diff_1502 : (run j0 [ approve 0, result 0, result 0, refuse 0, approve 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1502 = refl
 
-pub diff_1503 : (run j0 [ result 1, refuse 0, pause 0, pause 0, deliver 0, result 0 ]).status ≡ finished
+pub diff_1503 : (run j0 [ pause 0, result 0, pause 0, approve 0, pause 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1503 = refl
 
-pub diff_1504 : (run j0 [ refuse 0, result 0, refuse 0, refuse 0, deliver 0 ]).status ≡ finished
+pub diff_1504 : (run j0 [ pause 0, refuse 0, refuse 0, result 0, approve 0, pause 0, refuse 0, refuse 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1504 = refl
 
-pub diff_1505 : (run j0 [ result 0, refuse 0, deliver 0, deliver 0, pause 0, pause 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1505 : (run j0 [ pause 0, approve 0, pause 0, refuse 0, approve 0, result 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1505 = refl
 
-pub diff_1506 : (run j0 [ approve 0, result 0, result 0, deliver 0, refuse 0, result 0, pause 0 ]).status ≡ finished
+pub diff_1506 : (run j0 [ deliver 0, deliver 0, result 0, result 0, result 0 ]).status ≡ awaiting
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1506 = refl
 
-pub diff_1507 : (run j0 [ refuse 0, pause 0, deliver 0, pause 0, refuse 0, deliver 0, approve 0 ]).status ≡ finished
+pub diff_1507 : (run j0 [ approve 0, result 0, approve 0, deliver 0, approve 0 ]).status ≡ delivered
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1507 = refl
 
-pub diff_1508 : (run j0 [ result 0, pause 0, refuse 0, deliver 0, approve 0, pause 0 ]).status ≡ finished
+pub diff_1508 : (run j0 [ deliver 0, result 0, refuse 0, pause 0, refuse 0, pause 0, pause 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1508 = refl
 
-pub diff_1509 : (run j0 [ refuse 0, result 0, pause 0, refuse 0, pause 0, approve 0, deliver 0 ]).status ≡ finished
+pub diff_1509 : (run j0 [ refuse 0, result 0, result 0, approve 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1509 = refl
 
-pub diff_1510 : (run j0 [ result 0, result 0, pause 0, approve 0, pause 0, pause 0 ]).status ≡ finished
+pub diff_1510 : (run j0 [ pause 0, pause 0, deliver 0, deliver 0 ]).status ≡ finished
 unfolding j0 guardian.Job.run guardian.Job.step guardian.Job.set guardian.Job.on_approve guardian.Job.on_refuse guardian.Job.on_deliver guardian.Job.on_result
 diff_1510 = refl

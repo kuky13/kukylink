@@ -98,7 +98,8 @@ export function checkPassword(pw, stored) {
 
 // What the AI did on a computer is logged by kind only: never paths, commands, search terms or contents.
 export const AI_ACTIONS = ['list_directory', 'read_file', 'file_info', 'search_files', 'grep', 'write_file', 'edit_file', 'create_directory',
-  'move_path', 'delete_path', 'run_command', 'system_info', 'comando_aprovado', 'admin_aprovado', 'admin_recusado', 'admin_encerrado'];
+  'move_path', 'delete_path', 'run_command', 'system_info', 'comando_aprovado', 'admin_aprovado', 'admin_recusado', 'admin_encerrado',
+  'tela_ver', 'tela_agir', 'tela_parar', 'tela_aprovado', 'tela_recusado', 'tela_encerrada'];
 // Older versions stored those details: wipe them once at startup.
 db.prepare(`UPDATE audit SET detail=NULL WHERE detail IS NOT NULL AND action IN (${AI_ACTIONS.map(() => '?').join(',')})`).run(...AI_ACTIONS);
 

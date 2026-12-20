@@ -15,6 +15,7 @@ o servidor e o agente não importam esta pasta, e o Rattle não entra em nenhum 
 | `Job.antt` | Pausar o computador encerra a tarefa e nada depois a entrega | `pause_ends` |
 | `Trust.antt` | Liberação temporária ("aprovar esta e as próximas") vencida não autoriza; liberação de um usuário não vale para outro; vencida, o comando volta a pedir aprovação | `expired_denies`, `other_user_denies`, `trusted_means`, `expired_asks_again` |
 | `Admin.antt` | Modo admin desligado no servidor nunca libera; desligado no computador vence o servidor; no modo "perguntar" exige sessão aprovada, viva e do mesmo usuário | `off_never`, `computer_off_never`, `ask_needs_session`, `session_expires`, `session_is_personal` |
+| `Tela.antt` | Controle de tela: desligado no aparelho não vê nem age; outra conta nunca vê, aprova ou encerra; sessão "ver" nunca clica nem digita; pausar encerra; partindo sem sessão, a IA só vê a tela se o dono aprovou em algum ponto da sequência; sessão vence e é pessoal; chave de acesso total não pula a aprovação | `off_*`, `other_*`, `ver_never_acts`, `pause_ends`, `no_screen_without_owner_approval`, `session_expires`, `session_is_personal` |
 | `Transfer.antt` | Mover entre discos só apaga o original depois da cópia confirmada; se a cópia falha, o original fica | `original_removed_only_after_confirmed_copy`, `failed_copy_keeps_original` |
 | `Dispatch.antt` | Tarefa aceita foi para computador da própria conta, não pausado, online e com fila < 10; computador pausado ou de outra conta não recebe nada | `accepted_means`, `paused_gets_nothing`, `other_account_gets_nothing` |
 
@@ -23,10 +24,17 @@ o servidor e o agente não importam esta pasta, e o Rattle não entra em nenhum 
 `diff.mjs` roda o **`src/hub.mjs` real** (banco temporário, nunca o de produção) com todas as sequências de até 3
 eventos entre 2 usuários e 2 computadores, mais 400 sequências aleatórias de 4 a 8 eventos (1511 no total), e gera
 `src/Diff.antt` com um teorema por sequência dizendo "o modelo termina onde o código real terminou". O AnTT confere
-os 1511. Resultado da última execução: 1511 de 1511 iguais (404 aguardando, 209 na fila, 42 entregues, 856 terminadas).
+os 1511. Resultado da última execução: 1511 de 1511 iguais (403 aguardando, 211 na fila, 42 entregues, 855 terminadas; os números mudam um pouco entre execuções por causa do tempo).
 
 Teste de mutação: tirando do modelo a checagem de dono na aprovação, o verificador recusa 3 provas e 165 cenários
 diferenciais. Ou seja, o teste diferencial pega divergências desse tipo.
+
+`diff-tela.mjs` faz o mesmo para o controle de tela: roda o `src/hub.mjs` real (pedir ver/controlar, aprovar e recusar
+pelo dono e por outra conta, pausar, encerrar, ligar e desligar no aparelho) com todas as sequências de até 3 eventos
+mais 300 aleatórias (1764 no total), pergunta ao `dispatch` real o que a IA pode fazer e gera `src/DiffTela.antt`.
+Resultado: 1764 de 1764 iguais (1691 nada, 30 só ver, 43 ver e agir). Em todas, o código real também confirmou que
+outra conta não vê nem age. Mutação: tirando do modelo a checagem de dono no encerrar, 6 cenários são recusados.
+A expiração de 30 minutos não entra no diferencial (sem relógio); está só no modelo (`session_expires`).
 
 ## Limites (leia antes de citar)
 

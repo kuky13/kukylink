@@ -10,7 +10,7 @@ import {db, hash, secret, now, randomUUID, hashPassword, checkPassword, audit, c
 import {BASE, loadSession, requireUser, requireAdmin, checkCsrf, startSession, endSession, limited} from './src/session.mjs';
 import {mountOAuth, bearerUser, metadataUrlFor} from './src/oauth.mjs';
 import {buildServer} from './src/mcp.mjs';
-import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, trustStatus, endTrust, pushSettings, cleanPerms, PERMS_ALL, PERMS_DEFAULT, setPaused, setPausedAll} from './src/hub.mjs';
+import {poll, result, presence, pendingApprovals, decide, endAdmin, adminStatus, endTela, telaStatus, dispatch, trustStatus, endTrust, pushSettings, cleanPerms, PERMS_ALL, PERMS_DEFAULT, setPaused, setPausedAll} from './src/hub.mjs';
 import * as V from './src/views.mjs';
 import * as T from './src/traffic.mjs';
 import QRCode from 'qrcode';
@@ -433,7 +433,7 @@ if (Bill.testMode) app.post('/pagamentos/_teste/lembretes', async (req, res) => 
 
 // ---------- dashboard ----------
 function dashData(user) {
-  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy, last_ip, paused, kind FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, place: place(d.last_ip), last_ip: undefined, ...presence(d.id), adminUntil: adminStatus(d.id), trustUntil: trustStatus(d.id)}));
+  const devices = db.prepare('SELECT id, name, os, last_seen, agent, legacy, last_ip, paused, kind FROM devices WHERE user_id=? ORDER BY created_at').all(user.id).map(d => ({...d, place: place(d.last_ip), last_ip: undefined, ...presence(d.id), adminUntil: adminStatus(d.id), tela: telaStatus(d.id), trustUntil: trustStatus(d.id)}));
   const conns = db.prepare(`SELECT c.id client_id, c.name, min(t.created_at) since FROM oauth_tokens t JOIN oauth_clients c ON c.id=t.client_id
     WHERE t.user_id=? AND t.kind='refresh' GROUP BY c.id ORDER BY since DESC`).all(user.id);
   const tokens = db.prepare('SELECT id, name, last_used, full FROM api_tokens WHERE user_id=? ORDER BY created_at DESC').all(user.id);
@@ -463,7 +463,7 @@ const devJson = d => {
   const v = String(d.agent || '').replace(/-(node|rust)$/, '');
   return {id: d.id, name: d.name, kind: guessKind(d), os: osFamily(d), online: d.online, paused: !!d.paused, version: v || null,
     old: !!v && newer(agentVersion(), v), folder: d.workspace || null, seen: d.last_seen || null,
-    write: !!d.caps?.write, commands: !!d.caps?.commands, approval: d.caps?.approval || null, admin: d.caps?.admin || 'off'};
+    write: !!d.caps?.write, commands: !!d.caps?.commands, approval: d.caps?.approval || null, admin: d.caps?.admin || 'off', tela: d.caps?.tela || 'off'};
 };
 const wantsJson = req => String(req.get('accept') || '').includes('application/json');
 const done = (req, res, body, msg, to = '/painel') => wantsJson(req) ? res.json(body) : (msg && flash(req, msg), res.redirect(303, to));
@@ -546,6 +546,14 @@ app.post('/painel/dispositivos/:id/comandos/encerrar', requireUser, checkCsrf, (
 });
 app.post('/painel/dispositivos/:id/admin/encerrar', requireUser, checkCsrf, (req, res) => {
   if (endAdmin(req.user.id, req.params.id)) flash(req, 'Modo admin encerrado.');
+  res.redirect(303, '/painel');
+});
+app.post('/painel/dispositivos/:id/tela/encerrar', requireUser, checkCsrf, (req, res) => {
+  if (endTela(req.user.id, req.params.id)) {
+    flash(req, 'Controle de tela encerrado.');
+    // also tell the device to release keys and stop sending the screen (ignored if it is offline)
+    dispatch(req.user, req.params.id, 'tela_parar', {}, {timeout: 15_000, tela: 'parar'}).catch(() => {});
+  }
   res.redirect(303, '/painel');
 });
 app.post('/painel/dispositivos/:id/renomear', requireUser, checkCsrf, (req, res) => {

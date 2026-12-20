@@ -1,7 +1,7 @@
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod/v4';
 import {db} from './db.mjs';
-import {dispatch, presence, requestAdmin, endAdmin, adminStatus, trustStatus} from './hub.mjs';
+import {dispatch, presence, requestAdmin, endAdmin, adminStatus, trustStatus, requestTela, endTela, telaStatus} from './hub.mjs';
 import {notify, getUserSec} from './security.mjs';
 import {BASE} from './session.mjs';
 
@@ -87,6 +87,9 @@ const PATH_ARGS = ['path', 'from', 'to', 'cwd'];
 // Schemas with .describe() must be created once: zod keeps every described schema in a global registry that never shrinks,
 // so creating one inside buildServer (once per MCP request) leaked about 14 KB per request.
 const ADMIN_REASON = z.string().min(3).max(500).describe('What you need admin mode for, shown to the owner.');
+const TELA_REASON = z.string().min(3).max(500).describe('What you need to see or do on the screen, shown to the owner.');
+const TELA_MODE = z.enum(['ver', 'controlar']).default('ver').describe('ver: screenshots only. controlar: screenshots plus clicks, typing and keys.');
+const TELA_LINES = z.array(z.string().min(1).max(500)).min(1).max(20).describe('Command lines, run in order on the latest screenshot: move X Y, click X Y [right|middle|x2], double X Y, drag X1 Y1 X2 Y2, scroll X Y DX DY, type "text", press KEY[+KEY], click #N, press #N, focus #N, wait SECONDS, open "App".');
 const ADMIN_ARG = z.boolean().default(false).describe('Admin mode: act on the whole computer instead of the shared folder (absolute paths allowed; terminal commands run without per-command approval). Needs start_admin_mode first unless the owner set admin mode to always.');
 
 // advanced=true adds run_command (personal clients at /mcp/avancado); the public /mcp exposes only file tools.
@@ -94,7 +97,8 @@ export function buildServer(user, {advanced = false} = {}) {
   const s = new McpServer({name: 'kukylink', title: 'Kukylink', version: VERSION}, {
     instructions: 'Kukylink gives access to folders the user chose to share on their own computers. Call list_devices to see which computers are online. ' +
       'Paths are relative to the shared folder. Editing works only where the owner enabled it' + (advanced ? '; terminal commands need the owner\'s approval in the dashboard.' : '.') +
-      ' To work outside the shared folder (the whole computer), call start_admin_mode: the owner approves it, then pass admin=true to the tools for 30 minutes. Call end_admin_mode when done.'
+      ' To work outside the shared folder (the whole computer), call start_admin_mode: the owner approves it, then pass admin=true to the tools for 30 minutes. Call end_admin_mode when done.' +
+      (advanced ? ' To see or operate the screen, call start_screen_control (the owner approves it in the dashboard for 30 minutes), then screen_view and screen_act; look again after each batch of actions. Never type passwords; ask the person before sending, paying or deleting anything. Call end_screen_control when done.' : '')
   });
 
   s.registerTool('list_devices', {
@@ -108,6 +112,7 @@ export function buildServer(user, {advanced = false} = {}) {
       nome: d.name, id: d.id, sistema: d.os || null, online: d.online, pausado: d.paused, pasta: d.workspace,
       pode_editar: !!d.caps.write, ...(advanced ? {pode_executar_comandos: !!d.caps.commands} : {}),
       modo_admin: {off: 'desligado', ask: 'com aprovação', always: 'sempre ligado'}[d.caps.admin || 'off'],
+      ...(advanced ? {controle_de_tela: (d.caps.tela || 'off') === 'off' ? 'desligado' : 'com aprovação', tela_ativa: telaStatus(d.id) ? {modo: telaStatus(d.id).mode, ate: new Date(telaStatus(d.id).until).toISOString()} : null} : {}),
       admin_ativo_ate: adminStatus(d.id) ? new Date(adminStatus(d.id)).toISOString() : null,
       comandos_liberados_ate: trustStatus(d.id) ? new Date(trustStatus(d.id)).toISOString() : null,
       visto_por_ultimo: d.last_seen ? new Date(d.last_seen).toISOString() : null
@@ -158,6 +163,55 @@ export function buildServer(user, {advanced = false} = {}) {
       const p = pick(user, ref);
       if (p.error) return text(p.error, true);
       return text(endAdmin(user.id, p.d.id) ? `Modo admin encerrado em "${p.d.name}".` : `Não havia sessão admin ativa em "${p.d.name}".`);
+    });
+  }
+  if (advanced) {
+    s.registerTool('start_screen_control', {
+      title: 'Ask for screen control',
+      description: 'Ask the owner to let this AI see (mode ver) or also operate (mode controlar) the screen of a computer or phone for 30 minutes. ' +
+        'The owner is notified and approves in the Kukylink dashboard; this call waits up to 3 minutes. Explain in reason what you need to do.',
+      inputSchema: {device, mode: TELA_MODE, reason: TELA_REASON},
+      annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true}
+    }, async ({device: ref, mode = 'ver', reason}) => {
+      const p = pick(user, ref);
+      if (p.error) return text(p.error, true);
+      if (p.d.legacy) return text(`"${p.d.name}" usa o agente antigo, sem controle de tela.`, true);
+      const what = mode === 'controlar' ? 'ver e controlar a tela' : 'ver a tela';
+      const r = await requestTela(user, p.d.id, reason, mode, {onAsk: d => notify(getUserSec(user.id), `Kukylink: a IA pediu para ${what} de "${d.name}"`,
+        `Uma IA conectada à sua conta pediu para ${what} de "${d.name}" por 30 minutos.\nMotivo: ${reason}\nAprove ou recuse em ${BASE}/painel (o pedido expira em 3 minutos). Se não foi você, recuse e apague as chaves de acesso.`)});
+      return text(r.output, !r.ok);
+    });
+    const screenCall = async (ref, action, args, tela) => {
+      const p = pick(user, ref);
+      if (p.error) return text(p.error, true);
+      const g = gateCall(user.id);
+      if (g.block) return text(g.block, true);
+      if (p.d.legacy) return text(`"${p.d.name}" usa o agente antigo, sem controle de tela.`, true);
+      const r = await dispatch(user, p.d.id, action, args, {timeout: 60_000, tela});
+      if (r.ok && r.kind === 'image' && r.mime?.startsWith('image/'))
+        return {content: [{type: 'image', data: r.output, mimeType: r.mime}, ...(r.extra ? [{type: 'text', text: r.extra}] : []), ...(g.note ? [{type: 'text', text: g.note.trim()}] : [])]};
+      return text((r.output || (r.ok ? 'OK' : 'Falhou')) + (g.note || ''), !r.ok);
+    };
+    s.registerTool('screen_view', {
+      title: 'See the screen',
+      description: 'Screenshot of the device screen (coordinates are pixels of this image) and, when available, its numbered controls. Needs an approved screen session. Password fields are hidden.',
+      inputSchema: {device}, annotations: {readOnlyHint: true, destructiveHint: false, openWorldHint: false, idempotentHint: false}
+    }, async ({device: ref}) => screenCall(ref, 'tela_ver', {}, 'ver'));
+    s.registerTool('screen_act', {
+      title: 'Act on the screen',
+      description: 'Run up to 20 command lines (clicks, typing, keys) on the latest screenshot. Needs a screen session in mode controlar. Returns one result per line; call screen_view again to see the effect.',
+      inputSchema: {device, lines: TELA_LINES}, annotations: {readOnlyHint: false, destructiveHint: true, openWorldHint: true, idempotentHint: false}
+    }, async ({device: ref, lines}) => screenCall(ref, 'tela_agir', {lines}, 'controlar'));
+    s.registerTool('end_screen_control', {
+      title: 'End screen control',
+      description: 'End the screen session: releases any held key or button and the AI stops seeing the screen.',
+      inputSchema: {device}, annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true}
+    }, async ({device: ref}) => {
+      const p = pick(user, ref);
+      if (p.error) return text(p.error, true);
+      const ended = endTela(user.id, p.d.id);
+      if (p.d.online) dispatch(user, p.d.id, 'tela_parar', {}, {timeout: 15_000, tela: 'parar'}).catch(() => {});
+      return text(ended ? `Controle de tela encerrado em "${p.d.name}".` : `Não havia sessão de tela ativa em "${p.d.name}".`);
     });
   }
   return s;

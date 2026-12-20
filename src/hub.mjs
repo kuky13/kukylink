@@ -8,11 +8,17 @@ const reply = (res, o) => res.json({...o, ...(res.klExtra || {}), latest: agentV
 const ONLINE_MS = 40_000;
 const state = new Map();   // deviceId -> {seen, caps, workspace, waiter:{res,timer}|null, queue:[jobId]}
 const jobs = new Map();    // jobId -> job
-const approvals = new Map(); // id -> {id, kind:'command'|'admin', userId, device, command, cwd, created} awaiting owner's OK in the dashboard
+const approvals = new Map(); // id -> {id, kind:'command'|'admin'|'tela', userId, device, command, cwd, created} awaiting owner's OK in the dashboard
 // Admin mode: the AI may touch the whole computer (any path, commands anywhere, no per-command approval).
 // The computer itself must allow it (kukylink admin on|sempre); with "on" the owner approves each session here.
 export const ADMIN_MS = 30 * 60_000;
 const adminSessions = new Map(); // deviceId -> {userId, until}
+// Screen control (sessão de tela): the AI sees and, in mode 'controlar', operates the screen of this computer.
+// Off unless the computer allows it (caps.tela 'ask'); every session needs the owner's OK in the dashboard, also for full-access keys.
+const TELA_MS = 30 * 60_000;
+export const TELA_MODES = ['off', 'ask'];
+export const TELA_SESSION_MODES = ['ver', 'controlar'];
+const telaSessions = new Map(); // deviceId -> {userId, until, mode}
 const ADMIN_MODES = ['off', 'ask', 'always'];
 // "Approve this and the next ones": for the period the owner picks (1 hour to 1 year) their AIs run commands on that computer
 // without asking again. Saved in the database so it survives restarts.
@@ -47,11 +53,12 @@ export function setPaused(userId, deviceId, on) {
   audit(userId, d.id, on ? 'computador_pausado' : 'computador_religado', '', 'ok');
   if (on) {
     // whatever was waiting for this device stops now: queued jobs, command approvals, admin requests and sessions
-    for (const a of [...approvals.values()]) if (a.deviceId === d.id) { approvals.delete(a.id); if (a.kind === 'admin') a.done(false, pausedMsg(d.name)); }
+    for (const a of [...approvals.values()]) if (a.deviceId === d.id) { approvals.delete(a.id); if (a.done) a.done(false, pausedMsg(d.name)); }
     // delivered ones too: whatever the computer sends back after the pause never reaches the AI
     for (const j of [...jobs.values()]) if (j.device === d.id) j.finish({ok: false, output: pausedMsg(d.name)});
     const s = state.get(d.id); if (s) s.queue = [];
     adminSessions.delete(d.id);
+    telaSessions.delete(d.id);
   }
   return {name: d.name, changed: true};
 }
@@ -99,7 +106,8 @@ export function poll(device, body, res) {
   if (body && typeof body === 'object') {
     if (body.caps && typeof body.caps === 'object') s.caps = {write: !!body.caps.write, commands: !!body.caps.commands,
       approval: ['web', 'none'].includes(body.caps.approval) ? body.caps.approval : 'local',
-      admin: ADMIN_MODES.includes(body.caps.admin) ? body.caps.admin : 'off'};
+      admin: ADMIN_MODES.includes(body.caps.admin) ? body.caps.admin : 'off',
+      tela: TELA_MODES.includes(body.caps.tela) ? body.caps.tela : 'off'};
     if (typeof body.workspace === 'string') s.workspace = body.workspace.slice(0, 120);
     const agent = typeof body.version === 'string' ? body.version.slice(0, 40) : null;
     // last_seen only matters when the device is offline (presence itself is in memory): write it at most once a minute,
@@ -133,13 +141,19 @@ export function result(device, body) {
 }
 
 // Sends one action to a device and resolves with the agent's reply {ok, output, kind?, mime?}.
-export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, admin = false} = {}) {
+// tela: 'ver' | 'controlar' | 'parar' for screen-control actions (needs a live approved session; 'parar' is always allowed).
+export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, admin = false, tela = null} = {}) {
   const d = db.prepare('SELECT id, name, legacy, paused FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
   if (!d) return Promise.resolve({ok: false, output: 'Dispositivo não encontrado nesta conta.'});
   if (d.paused) return Promise.resolve({ok: false, output: pausedMsg(d.name)});
   const p = presence(d.id);
   if (!p.online) return Promise.resolve({ok: false, output: `O computador "${d.name}" está offline. Verifique se o Kukylink está rodando nele.`});
-  if (admin) {
+  if (tela) {
+    const why = telaBlocked(user, d, p, tela);
+    if (why) return Promise.resolve({ok: false, output: why});
+    admin = false; need = null;
+    if (args && 'admin' in args) { args = {...args}; delete args.admin; }
+  } else if (admin) {
     const why = adminBlocked(user, d, p);
     if (why) return Promise.resolve({ok: false, output: why});
     args = {...args, admin: true};
@@ -157,7 +171,7 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, 
       const ok = r.ok === true;
       const output = typeof r.output === 'string' ? r.output : '';
       audit(user.id, d.id, action, null, ok ? 'ok' : 'erro');
-      resolve({ok, output, kind: r.kind, mime: r.mime});
+      resolve({ok, output, kind: r.kind, mime: r.mime, extra: typeof r.extra === 'string' ? r.extra.slice(0, 50_000) : undefined});
     };
     const timer = setTimeout(() => finish({ok: false, output: approvals.has(id)
       ? 'Ninguém aprovou o comando a tempo no painel (mcp.kuky.solutions/painel).'
@@ -174,7 +188,7 @@ export function dispatch(user, deviceId, action, args, {timeout = 30_000, need, 
 }
 
 export const pendingApprovals = userId => [...approvals.values()].filter(a => a.userId === userId)
-  .map(({id, kind, device, command, cwd, created, reason}) => ({id, kind, device, command, cwd, created, reason}));
+  .map(({id, kind, device, command, cwd, created, reason, mode}) => ({id, kind, device, command, cwd, created, reason, mode}));
 
 // Why admin mode can't be used on this device right now (null when it can).
 function adminBlocked(user, d, p) {
@@ -219,6 +233,56 @@ export function requestAdmin(user, deviceId, reason, {timeout = 180_000, onAsk} 
   });
 }
 
+// Why this screen action can't run on this device right now (null when it can).
+function telaBlocked(user, d, p, need) {
+  if ((p.caps.tela || 'off') === 'off') return `O controle de tela está desligado em "${d.name}". O dono pode ligar no app Kukylink desse aparelho (Ajustes > Controle de tela).`;
+  if (need === 'parar') return null;
+  const t = telaSessions.get(d.id);
+  if (!t || t.userId !== user.id || t.until <= now()) return `Não há sessão de tela ativa em "${d.name}". Use start_screen_control para pedir a aprovação do dono.`;
+  if (need === 'controlar' && t.mode !== 'controlar') return `A sessão de tela em "${d.name}" é só para ver. Para agir na tela, peça de novo com start_screen_control e mode=controlar.`;
+  return null;
+}
+
+export function telaStatus(deviceId) {
+  const t = telaSessions.get(deviceId);
+  return t && t.until > now() ? {until: t.until, mode: t.mode} : null;
+}
+
+// Asks the owner (dashboard + notice) to open a screen session: 'ver' (screenshots only) or 'controlar' (also clicks and typing).
+export function requestTela(user, deviceId, reason, mode, {timeout = 180_000, onAsk} = {}) {
+  const d = db.prepare('SELECT id, name, paused FROM devices WHERE id=? AND user_id=?').get(deviceId, user.id);
+  if (!d) return Promise.resolve({ok: false, output: 'Dispositivo não encontrado nesta conta.'});
+  if (d.paused) return Promise.resolve({ok: false, output: pausedMsg(d.name)});
+  if (!TELA_SESSION_MODES.includes(mode)) return Promise.resolve({ok: false, output: 'mode deve ser ver ou controlar.'});
+  const p = presence(d.id);
+  if (!p.online) return Promise.resolve({ok: false, output: `O computador "${d.name}" está offline.`});
+  const off = telaBlocked(user, d, p, 'parar');
+  if (off) return Promise.resolve({ok: false, output: off});
+  const cur = telaStatus(d.id);
+  if (cur && telaSessions.get(d.id).userId === user.id && (cur.mode === 'controlar' || mode === 'ver'))
+    return Promise.resolve({ok: true, output: `Sessão de tela (${cur.mode}) já ativa em "${d.name}" até ${new Date(cur.until).toISOString()}.`});
+  const id = randomUUID();
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { if (approvals.delete(id)) resolve({ok: false, output: 'Ninguém aprovou o controle de tela a tempo no painel (mcp.kuky.solutions/painel).'}); }, timeout);
+    approvals.set(id, {id, kind: 'tela', mode, userId: user.id, device: d.name, deviceId: d.id, command: '', cwd: '', reason: String(reason || '').slice(0, 500), created: now(),
+      done: (allow, why) => {
+        clearTimeout(timer);
+        if (!allow) return resolve({ok: false, output: why || 'O dono recusou o controle de tela.'});
+        telaSessions.set(d.id, {userId: user.id, until: now() + TELA_MS, mode});
+        resolve({ok: true, output: `Controle de tela aprovado em "${d.name}" por 30 minutos (${mode === 'controlar' ? 'ver e agir' : 'só ver'}). Use screen_view${mode === 'controlar' ? ' e screen_act' : ''}. Chame end_screen_control ao terminar.`});
+      }});
+    onAsk?.(d);
+  });
+}
+
+export function endTela(userId, deviceId) {
+  const t = telaSessions.get(deviceId);
+  if (!t || t.userId !== userId) return false;
+  telaSessions.delete(deviceId);
+  audit(userId, deviceId, 'tela_encerrada', '', 'ok');
+  return true;
+}
+
 export function endAdmin(userId, deviceId) {
   const a = adminSessions.get(deviceId);
   if (!a || a.userId !== userId) return false;
@@ -231,9 +295,9 @@ export function endAdmin(userId, deviceId) {
 // always = a key of TRUST_CHOICES: approve this one and open that window (also releases other pending commands for that computer).
 export function decide(userId, id, allow, always = null) {
   const a = approvals.get(id);
-  if (a?.kind === 'admin' && a.userId === userId) {
+  if ((a?.kind === 'admin' || a?.kind === 'tela') && a.userId === userId) {
     approvals.delete(id);
-    audit(userId, a.deviceId, allow ? 'admin_aprovado' : 'admin_recusado', null, 'ok');
+    audit(userId, a.deviceId, `${a.kind}_${allow ? 'aprovado' : 'recusado'}`, null, 'ok');
     a.done(allow);
     return true;
   }

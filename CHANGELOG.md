@@ -4,6 +4,16 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.24.0 · 19/12/2026 · **importante**
+### Primeira parte do controle de tela pela IA
+- Novo pedido de **controle de tela**: a IA pode pedir para só ver a tela de um aparelho ou para ver, clicar e digitar
+- Vem desligado; cada sessão precisa da sua aprovação no painel e dura no máximo 30 minutos
+- O painel mostra quando a IA está vendo ou controlando a tela, com o botão **Encerrar controle de tela**
+- Pausar o aparelho encerra a sessão na hora
+- Os prints passam pelo servidor só para chegar à IA e não são gravados; a Política de privacidade explica tudo
+- Regras conferidas com provas formais e com 1764 cenários rodados no código real
+Para quem usa: nada muda por enquanto; o controle de tela só funciona quando os apps de Windows e Android ganharem essa parte, nas próximas versões.
+
 ## 3.23.0 · 19/12/2026 · **importante**
 ### App nativo, mais leve e sem Node.js
 - Novo app nativo do Kukylink para Linux, macOS e Windows: instala com uma linha, sem precisar do Node.js
