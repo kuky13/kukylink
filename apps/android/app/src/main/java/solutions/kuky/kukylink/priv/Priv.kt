@@ -1,5 +1,7 @@
 package solutions.kuky.kukylink.priv
 
+import solutions.kuky.kukylink.diag.Diario
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -57,7 +59,9 @@ object Priv {
     }
 
     /** Pairs with the code shown in Wireless debugging > Pair device with pairing code. Blocks: off the main thread. */
-    fun pair(ctx: Context, code: String, known: Int? = null): String {
+    fun pair(ctx: Context, code: String, known: Int? = null): String = try { parear(ctx, code, known) } catch (t: Throwable) { Diario.erro("parear", t) }
+
+    private fun parear(ctx: Context, code: String, known: Int?): String {
         if (!supported()) return "Este aparelho não é compatível (precisa de Android 11 ou mais novo, 64 bits)."
         val clean = code.filter { it.isDigit() }
         if (clean.length != 6) return "O código tem 6 números. Digite só os números que aparecem na janela."
@@ -67,12 +71,15 @@ object Priv {
             Native.pair(port, clean, Keys.load(ctx))
             ctx.getSharedPreferences(PREFS, 0).edit().putBoolean("paired", true).apply()
             ""
-        } catch (e: NativeException) { "Código errado ou vencido. Confira os 6 números que estão na janela agora e digite de novo." }
+        } catch (e: NativeException) { Diario.e("pareamento recusado: ${e.code}"); "Código errado ou vencido. Confira os 6 números que estão na janela agora e digite de novo." }
     }
 
 
     /** Starts the helper through the app's own ADB connection. "" when it is running. Blocks: off the main thread. */
-    fun start(ctx: Context): String {
+    @Synchronized
+    fun start(ctx: Context): String = try { iniciar(ctx) } catch (t: Throwable) { Diario.erro("iniciar o ajudante ADB", t) }
+
+    private fun iniciar(ctx: Context): String {
         if (ping(ctx)) return ""
         if (!paired(ctx)) return "Pareie primeiro."
         val port = Ports.find(ctx, Ports.CONNECT, 10_000) ?: return "Ligue a Depuração sem fio (Opções do desenvolvedor) com o Wi-Fi conectado."
@@ -83,10 +90,12 @@ object Priv {
         try {
             Native.shell(port, Keys.load(ctx), cmd)
         } catch (e: NativeException) {
+            Diario.e("ADB shell recusou: ${e.code}")
             if (e.code.contains("auth", true) || e.code.contains("rejected", true)) ctx.getSharedPreferences(PREFS, 0).edit().putBoolean("paired", false).apply()
             return "Não consegui conectar ao ADB do aparelho (${e.code}). Se continuar, pareie de novo."
         }
-        repeat(30) { if (ping(ctx)) return ""; Thread.sleep(200) }
+        repeat(30) { if (ping(ctx)) { Diario.i("ajudante ADB iniciado"); return "" }; Thread.sleep(200) }
+        Diario.e("ajudante ADB não respondeu depois de iniciar")
         return "O ajudante não respondeu. Tente de novo."
     }
 

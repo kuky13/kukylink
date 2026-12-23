@@ -62,6 +62,7 @@ fun SettingsScreen(openTerminal:()->Unit) {
             }
         }
         UpdatePanel()
+        solutions.kuky.kukylink.diag.ProblemasCard()
         DexCard()
         AdvancedSettings(openTerminal)
         Card {

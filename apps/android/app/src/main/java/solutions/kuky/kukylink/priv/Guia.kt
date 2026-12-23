@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.provider.Settings
 import solutions.kuky.easydex.core.Ports
+import solutions.kuky.kukylink.diag.Diario
 
 /**
  * Pairing guide: watches each step live (developer options, Wi-Fi, wireless debugging, the pairing window) and asks
@@ -83,6 +84,8 @@ object Guia {
                     if (p != Passo.CODIGO && p != Passo.JANELA) Thread.sleep(1200)
                 }
                 Priv.note(app, "O guia de pareamento parou depois de 10 minutos. Toque em Parear agora no app para recomeçar.")
+            } catch (t: Throwable) {
+                erro = Diario.erro("guia de pareamento", t)
             } finally { rodando = false }
         }.start()
     }
@@ -90,6 +93,10 @@ object Guia {
     /** Pairs with the port seen by the watcher (or finds it), then starts the helper. "" when all went well. */
     fun parear(ctx: Context, code: String): String {
         pareando = true
+        return try { parearAgora(ctx, code) } catch (t: Throwable) { Diario.erro("parear", t).also { erro = it } } finally { pareando = false }
+    }
+
+    private fun parearAgora(ctx: Context, code: String): String {
         try {
             val err = Priv.pair(ctx, code, porta)
             if (err.isNotEmpty()) { erro = err; return err }

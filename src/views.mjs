@@ -582,6 +582,7 @@ ${li([
   ['Arquivos com acesso ADB.', 'Veja e organize pastas que apps comuns não abrem, como Android/data e Android/obb. Não é root: as pastas privadas de outros apps continuam fechadas. Apagar pede confirmação.'],
   ['Controle de tela.', 'Vem desligado. Ligado em Ajustes, a IA que você aprovar no painel pode ver a tela e, se você deixar, tocar e digitar, por até 30 minutos. Usa o serviço de acessibilidade do Android (ou o ADB embutido, se a acessibilidade estiver desligada). Um aviso vermelho fica na tela o tempo todo; tocar nele para tudo na hora. Campos de senha não são lidos nem preenchidos.'],
   ['Assistente do app.', 'Escreva ou fale o que quer, e uma IA com a sua própria chave (Claude, OpenAI, Gemini ou OpenRouter) usa a tela do celular para fazer. Os prints vão direto do celular para o provedor escolhido, sem passar pelo Kukylink. A chave fica cifrada no celular. Precisa do Controle de tela ligado.'],
+  ['Chacoalhe para relatar.', 'Algo deu errado? Chacoalhe o celular: o app abre um relato com a tela de agora, onde você pode circular, riscar e escrever, juntar fotos e contar o que aconteceu. O relato fica salvo no celular e, se você quiser, vai para a equipe do Kukylink com os registros de erro do app. Dá para desligar o chacoalhar em Ajustes.'],
   ['Sempre ligado.', 'Mantém a IA conectada com a tela desligada, com uma notificação fixa. Pedidos de aprovação chegam como notificação.'],
   ['Tema escuro', 'em todas as abas.'],
   ['Bloquear a tela.', 'Opcional: com a permissão de administrador do dispositivo, o app só pode bloquear a tela, nada além disso.'],
@@ -684,6 +685,7 @@ export function privacyPage(user) {
 <li><b>Uso de rede:</b> quantidade de dados e de pedidos por dia, por conta, computador e endereço IP, para medir consumo, aplicar franquias e evitar abuso. Nunca o conteúdo.</li>
 <li><b>Suporte:</b> nome, e-mail e mensagem que você enviar pelo formulário.</li></ul>
 <h2>O que não guardamos</h2><p>O conteúdo dos seus arquivos e as respostas dos comandos passam pelo servidor só para chegar à IA que pediu e não são gravados. Não guardamos suas conversas com a IA. Não usamos cookies de rastreio nem ferramentas de análise.</p>
+<h2 id="relatos">Relatos de problema</h2><p>No app Android, chacoalhar o celular (ou tocar em Relatar um problema, em Ajustes) abre um relato. Ele fica salvo só no celular até você tocar em Enviar. Ao enviar, chegam para nós a sua descrição, as fotos que você escolheu (incluindo a captura da tela que o app tira no momento do chacoalhão, que você pode tirar antes de enviar), o modelo do aparelho, a versão do Android e do app e, se você deixar ligado, os registros de erro do próprio app Kukylink (não incluem seus arquivos nem o conteúdo de outros apps). Só a equipe de administração vê os relatos, usados apenas para corrigir problemas. Eles são apagados depois de 180 dias ou quando você apaga a conta, e aparecem no arquivo de Baixar meus dados. O app também guarda no celular um registro dos próprios erros, que nunca sai do aparelho sem você enviar um relato.</p>
 <h2 id="tela">Controle de tela</h2><p>Vem desligado. Só funciona se você ligar no app Kukylink do aparelho e, a cada vez, aprovar no painel por até 30 minutos, escolhendo entre a IA só ver a tela ou também clicar e digitar. Enquanto isso, o aparelho mostra um aviso o tempo todo e você pode parar na hora (Esc duas vezes no computador, o quadrado vermelho no celular) ou encerrar pelo painel. Os prints da tela passam pelo nosso servidor só para chegar à IA que pediu e <b>não são gravados</b>; no registro de atividade fica só que houve uma sessão de tela e cada ação, sem imagem nem texto digitado. Campos de senha não são lidos nem preenchidos pela IA. A IA que você conectou recebe os prints, conforme a política de privacidade dela. No <b>Assistente do app</b>, que usa a sua própria chave de IA, os prints e o seu pedido vão direto do aparelho para o provedor que você escolheu (por exemplo, Anthropic, OpenAI ou Google), sem passar pelo Kukylink, e seguem a política desse provedor; a chave fica cifrada no aparelho e nunca é enviada para nós. Quando é você quem usa o botão Ver e controlar a tela no painel, os prints vão só para o seu navegador, do mesmo jeito sem gravação. Pedimos à IA que confirme com você antes de enviar mensagens, pagar ou apagar algo, mas isso é uma instrução, não uma trava: enquanto a sessão de controle estiver aberta, ela consegue clicar no que você poderia clicar. Por isso a sessão é curta e você pode parar a qualquer momento.</p>
 <h2>Cookies</h2><p>Usamos só cookies necessários: o de login (30 dias ou até sair) e cookies temporários de 10 minutos durante a verificação em 2 etapas e o login com Google, Discord ou código. Nenhum de propaganda, rastreio ou estatística, e nenhum script ou fonte de outra empresa. Ao entrar no site, você pode aceitar ou recusar; recusando, nenhum cookie é criado até você tentar entrar na conta. A lista completa e o botão para apagar tudo do seu navegador estão em <a href="/cookies">Cookies</a>.</p>
 <h2>Localização aproximada</h2><p>A cidade mostrada nos aparelhos conectados e nos avisos vem do endereço IP, consultada numa base de dados que fica no nosso próprio servidor (GeoLite2, da MaxMind). O IP não é enviado a nenhuma outra empresa para isso. A cidade é aproximada e pode ser a da sua operadora. Não usamos GPS nem a localização do aparelho.</p>
@@ -746,7 +748,7 @@ const ICON = {critical: '⛔', serious: '▲', warning: '⚠'};
 const LEVEL = {critical: 'Crítico', serious: 'Sério', warning: 'Atenção'};
 
 export function adminTabs(active) {
-  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a><a href="/admin/planos" class="${active === 'planos' ? 'on' : ''}">Planos e pagamentos</a><a href="/admin/oficina" class="${active === 'oficina' ? 'on' : ''}">Oficina</a><a href="/drippy" class="${active === 'drippy' ? 'on' : ''}">Drippy</a></nav>`;
+  return `<nav class="subnav"><a href="/admin" class="${active === 'admin' ? 'on' : ''}">Usuários e convites</a><a href="/admin/trafego" class="${active === 'trafego' ? 'on' : ''}">Monitor de tráfego</a><a href="/admin/canais" class="${active === 'canais' ? 'on' : ''}">Canais e login</a><a href="/admin/planos" class="${active === 'planos' ? 'on' : ''}">Planos e pagamentos</a><a href="/admin/oficina" class="${active === 'oficina' ? 'on' : ''}">Oficina</a><a href="/admin/relatos" class="${active === 'relatos' ? 'on' : ''}">Relatos</a><a href="/drippy" class="${active === 'drippy' ? 'on' : ''}">Drippy</a></nav>`;
 }
 
 export function trafficPage({user, csrf, r, online, saved}) {
@@ -821,3 +823,35 @@ export {communityPage, newsPage} from './views-community.mjs';
 import {drippyArt} from './views-community.mjs';
 import {planCard} from './views-plans.mjs';
 import {cookieBar} from './views-data.mjs';
+
+// ---------- bug reports from the apps (admin) ----------
+const BUG_ST = {novo: 'Novo', vendo: 'Em análise', resolvido: 'Resolvido', descartado: 'Descartado'};
+const BUG_CAT = {fechou: 'Fechou ou travou', erro: 'Algo deu errado', visual: 'Aparência ou texto', ideia: 'Sugestão', outro: 'Outro'};
+const opts = (map, cur, all) => (all ? `<option value="">${all}</option>` : '') + Object.entries(map).map(([k, l]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${l}</option>`).join('');
+
+export function bugsPage({user, csrf, bugs, counts, status, category, msg}) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  return layout({title: 'Relatos dos apps', user: {...user, csrf}, wide: true, body: `${adminTabs('relatos')}<h1 class="pagetitle">Relatos dos apps</h1>
+<p class="muted">Enviados por quem chacoalhou o celular ou tocou em Relatar um problema. Só administradores veem. Somem depois de 180 dias ou quando a conta é apagada.</p>
+${msg ? `<p class="alert">${esc(msg)}</p>` : ''}
+<div class="tiles"><div class="tile"><span>Novos</span><b>${counts.novo || 0}</b></div><div class="tile"><span>Em análise</span><b>${counts.vendo || 0}</b></div><div class="tile"><span>Resolvidos</span><b>${counts.resolvido || 0}</b></div><div class="tile"><span>Total</span><b>${total}</b></div></div>
+<form method="get" action="/admin/relatos" class="row"><select name="status" aria-label="Situação">${opts(BUG_ST, status, 'Todas as situações')}</select><select name="categoria" aria-label="Categoria">${opts(BUG_CAT, category, 'Todas as categorias')}</select><button class="btn sm">Filtrar</button></form>
+<section class="card">${bugs.length ? `<table><tr><th>Quando</th><th>Relato</th><th>Categoria</th><th>App</th><th>Situação</th></tr>${bugs.map(b => `<tr class="${b.status === 'resolvido' || b.status === 'descartado' ? 'off' : ''}"><td>${date(b.ts)}</td><td><a href="/admin/relatos/${esc(b.id)}">${esc(b.title || b.description || 'Sem título')}</a>${b.images ? ` <span class="muted small">(${b.images} foto${b.images > 1 ? 's' : ''})</span>` : ''}${b.tags ? `<br><span class="muted small">${esc(b.tags)}</span>` : ''}</td><td>${esc(BUG_CAT[b.category] || b.category)}</td><td>${esc(b.app)} ${esc(b.version || '')}<br><span class="muted small">${esc(b.device || '')}</span></td><td>${esc(BUG_ST[b.status] || b.status)}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum relato com esse filtro.</p>'}</section>`});
+}
+
+export function bugPage({user, csrf, b, msg}) {
+  const imgs = Array.from({length: b.images}, (_, n) => `<a href="/admin/relatos/${esc(b.id)}/foto/${n}" target="_blank" rel="noopener"><img class="bugimg" src="/admin/relatos/${esc(b.id)}/foto/${n}" alt="Foto ${n + 1} do relato" loading="lazy"></a>`).join('');
+  return layout({title: 'Relato', user: {...user, csrf}, wide: true, body: `${adminTabs('relatos')}<p><a href="/admin/relatos">← Todos os relatos</a></p>
+<h1 class="pagetitle">${esc(b.title || 'Relato sem título')}</h1>
+<p class="muted">${date(b.ts)} · ${esc(BUG_CAT[b.category] || b.category)} · ${esc(b.app)} ${esc(b.version || '')} · ${esc(b.device || '')}<br>De ${esc(b.email || 'conta apagada')}${b.device_name ? ` (aparelho "${esc(b.device_name)}")` : ''}</p>
+${msg ? `<p class="alert">${esc(msg)}</p>` : ''}
+<section class="card"><h2>O que a pessoa contou</h2><p class="pre">${esc(b.description || '(sem descrição)')}</p>${imgs ? `<div class="bugimgs">${imgs}</div>` : ''}</section>
+<section class="card"><h2>Catalogar</h2><form method="post" action="/admin/relatos/${esc(b.id)}" class="bugform">${csrfField(csrf)}
+<label>Situação <select name="status">${opts(BUG_ST, b.status)}</select></label>
+<label>Categoria <select name="categoria">${opts(BUG_CAT, b.category)}</select></label>
+<label>Etiquetas (separadas por vírgula) <input name="tags" value="${esc(b.tags)}" maxlength="200" placeholder="adb, pareamento"></label>
+<label>Anotação da equipe <textarea name="nota" rows="4" maxlength="4000">${esc(b.note)}</textarea></label>
+<button class="btn">Salvar</button></form>
+<form method="post" action="/admin/relatos/${esc(b.id)}/apagar" data-confirm="Apagar este relato e as fotos dele para sempre?">${csrfField(csrf)}<button class="btn sm ghost danger">Apagar relato</button></form></section>
+<section class="card"><h2>Registros do aparelho</h2>${b.log ? `<pre class="buglog">${esc(b.log)}</pre>` : '<p class="muted">A pessoa não anexou registros.</p>'}</section>`});
+}

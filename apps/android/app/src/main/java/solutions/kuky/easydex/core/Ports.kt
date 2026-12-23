@@ -27,7 +27,7 @@ object Ports {
             override fun onStopDiscoveryFailed(type: String, code: Int) = Unit
         }
         val end = System.nanoTime() + timeoutMs * 1_000_000
-        nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
+        if (runCatching { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }.isFailure) return null
         try {
             while (System.nanoTime() < end && !cancelled()) {
                 val service = found.poll(250, TimeUnit.MILLISECONDS) ?: continue
@@ -59,9 +59,12 @@ object Ports {
     @Suppress("DEPRECATION")
     private fun isThisPhone(s: NsdServiceInfo): Boolean {
         val host = s.host ?: return false
-        return NetworkInterface.getNetworkInterfaces().asSequence()
-            .flatMap { it.inetAddresses.asSequence() }
-            .any { it.address.contentEquals(host.address) }
+        // getNetworkInterfaces() can be null or throw on some phones: treat as "not this phone" instead of crashing
+        return runCatching {
+            (NetworkInterface.getNetworkInterfaces() ?: return false).asSequence()
+                .flatMap { it.inetAddresses.asSequence() }
+                .any { it.address.contentEquals(host.address) }
+        }.getOrDefault(false)
     }
 
     // Never probe the pairing port: Android counts any connection that does not finish pairing as a failed attempt,

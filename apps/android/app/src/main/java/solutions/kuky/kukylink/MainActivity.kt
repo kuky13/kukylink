@@ -106,9 +106,13 @@ class MainActivity : ComponentActivity() {
             }
             val palette = if (K.dark) darkColorScheme(primary = K.accentText, background = K.bg, surface = K.side)
                 else lightColorScheme(primary = K.accentText, background = K.bg, surface = K.side)
-            MaterialTheme(colorScheme = palette) { Root() }
+            MaterialTheme(colorScheme = palette) { Box { Root(); solutions.kuky.kukylink.diag.AvisoRelato() } }
         }
     }
+
+    private val chacoalho by lazy { solutions.kuky.kukylink.diag.Chacoalho(this) { solutions.kuky.kukylink.diag.Aviso.chacoalhou(this) } }
+    override fun onResume() { super.onResume(); chacoalho.ligar() }
+    override fun onPause() { chacoalho.desligar(); super.onPause() }
 }
 
 fun hasAllFiles(ctx: android.content.Context): Boolean =

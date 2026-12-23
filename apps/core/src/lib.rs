@@ -254,6 +254,7 @@ impl App {
                 Ok(Value::Null)
             }
             "tela_parar" => Ok(json!({"parou": self.agent.tela_parar()})),
+            "bug_enviar" => self.agent.enviar_bug(a).map(|_| Value::Null),
             "cerebro_enviar" => self.cerebro_enviar(a).map(|_| Value::Null),
             "cerebro_estado" => Ok(self.cerebro.estado()),
             "cerebro_parar" => {

@@ -28,6 +28,7 @@ import {DRIPPY_IMG} from './src/security.mjs'; // frente B: Drippy pictures for 
 import * as B from './src/blog.mjs'; // FRENTE C
 import * as VB from './src/views-blog.mjs'; // FRENTE C
 import * as Bill from './src/billing.mjs'; // FRENTE D
+import * as Bugs from './src/bugs.mjs';
 import * as PayGw from './src/gateway-mercadopago.mjs';
 import * as VBill from './src/views-billing.mjs'; // FRENTE D
 
@@ -107,6 +108,7 @@ app.use('/downloads', express.static(fileURLToPath(new URL('./public/downloads',
   setHeaders: res => res.set('Cache-Control', 'public, max-age=300')
 }));
 app.use('/node/result', express.json({limit: '8mb'}));
+app.use('/node/bug', express.json({limit: '14mb'})); // bug reports: up to 4 pictures of 2.5 MB in base64
 app.use('/pagamentos/webhook', express.json({limit: '32kb'})); // FRENTE D: gateway notice (tiny: only ids; the signature covers headers and query, not the body)
 app.use(express.json({limit: '3mb'}));
 app.use(express.urlencoded({extended: false, limit: '64kb'}));
@@ -316,6 +318,7 @@ app.get('/painel/dados/baixar', requireAccount, (req, res) => {
     registro_de_atividade: all('SELECT a.ts, d.name computador, a.action, a.detail, a.outcome FROM audit a LEFT JOIN devices d ON d.id=a.device_id WHERE a.user_id=? ORDER BY a.ts', uid),
     uso_de_rede: all('SELECT day, ip, reqs, bytes_in, bytes_out FROM traffic WHERE user_id=? ORDER BY day', uid),
     mensagens_ao_suporte: all('SELECT * FROM support WHERE user_id=?', uid),
+    relatos_de_problema: Bugs.forUser(uid),
     copias_de_seguranca: `Seus dados também estão nas cópias de segurança diárias dos últimos ${KEEP_DAYS} dias (criptografadas). Depois disso cada cópia é destruída de vez.`
   };
   audit(uid, null, 'dados_baixados', '', 'ok');
@@ -737,6 +740,37 @@ app.post('/node/result', deviceAuth, (req, res) => {
   if (typeof b?.ok !== 'boolean' || typeof b.output !== 'string' || b.output.length > 6_000_000) return res.sendStatus(400);
   result(req.device, b) ? res.json({ok: true}) : res.sendStatus(404);
 });
+// Bug reports from the apps (shake to report). Only a paired device sends; only admins read.
+const bugFlash = req => { const f = flashes.get(req.csrf); flashes.delete(req.csrf); return typeof f === 'string' ? f : null; };
+app.post('/node/bug', deviceAuth, (req, res) => {
+  if (limited('bug:' + req.device.id, 20, 3600e3)) return res.status(429).json({error: 'rate limit'});
+  const r = Bugs.receive(req.device, req.body);
+  if (r.error) return res.status(r.status).json({error: r.error});
+  audit(req.device.user_id, req.device.id, 'relato_enviado', '', 'ok');
+  res.json({ok: true, id: r.id});
+});
+app.get('/admin/relatos', requireUser, requireAdmin, (req, res) => {
+  const status = String(req.query.status || ''), category = String(req.query.categoria || '');
+  res.send(V.bugsPage({user: req.user, csrf: req.csrf, bugs: Bugs.list({status, category}), counts: Bugs.counts(), status, category, msg: bugFlash(req)}));
+});
+app.get('/admin/relatos/:id', requireUser, requireAdmin, (req, res) => {
+  const b = Bugs.get(req.params.id);
+  b ? res.send(V.bugPage({user: req.user, csrf: req.csrf, b, msg: bugFlash(req)})) : res.sendStatus(404);
+});
+app.get('/admin/relatos/:id/foto/:n', requireUser, requireAdmin, (req, res) => {
+  const im = Bugs.image(req.params.id, req.params.n);
+  if (!im) return res.sendStatus(404);
+  res.set({'Content-Type': im.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'", 'Content-Disposition': 'inline'}).send(Buffer.from(im.data));
+});
+app.post('/admin/relatos/:id', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  if (!Bugs.update(req.params.id, {status: req.body.status, category: req.body.categoria, tags: req.body.tags, note: req.body.nota})) return res.sendStatus(404);
+  flash(req, 'Relato atualizado.'); res.redirect(303, '/admin/relatos/' + encodeURIComponent(req.params.id));
+});
+app.post('/admin/relatos/:id/apagar', requireUser, requireAdmin, checkCsrf, (req, res) => {
+  Bugs.remove(req.params.id);
+  audit(req.user.id, null, 'relato_apagado', '', 'ok');
+  flash(req, 'Relato apagado.'); res.redirect(303, '/admin/relatos');
+});
 
 // ---------- MCP ----------
 // /mcp: file tools only (what the public app directory reviews). /mcp/avancado: adds run_command, for personal clients.
@@ -1011,6 +1045,6 @@ app.use((err, req, res, _next) => {
   console.error(err); if (!res.headersSent) res.status(500).send(V.errorPage('Erro', 'Algo deu errado. Tente de novo.'));
 });
 
-cleanup(); T.cleanupTraffic(); cleanupSecurity(); P.cleanupOrders(); setInterval(() => { cleanup(); T.cleanupTraffic(); cleanupSecurity(); P.cleanupOrders(); }, 3600e3).unref();
+cleanup(); T.cleanupTraffic(); cleanupSecurity(); P.cleanupOrders(); setInterval(() => { cleanup(); T.cleanupTraffic(); cleanupSecurity(); P.cleanupOrders(); Bugs.cleanupBugs(); }, 3600e3).unref();
 T.startMonitor();
 app.listen(PORT, '127.0.0.1', () => console.log(`kukylink ${VERSION} em 127.0.0.1:${PORT} (${BASE}, cadastro: ${SIGNUP})`));

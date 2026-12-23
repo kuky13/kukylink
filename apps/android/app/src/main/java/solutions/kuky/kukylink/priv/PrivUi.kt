@@ -23,13 +23,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import solutions.kuky.kukylink.Btn
 import solutions.kuky.kukylink.K
+import solutions.kuky.kukylink.diag.Diario
 
 /** Live state of the built-in ADB helper, checked off the main thread every 1.5 s. */
 @Composable
 fun rememberPrivState(): String {
     val ctx = LocalContext.current
     var st by remember { mutableStateOf("...") }
-    LaunchedEffect(Unit) { while (true) { st = withContext(Dispatchers.IO) { Priv.state(ctx) }; delay(1500) } }
+    LaunchedEffect(Unit) { while (true) { st = runCatching { withContext(Dispatchers.IO) { Priv.state(ctx) } }.getOrDefault(st); delay(1500) } }
     return st
 }
 
@@ -57,7 +58,7 @@ fun PrivSetup(state: String, why: String) {
     var autoTried by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
-            c = withContext(Dispatchers.IO) { Checks(Guia.devOn(ctx), Guia.wifiOn(ctx), Guia.adbWifiOn(ctx), Guia.notificacoesOn(ctx)) }
+            c = runCatching { withContext(Dispatchers.IO) { Checks(Guia.devOn(ctx), Guia.wifiOn(ctx), Guia.adbWifiOn(ctx), Guia.notificacoesOn(ctx)) } }.getOrDefault(c)
             passo = Guia.passo
             delay(1000)
         }
@@ -65,8 +66,12 @@ fun PrivSetup(state: String, why: String) {
     fun open(action: String) = runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     fun dev() { if (!open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) msg = "Abra Configurações > Opções do desenvolvedor > Depuração sem fio." }
     fun start() {
+        if (busy) return
         busy = true; msg = ""
-        scope.launch { msg = withContext(Dispatchers.IO) { Priv.start(ctx) }; busy = false }
+        scope.launch {
+            msg = try { withContext(Dispatchers.IO) { Priv.start(ctx) } } catch (t: Throwable) { Diario.erro("iniciar", t) }
+            busy = false
+        }
     }
     fun guiar() { guiando = true; msg = ""; Guia.iniciar(ctx); if (c.dev) dev() else open(Settings.ACTION_DEVICE_INFO_SETTINGS) }
 
@@ -104,7 +109,10 @@ fun PrivSetup(state: String, why: String) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp))
                     Btn(if (busy) "Pareando…" else "Parear", true, Modifier.fillMaxWidth(), enabled = code.length == 6 && !busy) {
                         busy = true; msg = ""
-                        scope.launch { msg = withContext(Dispatchers.IO) { Guia.parear(ctx, code) }; code = ""; busy = false }
+                        scope.launch {
+                            msg = try { withContext(Dispatchers.IO) { Guia.parear(ctx, code) } } catch (t: Throwable) { Diario.erro("parear", t) }
+                            code = ""; busy = false
+                        }
                     }
                 }
             }
@@ -135,7 +143,10 @@ fun AcessibilidadeAjuda(privPronto: Boolean) {
     var aberto by remember { mutableStateOf(false) }
     if (privPronto) {
         Btn("Ligar com o acesso ADB (um toque)", true, Modifier.fillMaxWidth()) {
-            scope.launch { msg = withContext(Dispatchers.IO) { Priv.ligarAcessibilidade(ctx) }.ifEmpty { "Pronto: controle de tela ligado na Acessibilidade." } }
+            scope.launch {
+                msg = try { withContext(Dispatchers.IO) { Priv.ligarAcessibilidade(ctx) }.ifEmpty { "Pronto: controle de tela ligado na Acessibilidade." } }
+                    catch (t: Throwable) { Diario.erro("ligar acessibilidade", t) }
+            }
         }
     }
     Text(if (aberto) "Esconder ajuda" else "Apareceu \"Acesso negado ao app\"? Toque aqui", color = K.accentText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,

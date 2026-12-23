@@ -4,6 +4,15 @@ Cada versão tem um título, as novidades em linguagem simples e uma linha "Para
 Versões marcadas como **importante** (ou que mudam o primeiro ou o segundo número) ganham um card da Drippy no Discord.
 Correções pequenas entram juntas no próximo card, em "Também corrigimos".
 
+## 3.25.2 · 23/12/2026
+### Chacoalhe para relatar (apps 0.6.4)
+- No Android, chacoalhe o celular quando algo der errado: abre um relato com a tela daquele momento
+- Dá para circular, riscar, pôr seta e texto na foto, juntar fotos da galeria ou da câmera, escolher a categoria e contar o que aconteceu
+- O relato fica salvo no celular e vai para a equipe quando você toca em Enviar; também dá para compartilhar como .zip
+- O app agora guarda um registro dos próprios erros, inclusive quando fecha sozinho, e avisa na próxima vez que abrir
+- Corrigido: o app podia fechar ao tocar em Iniciar no acesso ADB ou durante o pareamento; agora o erro aparece em uma frase e fica registrado
+Para quem usa: atualize o app Android para a 0.6.4. O chacoalhar pode ser desligado em Ajustes, Problemas e sugestões.
+
 ## 3.25.1 · 20/12/2026
 ### Assistente do app (apps 0.6.0)
 - Os apps de Windows e Android ganharam o **Assistente do app**: você escreve ou fala o que quer e uma IA com a sua própria chave usa a tela para fazer

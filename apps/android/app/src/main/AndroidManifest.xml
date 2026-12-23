@@ -42,6 +42,9 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".diag.BugActivity" android:exported="false" android:label="Relatar um problema"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- EasyDex: the Samsung DeX desktop on the phone's own screen (compatible Galaxy phones). -->
         <activity android:name="solutions.kuky.easydex.DexActivity" android:exported="false" android:launchMode="singleTask"
             android:label="EasyDex" android:theme="@style/App" android:windowSoftInputMode="adjustResize" />

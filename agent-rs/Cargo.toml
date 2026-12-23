@@ -1,6 +1,6 @@
 [package]
 name = "kukylink"
-version = "3.25.1"
+version = "3.25.2"
 edition = "2021"
 description = "Kukylink native agent: connects one folder of this computer to your Kukylink account so AIs can use it"
 license = "MIT"

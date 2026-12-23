@@ -3,4 +3,5 @@
     <external-path name="external" path="." />
     <files-path name="updates" path="agente/updates/" />
     <cache-path name="shizuku" path="shizuku/" />
+    <cache-path name="relatos" path="relatos/" />
 </paths>

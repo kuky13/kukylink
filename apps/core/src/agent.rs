@@ -318,6 +318,20 @@ impl Agent {
         self.changed("pausa");
     }
 
+    /// Sends a bug report to the account this app is linked to (the server keeps it for the team to review).
+    pub fn enviar_bug(&self, body: &Value) -> Result<(), String> {
+        let c = self.conf();
+        let token = c.token().ok_or("Ligue o app à sua conta (aba IA) para enviar. O relato ficou salvo no celular.")?.to_string();
+        Http::new().post(&format!("{}/node/bug", c.server()), body, Some(&token), Duration::from_secs(90))
+            .map(|_| ())
+            .map_err(|e| match e {
+                NetErr::Status(401) => "Este aparelho não está mais ligado à conta. Ligue de novo na aba IA.".to_string(),
+                NetErr::Status(413) => "O relato ficou grande demais. Tire uma foto e tente de novo.".to_string(),
+                NetErr::Status(429) => "Muitos relatos seguidos. Tente de novo mais tarde.".to_string(),
+                e => crate::fsops::net_msg(&e),
+            })
+    }
+
     // ---------- pairing ----------
 
     /// Asks the server for a code. The user confirms it at the returned URL; a thread waits for the answer and, when
